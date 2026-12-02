@@ -10,6 +10,11 @@ body {
   padding: 0;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   min-height: 100dvh;
   display: flex;
@@ -26,6 +31,7 @@ body {
 button {
   font: inherit;
   color: inherit;
+  touch-action: manipulation;
 }
 
 /* ---------- 玻璃底 ---------- */
@@ -118,6 +124,17 @@ button {
   background-size: 44px 44px;
   -webkit-mask-image: radial-gradient(ellipse at 50% 36%, #000 18%, transparent 74%);
   mask-image: radial-gradient(ellipse at 50% 36%, #000 18%, transparent 74%);
+  pointer-events: none;
+}
+
+/* 顶部和底部各压一点明暗,玻璃浮条才有“压在上面”的感觉 */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 55% at 72% -8%, var(--stage-shade-top), transparent 62%),
+    radial-gradient(90% 45% at 8% 108%, var(--stage-shade-bottom), transparent 60%);
   pointer-events: none;
 }
 
@@ -499,6 +516,10 @@ button {
 
 .theme-option[data-theme-option="mist"] .theme-swatch {
   background: var(--swatch-mist);
+}
+
+.theme-option[data-theme-option="ink"] .theme-swatch {
+  background: var(--swatch-ink);
 }
 
 .theme-name {

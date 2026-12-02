@@ -179,7 +179,8 @@ document.addEventListener('keydown', (event) => {
 
 initLiquidGlass();
 
-const savedTheme = root.dataset.theme || 'silver';
+const THEMES = ['silver', 'warm', 'mist', 'ink'];
+const savedTheme = THEMES.includes(root.dataset.theme) ? root.dataset.theme : 'silver';
 const savedFont = root.classList.contains('font-round') ? 'round' : 'system';
 applyTheme(savedTheme, false);
 applyFont(savedFont, false);

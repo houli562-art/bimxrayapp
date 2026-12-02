@@ -485,10 +485,12 @@ document.addEventListener('visibilitychange', () => {
 });
 
 export function refreshLiquidGlassTheme() {
+  const time = reducedMotion ? 0 : performance.now() / 1000;
   for (const instance of instances) {
     if (instance.dead) continue;
     instance.readColors();
-    if (reducedMotion) instance.render(0);
+    // 立即重画一次,换主题时不用等下一帧
+    instance.render(time);
   }
 }
 

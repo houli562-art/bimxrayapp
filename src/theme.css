@@ -4,6 +4,8 @@
   --bg-app: #eef1f3;
   --bg-stage-top: #eef1f3;
   --bg-stage-bottom: #dce2e7;
+  --stage-shade-top: rgba(54, 72, 86, 0.1);
+  --stage-shade-bottom: rgba(255, 255, 255, 0.5);
 
   /* 玻璃 */
   --glass-surface: rgba(255, 255, 255, 0.55);
@@ -73,6 +75,7 @@
   --swatch-silver: linear-gradient(135deg, #f7f9fa, #d6dde2);
   --swatch-warm: linear-gradient(135deg, #f7f2ea, #d8cbba);
   --swatch-mist: linear-gradient(135deg, #eef4f8, #cddae4);
+  --swatch-ink: linear-gradient(135deg, #4c545a, #1e2226);
 
   /* 间距 */
   --space-1: 4px;
@@ -118,6 +121,8 @@ html.font-round {
   --bg-app: #f0ece5;
   --bg-stage-top: #f3efe9;
   --bg-stage-bottom: #e0d8cc;
+  --stage-shade-top: rgba(92, 70, 44, 0.1);
+  --stage-shade-bottom: rgba(255, 250, 240, 0.5);
 
   --glass-border: rgba(255, 252, 246, 0.8);
   --glass-fill-top: rgba(255, 252, 246, 0.6);
@@ -149,6 +154,8 @@ html.font-round {
   --bg-app: #e9eff4;
   --bg-stage-top: #ecf2f7;
   --bg-stage-bottom: #d6e0e8;
+  --stage-shade-top: rgba(32, 60, 84, 0.1);
+  --stage-shade-bottom: rgba(248, 252, 255, 0.5);
 
   --glass-border: rgba(248, 252, 255, 0.8);
   --glass-fill-top: rgba(250, 253, 255, 0.58);
@@ -172,4 +179,54 @@ html.font-round {
   --line-soft: rgba(24, 44, 60, 0.08);
   --grid-line: rgba(24, 44, 60, 0.04);
   --focus-ring: #1e262c;
+}
+
+/* 主题:墨灰(深色,玻璃的高光更明显) */
+:root[data-theme="ink"] {
+  --bg-page: #1d2124;
+  --bg-app: #262b2f;
+  --bg-stage-top: #2b3035;
+  --bg-stage-bottom: #1c2024;
+  --stage-shade-top: rgba(0, 0, 0, 0.32);
+  --stage-shade-bottom: rgba(255, 255, 255, 0.05);
+
+  --glass-surface: rgba(255, 255, 255, 0.1);
+  --glass-surface-strong: rgba(255, 255, 255, 0.18);
+  --glass-surface-opaque: #2c3236;
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-highlight: rgba(255, 255, 255, 0.35);
+  --glass-fill-top: rgba(255, 255, 255, 0.14);
+  --glass-fill-mid: rgba(255, 255, 255, 0.05);
+  --glass-fill-bottom: rgba(255, 255, 255, 0.1);
+  --glass-inner-top: rgba(255, 255, 255, 0.3);
+  --glass-inner-bottom: rgba(0, 0, 0, 0.28);
+  --glass-env-top-rgb: 80, 88, 96;
+  --glass-env-bottom-rgb: 32, 37, 42;
+  --glass-tint-rgb: 56, 63, 70;
+  --glass-optics-opacity: 0.52;
+
+  --thumb-surface: rgba(255, 255, 255, 0.16);
+  --thumb-border: rgba(255, 255, 255, 0.34);
+  --thumb-sheen: rgba(255, 255, 255, 0.3);
+  --thumb-sheen-soft: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #f2f4f5;
+  --text-secondary: #c6ccd0;
+  --text-muted: #9aa2a8;
+  --text-faint: #7f878d;
+  --text-tab-inactive: #a8b0b6;
+
+  --accent-alarm: #e28a80;
+
+  --pipe-water: #7d95a2;
+  --pipe-hvac: #7d918a;
+  --pipe-electrical: #a99f90;
+
+  --line-soft: rgba(255, 255, 255, 0.1);
+  --grid-line: rgba(255, 255, 255, 0.05);
+  --focus-ring: #f2f4f5;
+  --sheet-backdrop: rgba(0, 0, 0, 0.5);
+
+  --shadow-app: 0 18px 60px rgba(0, 0, 0, 0.45);
+  --shadow-glass: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
