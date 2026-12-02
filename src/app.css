@@ -170,6 +170,7 @@ button {
   border-radius: var(--radius-pill);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 
 .stage-status {
@@ -180,6 +181,7 @@ button {
   margin: 0;
   font-size: 11px;
   color: var(--text-faint);
+  pointer-events: none;
 }
 
 /* ---------- 顶栏:贴顶铺满,毛玻璃渐变(不做圆角) ---------- */
