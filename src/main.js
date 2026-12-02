@@ -1,6 +1,7 @@
 import './theme.css';
 import './app.css';
 import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
+import { initViewer } from './viewer.js';
 
 const root = document.documentElement;
 const statusLine = document.querySelector('#stage-status');
@@ -17,8 +18,10 @@ const themeMeta = document.querySelector('meta[name="theme-color"]');
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
 
+let viewer = null;
+
 const modeStatus = {
-  透视: '透视 · 3D 模型将在下一步接入',
+  透视: '教学样板 · 拖动旋转 · 双指缩放',
   漫游: '漫游 · 下一步接入',
   扫码: '扫码 · 下一步接入',
   拍照: '拍照 · 下一步接入',
@@ -106,6 +109,7 @@ function applyTheme(name, persist = true) {
   }
 
   refreshLiquidGlassTheme();
+  viewer?.refreshTheme();
   updateThemeMeta();
 }
 
@@ -178,6 +182,12 @@ document.addEventListener('keydown', (event) => {
 /* ---------- 启动 ---------- */
 
 initLiquidGlass();
+viewer = initViewer(document.querySelector('#viewer'));
+
+if (!viewer) {
+  modeStatus['透视'] = '这台设备不支持 3D 预览,换个新一点的浏览器试试';
+  if (statusLine) statusLine.textContent = modeStatus['透视'];
+}
 
 const THEMES = ['silver', 'warm', 'mist', 'ink'];
 const savedTheme = THEMES.includes(root.dataset.theme) ? root.dataset.theme : 'silver';

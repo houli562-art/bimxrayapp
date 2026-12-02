@@ -20,16 +20,11 @@
 <body>
   <div class="app">
     <main class="stage" aria-label="模型查看区">
-      <div class="scene" aria-hidden="true">
-        <div class="pipes">
-          <span class="pipe pipe--water"></span>
-          <span class="pipe pipe--hvac"></span>
-          <span class="pipe pipe--electrical"></span>
-          <span class="pipe pipe--water"></span>
-        </div>
-      </div>
+      <div class="viewer" id="viewer" aria-hidden="true"></div>
 
-      <p class="stage-status" id="stage-status" aria-live="polite">透视 · 3D 模型将在下一步接入</p>
+      <span class="stage-badge">教学样板 · 示例数据</span>
+
+      <p class="stage-status" id="stage-status" aria-live="polite">教学样板 · 拖动旋转 · 双指缩放</p>
     </main>
 
     <header class="top">
