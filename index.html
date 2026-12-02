@@ -9,7 +9,8 @@
     try {
       var savedTheme = localStorage.getItem('bimxray-theme');
       if (savedTheme) document.documentElement.dataset.theme = savedTheme;
-      if (localStorage.getItem('bimxray-font') === 'round') {
+      // 默认用昭源环方;只有明确选了系统字体才不加载
+      if (localStorage.getItem('bimxray-font') !== 'system') {
         document.documentElement.classList.add('font-round');
       }
     } catch (error) {}
@@ -122,7 +123,7 @@
           <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="round">圆体 · 昭源环方</button>
         </div>
 
-        <p class="sheet-note">主题只换底色和玻璃颜色,报警仍然只用红色。圆体首次选择会下载字体,可能要等几秒;之后会缓存在手机里。</p>
+        <p class="sheet-note">主题只换底色和玻璃颜色,报警仍然只用红色。圆体第一次打开会下载字体,网络慢时要等一会儿;之后会缓存在手机里,也可以随时切回系统字体。</p>
         <button class="sheet-done" type="button" data-close-settings>完成</button>
       </section>
     </div>
