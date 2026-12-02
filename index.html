@@ -8,7 +8,7 @@
 </head>
 <body>
   <div class="app">
-    <header class="top glass">
+    <header class="top glass" data-liquid-glass>
       <div class="brand">
         <b>透视筑检</b>
         <small>X-RAY INSPECTION</small>
@@ -33,12 +33,12 @@
         <span class="pipe pipe--water"></span>
       </div>
 
-      <div class="alarm-card glass" role="status">
+      <div class="alarm-card glass" data-liquid-glass role="status">
         <p class="alarm-card__value">净高 2.02 m</p>
         <p class="alarm-card__hint">低于 2.20 m</p>
       </div>
 
-      <div class="info-card glass">
+      <div class="info-card glass" data-liquid-glass>
         <p class="info-card__title">低风管 · DN200</p>
         <p class="info-card__meta">标高 2.02 m — 点我看交底</p>
       </div>
@@ -46,11 +46,12 @@
       <p class="stage-status" id="stage-status" aria-live="polite">透视 · 3D 模型将在下一步接入</p>
     </main>
 
-    <nav class="tabs glass" role="tablist" aria-label="主要功能">
-      <button class="tab is-active" type="button" role="tab" aria-selected="true" data-mode="透视">透视</button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-mode="漫游">漫游</button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-mode="扫码">扫码</button>
-      <button class="tab" type="button" role="tab" aria-selected="false" data-mode="拍照">拍照</button>
+    <nav class="tabs glass" data-liquid-glass role="tablist" aria-label="主要功能">
+      <span class="tab-thumb" aria-hidden="true"></span>
+      <button class="tab is-active" type="button" role="tab" aria-selected="true" data-mode="透视"><span class="tab-label">透视</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-mode="漫游"><span class="tab-label">漫游</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-mode="扫码"><span class="tab-label">扫码</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-mode="拍照"><span class="tab-label">拍照</span></button>
     </nav>
   </div>
 

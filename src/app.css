@@ -40,6 +40,44 @@ button {
   }
 }
 
+/* 液态玻璃:WebGL 画布垫在内容下面 */
+[data-liquid-glass] {
+  position: relative;
+  isolation: isolate;
+}
+
+.liquid-glass-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  /* 画布自己负责背景模糊,WebGL 负责折射和高光,叠起来才是真的玻璃 */
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+.glass.has-liquid-glass {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.has-liquid-glass > .brand,
+.has-liquid-glass > .icon-button,
+.has-liquid-glass > .tab,
+.has-liquid-glass > p {
+  position: relative;
+  z-index: 2;
+}
+
+.has-liquid-glass > .tab-thumb {
+  z-index: 1;
+}
+
 .app {
   width: min(100%, 390px);
   min-height: calc(100dvh - var(--space-8) * 2);
@@ -224,8 +262,9 @@ button {
   color: var(--text-faint);
 }
 
-/* 底部切换:一整条玻璃,选中项是浅灰圆角底(按用户 v4 草图) */
+/* 底部切换:一整条玻璃,选中块滑过去(按用户 v4 草图 + iOS 手感) */
 .tabs {
+  position: relative;
   display: flex;
   gap: var(--space-1);
   flex: 0 0 auto;
@@ -235,25 +274,93 @@ button {
   border-radius: var(--radius-tab-bar);
 }
 
+.tab-thumb {
+  position: absolute;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  left: 0;
+  z-index: 1;
+  width: 0;
+  opacity: 0;
+  border: 1px solid var(--thumb-border);
+  border-radius: var(--radius-tab);
+  background: var(--thumb-surface);
+  box-shadow: var(--shadow-inset-highlight);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  transform: translate3d(var(--thumb-x, 0), 0, 0) scaleX(var(--thumb-scale, 1));
+  transition:
+    transform var(--motion-slide) var(--motion-spring),
+    width var(--motion-slide) var(--motion-spring),
+    opacity 180ms ease;
+  will-change: transform, width;
+  pointer-events: none;
+}
+
+.tabs.is-ready .tab-thumb {
+  opacity: 1;
+}
+
+.tab-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    var(--thumb-sheen),
+    var(--thumb-sheen-soft) 45%,
+    transparent 72%
+  );
+  pointer-events: none;
+}
+
+.tabs.is-pressing .tab-thumb {
+  --thumb-scale: 0.965;
+  transition-duration: var(--motion-fast);
+}
+
 .tab {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 1 1 0;
   min-height: var(--tap-min);
   padding: var(--space-3) var(--space-2);
   border: 0;
   border-radius: var(--radius-tab);
   background: transparent;
-  color: var(--text-faint);
+  color: var(--text-tab-inactive);
   font-size: var(--font-body);
   line-height: 1.2;
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  transition: color 200ms ease;
+}
+
+.tab-label {
+  display: inline-block;
+  opacity: 0.82;
+  transition:
+    transform 280ms var(--motion-spring),
+    opacity 200ms ease;
 }
 
 .tab.is-active {
   color: var(--text-primary);
   font-weight: 700;
-  background: var(--glass-surface-strong);
-  box-shadow: var(--shadow-inset-highlight);
+}
+
+.tab.is-active .tab-label {
+  opacity: 1;
+  transform: scale(1.035);
+}
+
+.tabs.is-pressing .tab.is-active .tab-label {
+  transform: scale(0.96);
 }
 
 .tab:focus-visible,

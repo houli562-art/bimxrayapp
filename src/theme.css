@@ -14,11 +14,25 @@
   --glass-blur: 14px;
   --glass-saturate: 1.2;
 
+  /* 液态玻璃:WebGL 渲染用的颜色,仍然是变量,改这里就能换玻璃 */
+  --glass-env-top-rgb: 238, 242, 245;
+  --glass-env-bottom-rgb: 210, 217, 222;
+  --glass-tint-rgb: 240, 243, 245;
+  --glass-highlight-rgb: 255, 255, 255;
+  --glass-optics-opacity: 0.46;
+
+  /* 底部选中块 */
+  --thumb-surface: rgba(255, 255, 255, 0.55);
+  --thumb-border: rgba(255, 255, 255, 0.9);
+  --thumb-sheen: rgba(255, 255, 255, 0.55);
+  --thumb-sheen-soft: rgba(255, 255, 255, 0.18);
+
   /* 文字 */
   --text-primary: #222222;
   --text-secondary: #555555;
   --text-muted: #888888;
   --text-faint: #999999;
+  --text-tab-inactive: #6b6b6b;
   --text-on-glass: #222222;
 
   /* 唯一的强调色:净高报警红 */
@@ -67,6 +81,11 @@
 
   /* 点击区域 */
   --tap-min: 44px;
+
+  /* 动效 */
+  --motion-fast: 160ms;
+  --motion-slide: 460ms;
+  --motion-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
 
   /* 页面留白(避开刘海和小横条) */
   --safe-top: env(safe-area-inset-top, 0px);
