@@ -3,3 +3,8 @@ dist/
 .DS_Store
 *.local
 *.log
+
+.cache/
+public/fonts/chiron/woff2/
+public/fonts/chiron/chiron.css
+public/fonts/chiron/LICENSE.md

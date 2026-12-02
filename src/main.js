@@ -1,12 +1,21 @@
 import './theme.css';
 import './app.css';
-import { initLiquidGlass } from './liquid-glass.js';
+import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
 
+const root = document.documentElement;
 const statusLine = document.querySelector('#stage-status');
 const tabsBar = document.querySelector('.tabs');
 const tabThumb = document.querySelector('.tab-thumb');
 const tabs = Array.from(document.querySelectorAll('.tab'));
 const settingsButton = document.querySelector('#settings-button');
+const settingsLayer = document.querySelector('#settings-layer');
+const sheet = settingsLayer?.querySelector('.sheet');
+const themeOptions = Array.from(document.querySelectorAll('[data-theme-option]'));
+const fontOptions = Array.from(document.querySelectorAll('[data-font-option]'));
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+const THEME_KEY = 'bimxray-theme';
+const FONT_KEY = 'bimxray-font';
 
 const modeStatus = {
   透视: '透视 · 3D 模型将在下一步接入',
@@ -73,14 +82,107 @@ if (tabsBar) {
   window.addEventListener('orientationchange', reposition);
 }
 
-if (settingsButton && statusLine) {
-  settingsButton.addEventListener('click', () => {
-    statusLine.textContent = '设置 · 下一步接入';
+/* ---------- 主题色 ---------- */
+
+function updateThemeMeta() {
+  if (!themeMeta) return;
+  const background = getComputedStyle(root).getPropertyValue('--bg-app').trim();
+  if (background) themeMeta.setAttribute('content', background);
+}
+
+function applyTheme(name, persist = true) {
+  root.dataset.theme = name;
+
+  themeOptions.forEach((option) => {
+    const isActive = option.dataset.themeOption === name;
+    option.classList.toggle('is-active', isActive);
+    option.setAttribute('aria-checked', String(isActive));
+  });
+
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, name);
+    } catch (error) {}
+  }
+
+  refreshLiquidGlassTheme();
+  updateThemeMeta();
+}
+
+themeOptions.forEach((option) => {
+  option.addEventListener('click', () => applyTheme(option.dataset.themeOption));
+});
+
+/* ---------- 字体 ---------- */
+
+function applyFont(name, persist = true) {
+  const isRound = name === 'round';
+  root.classList.toggle('font-round', isRound);
+
+  fontOptions.forEach((option) => {
+    const isActive = option.dataset.fontOption === name;
+    option.classList.toggle('is-active', isActive);
+    option.setAttribute('aria-checked', String(isActive));
+  });
+
+  if (persist) {
+    try {
+      localStorage.setItem(FONT_KEY, name);
+    } catch (error) {}
+  }
+
+  // 字体宽度变了,选中块要重新量一次
+  requestAnimationFrame(() => moveThumb(getActiveTab(), false));
+}
+
+fontOptions.forEach((option) => {
+  option.addEventListener('click', () => applyFont(option.dataset.fontOption));
+});
+
+/* ---------- 设置面板 ---------- */
+
+let closeTimer = 0;
+
+function openSettings() {
+  if (!settingsLayer) return;
+  window.clearTimeout(closeTimer);
+  settingsLayer.hidden = false;
+
+  requestAnimationFrame(() => {
+    settingsLayer.classList.add('is-open');
+    sheet?.focus({ preventScroll: true });
   });
 }
 
-// 先启动液态玻璃,再量选中块的位置
+function closeSettings() {
+  if (!settingsLayer || settingsLayer.hidden) return;
+  settingsLayer.classList.remove('is-open');
+  window.clearTimeout(closeTimer);
+  closeTimer = window.setTimeout(() => {
+    if (!settingsLayer.classList.contains('is-open')) {
+      settingsLayer.hidden = true;
+    }
+  }, 480);
+}
+
+settingsButton?.addEventListener('click', openSettings);
+
+settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
+  button.addEventListener('click', closeSettings);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeSettings();
+});
+
+/* ---------- 启动 ---------- */
+
 initLiquidGlass();
+
+const savedTheme = root.dataset.theme || 'silver';
+const savedFont = root.classList.contains('font-round') ? 'round' : 'system';
+applyTheme(savedTheme, false);
+applyFont(savedFont, false);
 
 requestAnimationFrame(() => {
   moveThumb(getActiveTab(), false);
@@ -89,14 +191,4 @@ requestAnimationFrame(() => {
 
 if (document.fonts?.ready) {
   document.fonts.ready.then(() => moveThumb(getActiveTab(), false));
-}
-
-// 让手机状态栏颜色跟着主题变量走,不写死第二个色值
-const themeMeta = document.querySelector('meta[name="theme-color"]');
-const appBackground = getComputedStyle(document.documentElement)
-  .getPropertyValue('--bg-app')
-  .trim();
-
-if (themeMeta && appBackground) {
-  themeMeta.setAttribute('content', appBackground);
 }

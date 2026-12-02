@@ -3,35 +3,40 @@
   --bg-page: #e8ebed;
   --bg-app: #eef1f3;
   --bg-stage-top: #eef1f3;
-  --bg-stage-bottom: #dde3e7;
+  --bg-stage-bottom: #dce2e7;
 
   /* 玻璃 */
   --glass-surface: rgba(255, 255, 255, 0.55);
   --glass-surface-strong: rgba(255, 255, 255, 0.85);
   --glass-surface-opaque: #f4f6f7;
-  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.78);
   --glass-highlight: rgba(255, 255, 255, 0.9);
-  --glass-blur: 14px;
-  --glass-saturate: 1.2;
+  --glass-fill-top: rgba(255, 255, 255, 0.58);
+  --glass-fill-mid: rgba(255, 255, 255, 0.2);
+  --glass-fill-bottom: rgba(255, 255, 255, 0.42);
+  --glass-inner-top: rgba(255, 255, 255, 0.92);
+  --glass-inner-bottom: rgba(0, 0, 0, 0.05);
+  --glass-blur: 16px;
+  --glass-saturate: 1.25;
 
   /* 液态玻璃:WebGL 渲染用的颜色,仍然是变量,改这里就能换玻璃 */
-  --glass-env-top-rgb: 238, 242, 245;
-  --glass-env-bottom-rgb: 210, 217, 222;
-  --glass-tint-rgb: 240, 243, 245;
+  --glass-env-top-rgb: 240, 244, 247;
+  --glass-env-bottom-rgb: 206, 214, 220;
+  --glass-tint-rgb: 241, 244, 246;
   --glass-highlight-rgb: 255, 255, 255;
-  --glass-optics-opacity: 0.46;
+  --glass-optics-opacity: 0.4;
 
   /* 底部选中块 */
-  --thumb-surface: rgba(255, 255, 255, 0.55);
-  --thumb-border: rgba(255, 255, 255, 0.9);
+  --thumb-surface: rgba(255, 255, 255, 0.5);
+  --thumb-border: rgba(255, 255, 255, 0.92);
   --thumb-sheen: rgba(255, 255, 255, 0.55);
-  --thumb-sheen-soft: rgba(255, 255, 255, 0.18);
+  --thumb-sheen-soft: rgba(255, 255, 255, 0.16);
 
   /* 文字 */
   --text-primary: #222222;
   --text-secondary: #555555;
-  --text-muted: #888888;
-  --text-faint: #999999;
+  --text-muted: #7d7d7d;
+  --text-faint: #9a9a9a;
   --text-tab-inactive: #6b6b6b;
   --text-on-glass: #222222;
 
@@ -39,26 +44,35 @@
   --accent-alarm: #b4443a;
 
   /* 管线数据颜色(教学样板用) */
-  --pipe-water: #9aa7ad;
-  --pipe-hvac: #8a9a94;
-  --pipe-electrical: #a8a29a;
+  --pipe-water: #94a3ab;
+  --pipe-hvac: #849790;
+  --pipe-electrical: #a39b8f;
 
   /* 分隔线与描边 */
   --line-soft: rgba(0, 0, 0, 0.06);
+  --grid-line: rgba(0, 0, 0, 0.035);
   --focus-ring: #222222;
+  --sheet-backdrop: rgba(24, 28, 30, 0.24);
 
   /* 圆角 */
-  --radius-app: 28px;
+  --radius-app: 30px;
   --radius-panel: 14px;
-  --radius-card: 14px;
-  --radius-tab-bar: 18px;
-  --radius-tab: 12px;
+  --radius-card: 16px;
+  --radius-bar: 22px;
+  --radius-nav: 24px;
+  --radius-tab: 18px;
+  --radius-sheet: 28px;
   --radius-pill: 999px;
 
   /* 阴影 */
-  --shadow-app: 0 8px 30px rgba(0, 0, 0, 0.08);
-  --shadow-glass: 0 4px 16px rgba(0, 0, 0, 0.06);
-  --shadow-inset-highlight: inset 0 1px 0 var(--glass-highlight);
+  --shadow-app: 0 18px 60px rgba(0, 0, 0, 0.12);
+  --shadow-glass: 0 10px 30px rgba(0, 0, 0, 0.07);
+  --shadow-inset-highlight: inset 0 1px 0 var(--glass-inner-top);
+
+  /* 主题色卡 */
+  --swatch-silver: linear-gradient(135deg, #f7f9fa, #d6dde2);
+  --swatch-warm: linear-gradient(135deg, #f7f2ea, #d8cbba);
+  --swatch-mist: linear-gradient(135deg, #eef4f8, #cddae4);
 
   /* 间距 */
   --space-1: 4px;
@@ -78,6 +92,7 @@
 
   /* 字体 */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-round: "Chiron GoRound TC WS", "Chiron GoRound TC", "昭源環方", "昭源环方", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 
   /* 点击区域 */
   --tap-min: 44px;
@@ -90,4 +105,71 @@
   /* 页面留白(避开刘海和小横条) */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 圆体(昭源环方),只在设置里打开时才生效 */
+html.font-round {
+  --font-sans: var(--font-round);
+}
+
+/* 主题:暖砂 */
+:root[data-theme="warm"] {
+  --bg-page: #e9e4dd;
+  --bg-app: #f0ece5;
+  --bg-stage-top: #f3efe9;
+  --bg-stage-bottom: #e0d8cc;
+
+  --glass-border: rgba(255, 252, 246, 0.8);
+  --glass-fill-top: rgba(255, 252, 246, 0.6);
+  --glass-fill-mid: rgba(255, 252, 246, 0.2);
+  --glass-fill-bottom: rgba(255, 252, 246, 0.44);
+  --glass-inner-top: rgba(255, 253, 248, 0.94);
+  --glass-env-top-rgb: 247, 242, 234;
+  --glass-env-bottom-rgb: 211, 200, 186;
+  --glass-tint-rgb: 243, 237, 228;
+
+  --thumb-surface: rgba(255, 252, 246, 0.52);
+  --thumb-border: rgba(255, 253, 248, 0.92);
+  --thumb-sheen: rgba(255, 253, 248, 0.55);
+  --thumb-sheen-soft: rgba(255, 253, 248, 0.16);
+
+  --text-primary: #262119;
+  --text-secondary: #5b5145;
+  --text-muted: #857a6c;
+  --text-faint: #a3968a;
+  --text-tab-inactive: #6f6558;
+  --line-soft: rgba(62, 46, 28, 0.09);
+  --grid-line: rgba(62, 46, 28, 0.045);
+  --focus-ring: #262119;
+}
+
+/* 主题:雾蓝 */
+:root[data-theme="mist"] {
+  --bg-page: #e3e9ee;
+  --bg-app: #e9eff4;
+  --bg-stage-top: #ecf2f7;
+  --bg-stage-bottom: #d6e0e8;
+
+  --glass-border: rgba(248, 252, 255, 0.8);
+  --glass-fill-top: rgba(250, 253, 255, 0.58);
+  --glass-fill-mid: rgba(250, 253, 255, 0.2);
+  --glass-fill-bottom: rgba(250, 253, 255, 0.42);
+  --glass-inner-top: rgba(252, 254, 255, 0.92);
+  --glass-env-top-rgb: 238, 245, 250;
+  --glass-env-bottom-rgb: 200, 212, 222;
+  --glass-tint-rgb: 236, 243, 248;
+
+  --thumb-surface: rgba(250, 253, 255, 0.5);
+  --thumb-border: rgba(252, 254, 255, 0.92);
+  --thumb-sheen: rgba(252, 254, 255, 0.55);
+  --thumb-sheen-soft: rgba(252, 254, 255, 0.16);
+
+  --text-primary: #1e262c;
+  --text-secondary: #4f5b64;
+  --text-muted: #78858f;
+  --text-faint: #95a1aa;
+  --text-tab-inactive: #63717b;
+  --line-soft: rgba(24, 44, 60, 0.08);
+  --grid-line: rgba(24, 44, 60, 0.04);
+  --focus-ring: #1e262c;
 }

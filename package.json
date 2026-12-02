@@ -6,10 +6,14 @@
   "description": "透视筑检 — BIM 隐蔽工程透视与现场交底工具",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "predev": "node scripts/build-font.mjs",
     "build": "vite build",
+    "prebuild": "node scripts/build-font.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "devDependencies": {
+    "chiron-go-round-tc-webfont": "^1.0.11",
+    "subset-font": "^2.10.0",
     "vite": "^8.4.1"
   },
   "dependencies": {

@@ -1,31 +1,17 @@
 /**
- * 液态玻璃(WebGL2)
+ * 液态玻璃(WebGL2 → WebGL1 → CSS 毛玻璃)
  *
- * 思路(按 docs/液态玻璃-学习笔记-给CC.md):
+ * 思路(按 docs/液态玻璃-学习笔记-给CC.md,参考 naughtyduk/liquidGL 的降级顺序,只借鉴思路):
  * - CSS 负责形:面板位置、圆角、边框、层级;
- * - WebGL 负责光:圆角距离场、边缘折射、慢速内部波动、左上高光、轻微色散;
- * - 所有面板共用一个 30fps 循环,支持减少动效、页面隐藏时暂停;
- * - WebGL2 不可用、着色器失败或上下文丢失时,退回 CSS 毛玻璃,功能不变。
+ * - WebGL 负责光:圆角距离场、边缘折射、慢速光带、左上高光、轻微色散;
+ * - 新手机走 WebGL2,老手机退到 WebGL1(同一套着色器逻辑);
+ * - 实在没有 WebGL 时,画布不插入,退回 CSS 毛玻璃 + 渐变高光,功能不变;
+ * - 所有面板共用一个 30fps 循环,支持减少动效、页面隐藏时暂停。
  *
  * 没有拷贝任何第三方代码,着色器是自己写的。
  */
 
-const VERTEX_SHADER = `#version 300 es
-in vec2 aPosition;
-out vec2 vUv;
-
-void main() {
-  vUv = aPosition * 0.5 + 0.5;
-  gl_Position = vec4(aPosition, 0.0, 1.0);
-}
-`;
-
-const FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-
-in vec2 vUv;
-out vec4 outColor;
-
+const UNIFORMS = `
 uniform vec2 uResolution;
 uniform vec2 uViewport;
 uniform vec2 uOrigin;
@@ -39,7 +25,9 @@ uniform vec3 uHighlight;
 uniform float uOpacity;
 uniform vec2 uPointer;
 uniform float uPointerStrength;
+`;
 
+const SHADER_BODY = `
 float sdRoundBox(vec2 p, vec2 halfSize, float radius) {
   vec2 q = abs(p) - halfSize + radius;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
@@ -114,8 +102,47 @@ void main() {
   float pointerGlow = exp(-length((vUv - uPointer) * vec2(1.0, 1.4)) * 11.0) * uPointerStrength;
   color += uHighlight * pointerGlow * 0.12;
 
-  outColor = vec4(color, mask * uOpacity);
+  __OUTPUT__
 }
+`;
+
+const VERTEX_300 = `#version 300 es
+in vec2 aPosition;
+out vec2 vUv;
+
+void main() {
+  vUv = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+`;
+
+const FRAGMENT_300 = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 outColor;
+${UNIFORMS}
+${SHADER_BODY.replace('__OUTPUT__', 'outColor = vec4(color, mask * uOpacity);')}
+`;
+
+const VERTEX_100 = `attribute vec2 aPosition;
+varying vec2 vUv;
+
+void main() {
+  vUv = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+`;
+
+const FRAGMENT_100 = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+varying vec2 vUv;
+${UNIFORMS}
+${SHADER_BODY.replace('__OUTPUT__', 'gl_FragColor = vec4(color, mask * uOpacity);')}
 `;
 
 const instances = [];
@@ -124,6 +151,14 @@ let reducedMotion = motionQuery.matches;
 let running = false;
 let rafId = 0;
 let lastFrame = 0;
+
+const forcedEngine = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get('glass');
+  } catch (error) {
+    return null;
+  }
+})();
 
 function parseRgb(value, fallback) {
   const parts = String(value || '')
@@ -156,9 +191,9 @@ function compileShader(gl, type, source) {
   return shader;
 }
 
-function createProgram(gl) {
-  const vertex = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+function createProgram(gl, vertexSource, fragmentSource) {
+  const vertex = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
+  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
   const program = gl.createProgram();
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
@@ -175,35 +210,60 @@ function createProgram(gl) {
   return program;
 }
 
-function createGlass(element, app) {
-  const style = getComputedStyle(element);
-  const canvas = document.createElement('canvas');
-  canvas.className = 'liquid-glass-canvas';
-  canvas.setAttribute('aria-hidden', 'true');
-  element.insertBefore(canvas, element.firstChild);
-
-  const gl = canvas.getContext('webgl2', {
+function createContext(element) {
+  const attributes = {
     alpha: true,
     antialias: false,
     depth: false,
     stencil: false,
     premultipliedAlpha: false,
     powerPreference: 'low-power',
-  });
+  };
 
-  if (!gl) {
-    canvas.remove();
+  const candidates =
+    forcedEngine === 'webgl1'
+      ? ['webgl']
+      : forcedEngine === 'webgl2'
+        ? ['webgl2']
+        : ['webgl2', 'webgl'];
+
+  for (const type of candidates) {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'liquid-glass-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+
+    const gl = canvas.getContext(type, attributes);
+    if (!gl) {
+      continue;
+    }
+
+    try {
+      const program =
+        type === 'webgl2'
+          ? createProgram(gl, VERTEX_300, FRAGMENT_300)
+          : createProgram(gl, VERTEX_100, FRAGMENT_100);
+
+      return { canvas, gl, program, engine: type === 'webgl2' ? 'webgl2' : 'webgl1' };
+    } catch (error) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      // 继续尝试下一种上下文
+    }
+  }
+
+  return null;
+}
+
+function createGlass(element, app) {
+  const style = getComputedStyle(element);
+  const context = createContext(element);
+
+  if (!context) {
+    element.classList.remove('has-liquid-glass');
     return null;
   }
 
-  let program;
-  try {
-    program = createProgram(gl);
-  } catch (error) {
-    canvas.remove();
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    throw error;
-  }
+  const { canvas, gl, program, engine } = context;
+  element.insertBefore(canvas, element.firstChild);
 
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -240,13 +300,14 @@ function createGlass(element, app) {
   const envBottom = parseRgb(style.getPropertyValue('--glass-env-bottom-rgb'), [0.88, 0.9, 0.92]);
   const tint = parseRgb(style.getPropertyValue('--glass-tint-rgb'), [1, 1, 1]);
   const highlight = parseRgb(style.getPropertyValue('--glass-highlight-rgb'), [1, 1, 1]);
-  const opacity = parseNumber(style.getPropertyValue('--glass-optics-opacity'), 0.62);
+  const opacity = parseNumber(style.getPropertyValue('--glass-optics-opacity'), 0.5);
 
   const instance = {
     element,
     canvas,
     gl,
     program,
+    engine,
     uniforms,
     width: 1,
     height: 1,
@@ -263,6 +324,15 @@ function createGlass(element, app) {
     visible: true,
     dead: false,
     colors: { envTop, envBottom, tint, highlight, opacity },
+
+    readColors() {
+      const current = getComputedStyle(this.element);
+      this.colors.envTop = parseRgb(current.getPropertyValue('--glass-env-top-rgb'), this.colors.envTop);
+      this.colors.envBottom = parseRgb(current.getPropertyValue('--glass-env-bottom-rgb'), this.colors.envBottom);
+      this.colors.tint = parseRgb(current.getPropertyValue('--glass-tint-rgb'), this.colors.tint);
+      this.colors.highlight = parseRgb(current.getPropertyValue('--glass-highlight-rgb'), this.colors.highlight);
+      this.colors.opacity = parseNumber(current.getPropertyValue('--glass-optics-opacity'), this.colors.opacity);
+    },
 
     resize() {
       if (this.dead) return;
@@ -414,29 +484,35 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+export function refreshLiquidGlassTheme() {
+  for (const instance of instances) {
+    if (instance.dead) continue;
+    instance.readColors();
+    if (reducedMotion) instance.render(0);
+  }
+}
+
 export function initLiquidGlass(root = document) {
   const app = root.querySelector('.app') || document.documentElement;
   const elements = Array.from(root.querySelectorAll('[data-liquid-glass]'));
   let count = 0;
-  let firstError = '';
+  let engine = 'none';
 
   for (const element of elements) {
     try {
       const instance = createGlass(element, app);
       if (instance) {
         instances.push(instance);
+        engine = instance.engine;
         count += 1;
       }
     } catch (error) {
-      firstError = String(error && error.message ? error.message : error);
       element.classList.remove('has-liquid-glass');
     }
   }
 
   document.documentElement.dataset.liquidGlass = String(count);
-  if (firstError) {
-    document.documentElement.dataset.liquidGlassError = firstError;
-  }
+  document.documentElement.dataset.liquidEngine = engine;
 
   if (count > 0) {
     if (reducedMotion) {
