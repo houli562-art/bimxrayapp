@@ -114,7 +114,7 @@ async function subsetOffline() {
     fs.mkdirSync(outputDir, { recursive: true });
     fs.writeFileSync(subsetFontFile, woff2);
     const kb = Math.round(woff2.length / 1024);
-    writeSubsetCss(`约 ${kb} KB`);
+    writeSubsetCss(`${kb} KB`);
     console.log(`[font] 圆体已裁剪:${characters.size} 个字,约 ${kb} KB`);
     return true;
   } catch (error) {
@@ -126,7 +126,7 @@ async function subsetOffline() {
 function useCommittedSubset() {
   if (!fs.existsSync(subsetFontFile)) return false;
   const kb = Math.round(fs.statSync(subsetFontFile).size / 1024);
-  writeSubsetCss(`约 ${kb} KB`);
+  writeSubsetCss(`${kb} KB`);
   console.log(`[font] 使用已提交的圆体子集,约 ${kb} KB`);
   return true;
 }
