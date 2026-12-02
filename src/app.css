@@ -154,25 +154,6 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ---------- 场景上的小牌子 ---------- */
-
-.stage-badge {
-  position: absolute;
-  top: calc(var(--safe-top) + 100px);
-  left: 20px;
-  z-index: 3;
-  padding: 4px 9px;
-  font-size: 10px;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-  background: var(--glass-surface);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  pointer-events: none;
-}
-
 .stage-status {
   position: absolute;
   right: 20px;
