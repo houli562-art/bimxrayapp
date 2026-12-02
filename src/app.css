@@ -187,8 +187,8 @@ button {
 
 .stage-badge {
   position: absolute;
-  top: calc(var(--safe-top) + 84px);
-  left: 16px;
+  top: calc(var(--safe-top) + 100px);
+  left: 20px;
   z-index: 3;
   padding: 4px 9px;
   font-size: 10px;
@@ -223,7 +223,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  padding: calc(var(--safe-top) + 10px) 16px 20px;
+  padding: calc(var(--safe-top) + 18px) 22px 28px;
   background: linear-gradient(
     180deg,
     var(--glass-fill-top) 0%,
