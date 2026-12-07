@@ -298,6 +298,7 @@ if (portraitQuery.addEventListener) {
 } else {
   portraitQuery.addListener?.(syncRotateHint);
 }
+window.addEventListener('orientationchange', syncRotateHint);
 
 // 进入漫游时尝试全屏 + 锁定横屏。安卓浏览器支持;不支持就显示“把手机横过来”的提示。
 async function enterRoamDisplay() {
