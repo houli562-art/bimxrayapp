@@ -1,7 +1,7 @@
 import './theme.css';
 import './app.css';
 import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
-import { initViewer } from './viewer.js';
+import { initViewer, SECTION_LIMITS } from './viewer.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -11,6 +11,12 @@ const tabThumb = document.querySelector('.tab-thumb');
 const tabs = Array.from(document.querySelectorAll('.tab'));
 const settingsButton = document.querySelector('#settings-button');
 const xrayToggle = document.querySelector('#xray-toggle');
+const sectionToggle = document.querySelector('#section-toggle');
+const sectionPanel = document.querySelector('#section-panel');
+const sectionTabs = Array.from(document.querySelectorAll('[data-section-axis]'));
+const sectionRange = document.querySelector('#section-range');
+const sectionValue = document.querySelector('#section-value');
+const sectionLabel = document.querySelector('#section-label');
 const settingsLayer = document.querySelector('#settings-layer');
 const sheet = settingsLayer?.querySelector('.sheet');
 const themeOptions = Array.from(document.querySelectorAll('[data-theme-option]'));
@@ -40,6 +46,11 @@ let glassState = { ...GLASS_DEFAULTS };
 
 let viewer = null;
 let xrayOn = false;
+let sectionOn = false;
+let sectionAxis = 'y';
+const sectionPositions = Object.fromEntries(
+  Object.entries(SECTION_LIMITS).map(([axis, config]) => [axis, config.initial]),
+);
 
 const modeStatus = {
   透视: '教学样板 · 拖动旋转 · 双指缩放',
@@ -104,6 +115,76 @@ function setXray(on) {
 }
 
 xrayToggle?.addEventListener('click', () => setXray(!xrayOn));
+
+/* ---------- 剖切 ---------- */
+
+function sectionValueText(value) {
+  return `${value.toFixed(2)} m`;
+}
+
+function syncSectionControls() {
+  const config = SECTION_LIMITS[sectionAxis];
+  if (!config) return;
+
+  const position = sectionPositions[sectionAxis];
+
+  if (sectionRange) {
+    sectionRange.min = String(config.min);
+    sectionRange.max = String(config.max);
+    sectionRange.step = String(config.step);
+    sectionRange.value = String(position);
+
+    const progress = ((position - config.min) / (config.max - config.min)) * 100;
+    sectionRange.style.setProperty('--range-progress', `${clamp(progress, 0, 100)}%`);
+  }
+
+  if (sectionLabel) sectionLabel.textContent = config.label;
+  if (sectionValue) sectionValue.textContent = sectionValueText(position);
+
+  sectionTabs.forEach((tab) => {
+    const isActive = tab.dataset.sectionAxis === sectionAxis;
+    tab.classList.toggle('is-active', isActive);
+    tab.setAttribute('aria-selected', String(isActive));
+  });
+}
+
+function applySection() {
+  viewer?.setSection(sectionOn, sectionAxis, sectionPositions[sectionAxis]);
+  syncSectionControls();
+}
+
+function setSection(on) {
+  if (!viewer) return;
+  sectionOn = on;
+  sectionToggle?.setAttribute('aria-pressed', String(on));
+  if (sectionPanel) sectionPanel.hidden = !on;
+
+  if (on) {
+    applySection();
+  } else {
+    viewer.setSection(false);
+  }
+}
+
+sectionToggle?.addEventListener('click', () => setSection(!sectionOn));
+
+sectionTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const axis = tab.dataset.sectionAxis;
+    if (!SECTION_LIMITS[axis]) return;
+    sectionAxis = axis;
+    syncSectionControls();
+    if (sectionOn) viewer?.setSection(true, sectionAxis, sectionPositions[sectionAxis]);
+  });
+});
+
+sectionRange?.addEventListener('input', () => {
+  const value = Number(sectionRange.value);
+  if (!Number.isFinite(value)) return;
+  sectionPositions[sectionAxis] = value;
+  syncSectionControls();
+  if (sectionOn) viewer?.setSection(true, sectionAxis, value);
+});
 
 tabs.forEach((tab) => {
   tab.addEventListener('click', () => setActiveTab(tab));

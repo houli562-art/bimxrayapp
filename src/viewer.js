@@ -14,6 +14,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const ROOM = { width: 3, depth: 2.4, height: 2.5 };
 
+// 剖切滑杆的范围(米),和房间尺寸对应
+export const SECTION_LIMITS = {
+  y: { min: 0.2, max: 2.45, step: 0.05, initial: 2.45, label: '高度' },
+  x: { min: -1.45, max: 1.45, step: 0.05, initial: 0.6, label: '位置' },
+  z: { min: -1.15, max: 1.15, step: 0.05, initial: 0.6, label: '位置' },
+};
+
 function cssColor(name, fallback) {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   if (!value) return new THREE.Color(fallback);
@@ -45,6 +52,7 @@ export function initViewer(container) {
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.localClippingEnabled = true;
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -111,6 +119,38 @@ export function initViewer(container) {
   function setXray(on) {
     xrayTarget = on ? 1 : 0;
     if (xrayTarget) setShellTransparent(true);
+  }
+
+  /* ---------- 剖切:一个世界坐标裁切面,作用于全部相关材质 ---------- */
+
+  const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1000);
+  const SECTION_OFF = 1000;
+  const SECTION_NORMALS = {
+    y: new THREE.Vector3(0, -1, 0), // 保留高度以下,切掉上方
+    x: new THREE.Vector3(-1, 0, 0), // 保留左边,切掉靠镜头右侧
+    z: new THREE.Vector3(0, 0, -1), // 保留里侧,切掉靠镜头前方
+  };
+
+  for (const material of [
+    wallMaterial,
+    floorMaterial,
+    edgeMaterial,
+    waterMaterial,
+    hvacMaterial,
+    electricalMaterial,
+  ]) {
+    material.clippingPlanes = [clipPlane];
+  }
+
+  function setSection(on, axis = 'y', position = 2.45) {
+    if (on && SECTION_NORMALS[axis]) {
+      clipPlane.normal.copy(SECTION_NORMALS[axis]);
+      clipPlane.constant = position;
+    } else {
+      clipPlane.normal.set(0, -1, 0);
+      clipPlane.constant = SECTION_OFF;
+    }
+    // 渲染循环一直在跑,这里不额外调用 render,省一次绘制
   }
 
   /* ---------- 教学样板:房间 ---------- */
@@ -276,5 +316,5 @@ export function initViewer(container) {
   resize();
   start();
 
-  return { refreshTheme, setXray };
+  return { refreshTheme, setXray, setSection };
 }

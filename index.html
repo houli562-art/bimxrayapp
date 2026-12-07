@@ -42,6 +42,14 @@
           </svg>
           <span>X 光</span>
         </button>
+        <button class="xray-toggle" id="section-toggle" type="button" aria-pressed="false" aria-label="剖切">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 5.5h16v13H4z"></path>
+            <path d="M10 3v18"></path>
+            <path d="M4 12h16" stroke-dasharray="2.5 2.5"></path>
+          </svg>
+          <span>剖切</span>
+        </button>
         <button class="icon-button" id="settings-button" type="button" aria-label="设置">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
             <path d="M4 6h8M17 6h3M4 12h3M12 12h8M4 18h6M15 18h5"></path>
@@ -52,6 +60,21 @@
         </button>
       </div>
     </header>
+
+    <div class="section-panel glass" id="section-panel" hidden>
+      <div class="section-tabs" role="tablist" aria-label="剖切方向">
+        <button class="section-tab is-active" type="button" role="tab" aria-selected="true" data-section-axis="y">上下</button>
+        <button class="section-tab" type="button" role="tab" aria-selected="false" data-section-axis="x">左右</button>
+        <button class="section-tab" type="button" role="tab" aria-selected="false" data-section-axis="z">前后</button>
+      </div>
+      <label class="section-slider">
+        <span class="section-slider-head">
+          <span id="section-label">高度</span>
+          <output class="glass-value" id="section-value">2.45 m</output>
+        </span>
+        <input class="glass-range" id="section-range" type="range" min="0.2" max="2.45" step="0.05" value="2.45" aria-label="剖切位置">
+      </label>
+    </div>
 
     <nav class="tabs glass" data-liquid-glass role="tablist" aria-label="主要功能">
       <span class="tab-thumb" aria-hidden="true"></span>

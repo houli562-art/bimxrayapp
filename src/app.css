@@ -302,6 +302,85 @@ button {
   color: var(--text-primary);
 }
 
+/* ---------- 剖切控制条 ---------- */
+
+.section-panel {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-bottom) + 92px);
+  z-index: 5;
+  padding: 2px 14px 10px;
+  border-radius: var(--radius-nav);
+  transition: opacity 220ms ease;
+}
+
+.section-panel[hidden] {
+  display: none;
+}
+
+.app.is-settings-open .section-panel {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.section-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.section-tab {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 40px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.section-tab::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: -1px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.section-tab.is-active {
+  color: var(--text-primary);
+}
+
+.section-tab.is-active::after {
+  opacity: 1;
+}
+
+.section-tab:active {
+  color: var(--text-primary);
+}
+
+.section-slider {
+  display: block;
+  padding-top: 8px;
+}
+
+.section-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 /* ---------- 底部切换:圆角浮条 + 滑动玻璃块 ---------- */
 
 .tabs {
@@ -810,6 +889,7 @@ button {
 .tab:focus-visible,
 .icon-button:focus-visible,
 .xray-toggle:focus-visible,
+.section-tab:focus-visible,
 .theme-option:focus-visible,
 .font-option:focus-visible,
 .glass-range:focus-visible,
