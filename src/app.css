@@ -39,17 +39,33 @@ button {
 .glass {
   background: linear-gradient(
     138deg,
-    var(--glass-fill-top),
-    var(--glass-fill-mid) 46%,
-    var(--glass-fill-bottom)
+    rgba(var(--glass-fill-rgb), calc(var(--frost-opacity) * var(--frost-strength))),
+    rgba(var(--glass-fill-rgb), calc(var(--frost-opacity) * var(--frost-strength) * 0.345)) 46%,
+    rgba(var(--glass-fill-rgb), calc(var(--frost-opacity) * var(--frost-strength) * 0.724))
   );
   border: 1px solid var(--glass-border);
   box-shadow:
     var(--shadow-inset-highlight),
     inset 0 -1px 0 var(--glass-inner-bottom),
     var(--shadow-glass);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--frost-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--frost-blur)) saturate(var(--glass-saturate));
+}
+
+/* 毛玻璃的细颗粒:让背板模糊看起来像磨砂玻璃,不像一层白雾
+   做法参考 web.dev 的 backdrop-filter 指南和几个 MIT 项目的分层思路,自己写的 */
+.glass::after,
+.top::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.35;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -78,8 +94,8 @@ button {
   height: 100%;
   border-radius: inherit;
   pointer-events: none;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--liquid-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--liquid-blur)) saturate(var(--glass-saturate));
 }
 
 .glass.has-liquid-glass {
@@ -180,12 +196,12 @@ button {
   padding: calc(var(--safe-top) + 18px) 22px 28px;
   background: linear-gradient(
     180deg,
-    var(--glass-fill-top) 0%,
-    var(--glass-fill-mid) 68%,
+    rgba(var(--glass-fill-rgb), calc(var(--frost-opacity) * var(--frost-strength))) 0%,
+    rgba(var(--glass-fill-rgb), calc(var(--frost-opacity) * var(--frost-strength) * 0.345)) 68%,
     transparent 100%
   );
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--frost-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--frost-blur)) saturate(var(--glass-saturate));
   /* 只把最下面十几像素的玻璃渐隐掉,字和按钮不受影响 */
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 14px), transparent);
   mask-image: linear-gradient(180deg, #000 calc(100% - 14px), transparent);
@@ -244,6 +260,13 @@ button {
   gap: 2px;
   padding: 6px;
   border-radius: var(--radius-nav);
+  transition: opacity 220ms ease;
+}
+
+/* 设置打开时,底部导航被面板挡住,隐掉避免和“完成”按钮叠在一起 */
+.app.is-settings-open .tabs {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tab-thumb {
@@ -377,11 +400,25 @@ button {
   left: 8px;
   right: 8px;
   bottom: calc(var(--safe-bottom) + 8px);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 16px);
   padding: 10px 18px calc(16px + var(--safe-bottom));
   border-radius: var(--radius-sheet);
   transform: translateY(calc(100% + 24px));
   transition: transform 460ms var(--motion-spring);
   will-change: transform;
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 0 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 
 .sheet-layer.is-open .sheet {
@@ -407,6 +444,24 @@ button {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 1px;
+}
+
+.sheet-group-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+}
+
+.sheet-group-title::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--line-soft);
 }
 
 .sheet-label {
@@ -481,13 +536,14 @@ button {
 
 .font-option {
   flex: 1 1 0;
-  min-height: 40px;
-  padding: 0 8px;
+  min-height: 44px;
+  padding: 4px 6px;
   border: 0;
   border-radius: 11px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.3;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background 200ms ease, color 200ms ease;
@@ -498,6 +554,102 @@ button {
   color: var(--text-primary);
   font-weight: 600;
   box-shadow: var(--shadow-inset-highlight);
+}
+
+/* ---------- 玻璃滑杆 ---------- */
+
+.glass-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.glass-row {
+  display: block;
+}
+
+.glass-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.glass-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.glass-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* 已选中的一段用中性色,不引入新的强调色 */
+.glass-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--text-secondary) 0 var(--range-progress, 50%),
+    var(--line-soft) var(--range-progress, 50%) 100%
+  );
+}
+
+.glass-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: 0 1px 3px var(--glass-inner-bottom);
+}
+
+.glass-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-soft);
+}
+
+.glass-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-secondary);
+}
+
+.glass-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: 0 1px 3px var(--glass-inner-bottom);
+}
+
+.glass-reset {
+  justify-self: start;
+  margin-top: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .sheet-note {
@@ -526,6 +678,8 @@ button {
 .icon-button:focus-visible,
 .theme-option:focus-visible,
 .font-option:focus-visible,
+.glass-range:focus-visible,
+.glass-reset:focus-visible,
 .sheet-done:focus-visible,
 .sheet-backdrop:focus-visible {
   outline: 2px solid var(--focus-ring);

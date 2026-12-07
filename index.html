@@ -9,13 +9,17 @@
     try {
       var savedTheme = localStorage.getItem('bimxray-theme');
       if (savedTheme) document.documentElement.dataset.theme = savedTheme;
-      // 默认用昭源环方;只有明确选了系统字体才不加载
-      if (localStorage.getItem('bimxray-font') !== 'system') {
+      // 默认用昭源环方;选了明朝或系统字体就按选择来
+      var savedFont = localStorage.getItem('bimxray-font');
+      if (savedFont === 'serif') {
+        document.documentElement.classList.add('font-serif');
+      } else if (savedFont !== 'system') {
         document.documentElement.classList.add('font-round');
       }
     } catch (error) {}
   </script>
   <link rel="stylesheet" href="/fonts/chiron/chiron.css">
+  <link rel="stylesheet" href="/fonts/trw/trw.css">
 </head>
 <body>
   <div class="app">
@@ -83,33 +87,82 @@
         <span class="sheet-handle" aria-hidden="true"></span>
         <h2 class="sheet-title" id="sheet-title">设置</h2>
 
-        <p class="sheet-label">主题色</p>
-        <div class="theme-options" role="radiogroup" aria-label="主题色">
-          <button class="theme-option is-active" type="button" role="radio" aria-checked="true" data-theme-option="silver">
-            <span class="theme-swatch" aria-hidden="true"></span>
-            <span class="theme-name">银白</span>
-          </button>
-          <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-option="warm">
-            <span class="theme-swatch" aria-hidden="true"></span>
-            <span class="theme-name">暖砂</span>
-          </button>
-          <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-option="mist">
-            <span class="theme-swatch" aria-hidden="true"></span>
-            <span class="theme-name">雾蓝</span>
-          </button>
-          <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-option="ink">
-            <span class="theme-swatch" aria-hidden="true"></span>
-            <span class="theme-name">墨灰</span>
-          </button>
+        <div class="sheet-body">
+          <section class="sheet-group" aria-labelledby="group-appearance">
+            <h3 class="sheet-group-title" id="group-appearance">外观与美化</h3>
+
+            <p class="sheet-label">主题色</p>
+            <div class="theme-options" role="radiogroup" aria-label="主题色">
+              <button class="theme-option is-active" type="button" role="radio" aria-checked="true" data-theme-option="silver">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span class="theme-name">银白</span>
+              </button>
+              <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-option="warm">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span class="theme-name">暖砂</span>
+              </button>
+              <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-option="mist">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span class="theme-name">雾蓝</span>
+              </button>
+              <button class="theme-option" type="button" role="radio" aria-checked="false" data-theme-option="ink">
+                <span class="theme-swatch" aria-hidden="true"></span>
+                <span class="theme-name">墨灰</span>
+              </button>
+            </div>
+
+            <p class="sheet-label">字体</p>
+            <div class="font-options" role="radiogroup" aria-label="字体">
+              <button class="font-option is-active" type="button" role="radio" aria-checked="true" data-font-option="system">系统字体</button>
+              <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="round">圆体 · 昭源环方</button>
+              <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="serif">明朝 · TRW UD</button>
+            </div>
+
+            <p class="sheet-label">毛玻璃(顶部渐隐栏)</p>
+            <div class="glass-controls">
+              <label class="glass-row">
+                <span class="glass-row-head">
+                  <span>不透明度</span>
+                  <output class="glass-value" data-glass-output="frostOpacity">80%</output>
+                </span>
+                <input class="glass-range" type="range" min="20" max="100" step="1" value="80"
+                  data-glass-setting="frostOpacity" aria-label="毛玻璃不透明度">
+              </label>
+              <label class="glass-row">
+                <span class="glass-row-head">
+                  <span>模糊度</span>
+                  <output class="glass-value" data-glass-output="frostBlur">16px</output>
+                </span>
+                <input class="glass-range" type="range" min="0" max="32" step="1" value="16"
+                  data-glass-setting="frostBlur" aria-label="毛玻璃模糊度">
+              </label>
+            </div>
+
+            <p class="sheet-label">动态玻璃(底部导航和设置面板)</p>
+            <div class="glass-controls">
+              <label class="glass-row">
+                <span class="glass-row-head">
+                  <span>不透明度</span>
+                  <output class="glass-value" data-glass-output="liquidOpacity">40%</output>
+                </span>
+                <input class="glass-range" type="range" min="10" max="90" step="1" value="40"
+                  data-glass-setting="liquidOpacity" aria-label="动态玻璃不透明度">
+              </label>
+              <label class="glass-row">
+                <span class="glass-row-head">
+                  <span>模糊度</span>
+                  <output class="glass-value" data-glass-output="liquidBlur">16px</output>
+                </span>
+                <input class="glass-range" type="range" min="0" max="32" step="1" value="16"
+                  data-glass-setting="liquidBlur" aria-label="动态玻璃模糊度">
+              </label>
+            </div>
+            <button class="glass-reset" type="button" data-reset-glass>恢复玻璃默认值</button>
+
+            <p class="sheet-note">主题只换底色和玻璃颜色,报警仍然只用红色。圆体和明朝第一次切换会下载字体,网络慢时要等一会儿;之后会缓存在手机里,也可以随时切回系统字体。玻璃的数值存在这台手机里,下次打开还记得。</p>
+          </section>
         </div>
 
-        <p class="sheet-label">字体</p>
-        <div class="font-options" role="radiogroup" aria-label="字体">
-          <button class="font-option is-active" type="button" role="radio" aria-checked="true" data-font-option="system">系统字体</button>
-          <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="round">圆体 · 昭源环方</button>
-        </div>
-
-        <p class="sheet-note">主题只换底色和玻璃颜色,报警仍然只用红色。圆体第一次打开会下载字体,网络慢时要等一会儿;之后会缓存在手机里,也可以随时切回系统字体。</p>
         <button class="sheet-done" type="button" data-close-settings>完成</button>
       </section>
     </div>

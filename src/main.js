@@ -4,6 +4,7 @@ import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
 import { initViewer } from './viewer.js';
 
 const root = document.documentElement;
+const appShell = document.querySelector('.app');
 const statusLine = document.querySelector('#stage-status');
 const tabsBar = document.querySelector('.tabs');
 const tabThumb = document.querySelector('.tab-thumb');
@@ -13,10 +14,23 @@ const settingsLayer = document.querySelector('#settings-layer');
 const sheet = settingsLayer?.querySelector('.sheet');
 const themeOptions = Array.from(document.querySelectorAll('[data-theme-option]'));
 const fontOptions = Array.from(document.querySelectorAll('[data-font-option]'));
+const glassInputs = Array.from(document.querySelectorAll('[data-glass-setting]'));
+const glassOutputs = Array.from(document.querySelectorAll('[data-glass-output]'));
+const resetGlassButton = document.querySelector('[data-reset-glass]');
 const themeMeta = document.querySelector('meta[name="theme-color"]');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
+const GLASS_KEY = 'bimxray-glass';
+
+const GLASS_DEFAULTS = {
+  frostOpacity: 0.8,
+  frostBlur: 16,
+  liquidOpacity: null, // null = 跟随当前主题的默认值
+  liquidBlur: 16,
+};
+
+let glassState = { ...GLASS_DEFAULTS };
 
 let viewer = null;
 
@@ -111,6 +125,8 @@ function applyTheme(name, persist = true) {
   refreshLiquidGlassTheme();
   viewer?.refreshTheme();
   updateThemeMeta();
+  // 没有手动改过动态玻璃不透明度时,滑杆显示当前主题的默认值
+  syncGlassUI();
 }
 
 themeOptions.forEach((option) => {
@@ -120,8 +136,8 @@ themeOptions.forEach((option) => {
 /* ---------- 字体 ---------- */
 
 function applyFont(name, persist = true) {
-  const isRound = name === 'round';
-  root.classList.toggle('font-round', isRound);
+  root.classList.toggle('font-round', name === 'round');
+  root.classList.toggle('font-serif', name === 'serif');
 
   fontOptions.forEach((option) => {
     const isActive = option.dataset.fontOption === name;
@@ -143,6 +159,120 @@ fontOptions.forEach((option) => {
   option.addEventListener('click', () => applyFont(option.dataset.fontOption));
 });
 
+/* ---------- 玻璃外观(毛玻璃 / 动态玻璃) ---------- */
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function loadGlassState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GLASS_KEY) || 'null');
+    if (!saved || typeof saved !== 'object') return;
+
+    if (Number.isFinite(saved.frostOpacity)) {
+      glassState.frostOpacity = clamp(saved.frostOpacity, 0.2, 1);
+    }
+    if (Number.isFinite(saved.frostBlur)) {
+      glassState.frostBlur = clamp(saved.frostBlur, 0, 32);
+    }
+    if (Number.isFinite(saved.liquidBlur)) {
+      glassState.liquidBlur = clamp(saved.liquidBlur, 0, 32);
+    }
+    if (Number.isFinite(saved.liquidOpacity)) {
+      glassState.liquidOpacity = clamp(saved.liquidOpacity, 0.1, 0.9);
+    }
+  } catch (error) {}
+}
+
+// 没手动调过时,动态玻璃不透明度跟随主题(墨灰主题默认更实一点)
+function getLiquidOpacity() {
+  if (glassState.liquidOpacity != null) return glassState.liquidOpacity;
+  const value = Number.parseFloat(
+    getComputedStyle(root).getPropertyValue('--glass-optics-opacity'),
+  );
+  return Number.isFinite(value) ? value : 0.4;
+}
+
+function syncGlassUI() {
+  for (const input of glassInputs) {
+    const key = input.dataset.glassSetting;
+    const isOpacity = key === 'frostOpacity' || key === 'liquidOpacity';
+    const value = key === 'liquidOpacity' ? getLiquidOpacity() : glassState[key];
+    const displayValue = isOpacity ? Math.round(value * 100) : Math.round(value);
+    const nextValue = String(displayValue);
+
+    if (input.value !== nextValue) input.value = nextValue;
+
+    // 滑杆会按 step 取整,显示以它实际采用的值准
+    const applied = Number(input.value);
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const progress = max > min ? ((applied - min) / (max - min)) * 100 : 0;
+    input.style.setProperty('--range-progress', `${clamp(progress, 0, 100)}%`);
+
+    const output = glassOutputs.find((item) => item.dataset.glassOutput === key);
+    if (output) output.textContent = isOpacity ? `${applied}%` : `${applied}px`;
+  }
+}
+
+let glassRefreshFrame = 0;
+
+function scheduleGlassRefresh() {
+  if (glassRefreshFrame) return;
+  glassRefreshFrame = requestAnimationFrame(() => {
+    glassRefreshFrame = 0;
+    refreshLiquidGlassTheme();
+  });
+}
+
+function applyGlass(persist = true) {
+  root.style.setProperty('--frost-opacity', glassState.frostOpacity.toFixed(2));
+  root.style.setProperty('--frost-blur', `${glassState.frostBlur}px`);
+  root.style.setProperty('--liquid-blur', `${glassState.liquidBlur}px`);
+
+  if (glassState.liquidOpacity == null) {
+    // 交还给主题变量
+    root.style.removeProperty('--glass-optics-opacity');
+  } else {
+    root.style.setProperty('--glass-optics-opacity', String(glassState.liquidOpacity));
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem(GLASS_KEY, JSON.stringify(glassState));
+    } catch (error) {}
+  }
+
+  syncGlassUI();
+  scheduleGlassRefresh();
+}
+
+glassInputs.forEach((input) => {
+  input.addEventListener('input', () => {
+    const key = input.dataset.glassSetting;
+    const value = Number(input.value);
+    if (!Number.isFinite(value)) return;
+
+    if (key === 'frostOpacity' || key === 'liquidOpacity') {
+      glassState[key] = value / 100;
+    } else {
+      glassState[key] = value;
+    }
+
+    applyGlass();
+  });
+});
+
+resetGlassButton?.addEventListener('click', () => {
+  glassState = { ...GLASS_DEFAULTS };
+  try {
+    localStorage.removeItem(GLASS_KEY);
+  } catch (error) {}
+  applyGlass(false);
+  syncGlassUI();
+});
+
 /* ---------- 设置面板 ---------- */
 
 let closeTimer = 0;
@@ -151,6 +281,7 @@ function openSettings() {
   if (!settingsLayer) return;
   window.clearTimeout(closeTimer);
   settingsLayer.hidden = false;
+  appShell?.classList.add('is-settings-open');
 
   requestAnimationFrame(() => {
     settingsLayer.classList.add('is-open');
@@ -161,6 +292,7 @@ function openSettings() {
 function closeSettings() {
   if (!settingsLayer || settingsLayer.hidden) return;
   settingsLayer.classList.remove('is-open');
+  appShell?.classList.remove('is-settings-open');
   window.clearTimeout(closeTimer);
   closeTimer = window.setTimeout(() => {
     if (!settingsLayer.classList.contains('is-open')) {
@@ -191,9 +323,16 @@ if (!viewer) {
 
 const THEMES = ['silver', 'warm', 'mist', 'ink'];
 const savedTheme = THEMES.includes(root.dataset.theme) ? root.dataset.theme : 'silver';
-const savedFont = root.classList.contains('font-round') ? 'round' : 'system';
+const savedFont = root.classList.contains('font-serif')
+  ? 'serif'
+  : root.classList.contains('font-round')
+    ? 'round'
+    : 'system';
+
+loadGlassState();
 applyTheme(savedTheme, false);
 applyFont(savedFont, false);
+applyGlass(false);
 
 requestAnimationFrame(() => {
   moveThumb(getActiveTab(), false);

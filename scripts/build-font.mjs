@@ -22,6 +22,13 @@ const subsetFontFile = path.join(outputDir, 'chiron.woff2');
 
 const FONT_FAMILY = 'Chiron GoRound TC WS';
 
+/* 明朝体(TRW UD Mincho):同样是 SIL OFL 1.1,按用字裁剪成一个小 woff2 */
+const trwCacheFont = path.join(projectRoot, '.cache', 'TRWUDMincho-Regular.ttf');
+const trwOutputDir = path.join(projectRoot, 'public', 'fonts', 'trw');
+const trwOutputCss = path.join(trwOutputDir, 'trw.css');
+const trwSubsetFile = path.join(trwOutputDir, 'trw-ud-mincho.woff2');
+const TRW_FONT_FAMILY = 'TRW UD Mincho WS';
+
 function collectSourceFiles(dir) {
   const files = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -213,6 +220,68 @@ function writeChunkedCss() {
   return true;
 }
 
+/* ---------- 明朝体:TRW UD Mincho ---------- */
+
+function writeTrwCss(sizeLabel) {
+  const css = `/**
+ * TRW UD明朝(TRW UD Mincho) · SIL Open Font License 1.1
+ * 基础字体:BIZ UDMincho,Copyright 2022 The BIZ UDMincho Project Authors
+ * 来源:https://github.com/googlefonts/morisawa-biz-ud-mincho
+ * 按界面用字裁剪,只保留需要的字${sizeLabel ? `(约 ${sizeLabel})` : ''}。
+ */
+
+@font-face {
+  font-family: '${TRW_FONT_FAMILY}';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./trw-ud-mincho.woff2') format('woff2');
+}
+`;
+  fs.writeFileSync(trwOutputCss, css, 'utf8');
+}
+
+function writeTrwEmptyCss(reason) {
+  fs.mkdirSync(trwOutputDir, { recursive: true });
+  fs.writeFileSync(trwOutputCss, `/* 明朝体没有生成:${reason}。界面会用系统衬线字体。 */\n`, 'utf8');
+  console.warn(`[font] 明朝体${reason},字体文件跳过`);
+}
+
+async function subsetTrw() {
+  if (!fs.existsSync(trwCacheFont)) return false;
+  let subsetFont;
+  try {
+    ({ default: subsetFont } = await import('subset-font'));
+  } catch (error) {
+    return false;
+  }
+
+  const characters = collectCharacters();
+  const text = [...characters].join('');
+  const source = fs.readFileSync(trwCacheFont);
+
+  try {
+    const woff2 = await subsetFont(source, text, { targetFormat: 'woff2' });
+    fs.mkdirSync(trwOutputDir, { recursive: true });
+    fs.writeFileSync(trwSubsetFile, woff2);
+    const kb = Math.round(woff2.length / 1024);
+    writeTrwCss(`${kb} KB`);
+    console.log(`[font] 明朝体已裁剪:${characters.size} 个字,约 ${kb} KB`);
+    return true;
+  } catch (error) {
+    console.warn(`[font] 明朝体裁剪失败:${error && error.message ? error.message : error}`);
+    return false;
+  }
+}
+
+function useCommittedTrwSubset() {
+  if (!fs.existsSync(trwSubsetFile)) return false;
+  const kb = Math.round(fs.statSync(trwSubsetFile).size / 1024);
+  writeTrwCss(`${kb} KB`);
+  console.log(`[font] 使用已提交的明朝体子集,约 ${kb} KB`);
+  return true;
+}
+
 /* ---------- 入口 ---------- */
 
 await fs.promises.mkdir(outputDir, { recursive: true });
@@ -224,3 +293,13 @@ fs.copyFileSync(
 const done =
   (await subsetOffline()) || useCommittedSubset() || writeChunkedCss();
 if (!done) process.exitCode = 0;
+
+/* 明朝体独立处理:源文件不在时用已提交的小子集,都没有就留空 CSS 回退系统衬线字体 */
+await fs.promises.mkdir(trwOutputDir, { recursive: true });
+fs.copyFileSync(
+  path.join(projectRoot, 'docs', 'trw-ud-mincho-OFL.md'),
+  path.join(trwOutputDir, 'LICENSE.md'),
+);
+
+const trwDone = (await subsetTrw()) || useCommittedTrwSubset();
+if (!trwDone) writeTrwEmptyCss('没有源文件,也没有已提交的子集');
