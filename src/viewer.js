@@ -1,8 +1,9 @@
 /**
- * 3D 查看器:自制教学样板(小房间 + 水/风/电三类管线)
+ * 3D 查看器:自制教学样板(房间 + 水/风/电三类管线)
  *
  * - 场景是程序生成的,不依赖任何模型文件,方便手机加载
- * - 单指拖动旋转,双指缩放;不开放平移,避免误操作
+ * - 透视:单指拖动旋转,双指缩放;不开放平移,避免误操作
+ * - 漫游:第一人称自由视角 + 第三人称环绕视角,摇杆走动
  * - 颜色从 CSS 变量读,换主题时跟着变
  * - 像素比不超过 2,页面隐藏时暂停渲染
  *
@@ -12,14 +13,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const ROOM = { width: 3, depth: 2.4, height: 2.5 };
-
-// 剖切滑杆的范围(米),和房间尺寸对应
-export const SECTION_LIMITS = {
-  y: { min: 0.2, max: 2.45, step: 0.05, initial: 2.45, label: '高度' },
-  x: { min: -1.45, max: 1.45, step: 0.05, initial: 0.6, label: '位置' },
-  z: { min: -1.15, max: 1.15, step: 0.05, initial: 0.6, label: '位置' },
-};
+// 教学样板尺寸(米)。做大一点,漫游才有地方走。
+const ROOM = { width: 7, depth: 5.5, height: 3 };
 
 function cssColor(name, fallback) {
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -61,7 +56,7 @@ export function initViewer(container) {
   renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 90);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -70,12 +65,12 @@ export function initViewer(container) {
   controls.rotateSpeed = 0.82;
   controls.zoomSpeed = 0.75;
   controls.minDistance = 4.5;
-  controls.maxDistance = 15;
-  controls.minPolarAngle = 0.55;
-  controls.maxPolarAngle = Math.PI / 2 - 0.05;
-  controls.minAzimuthAngle = -Math.PI * 0.42;
-  controls.maxAzimuthAngle = Math.PI * 0.42;
-  controls.target.set(0, 1.22, 0);
+  controls.maxDistance = 34;
+  controls.minPolarAngle = 0.5;
+  controls.maxPolarAngle = Math.PI / 2 - 0.04;
+  controls.minAzimuthAngle = -Math.PI * 0.44;
+  controls.maxAzimuthAngle = Math.PI * 0.44;
+  controls.target.set(0, ROOM.height * 0.42, 0);
 
   /* ---------- 材质 ---------- */
 
@@ -153,69 +148,180 @@ export function initViewer(container) {
     // 渲染循环一直在跑,这里不额外调用 render,省一次绘制
   }
 
-  /* ---------- 漫游:手机摇杆走动,拖动画面转头 ---------- */
+  /* ---------- 漫游:第一人称自由视角 / 第三人称环绕视角 ---------- */
 
   const ROAM = {
-    eyeHeight: 1.58,
-    speed: 1.15, // 米/秒,比正常走路略慢,方便看管线
-    accel: 8, // 速度趋近摇杆输入的快慢
-    lookDamping: 16, // 转头跟随的阻尼
-    yawSpeed: 0.0032, // 每拖动 1 像素转多少弧度
-    pitchSpeed: 0.0026,
-    pitchLimit: 1.02,
+    eyeHeight: 1.62,
+    speed: 1.05, // 米/秒,比正常走路略慢,方便看管线
+    accel: 7, // 速度趋近摇杆输入的快慢
+    inputDamping: 16, // 摇杆输入的低通,手指轻抖不会被放大
+    lookDamping: 13, // 转头跟随的阻尼
+    yawSpeed: 0.0026, // 每拖动 1 像素转多少弧度
+    pitchSpeed: 0.0022,
+    pitchLimit: 0.95,
+    thirdDistance: 3,
+    thirdLookHeight: 1.32,
+    thirdPitch: 0.32,
+    thirdMinPitch: 0.03,
+    thirdMaxPitch: 1.12,
     // 房间内可走范围,留出撞墙余量
-    bounds: { minX: -1.27, maxX: 1.25, minZ: -1.0, maxZ: 1.0 },
-    start: { x: 0.5, z: 0.9, yaw: -0.3, pitch: 0.14 },
+    bounds: { minX: -ROOM.width / 2 + 0.3, maxX: ROOM.width / 2 - 0.3, minZ: -ROOM.depth / 2 + 0.3, maxZ: ROOM.depth / 2 - 0.3 },
+    start: { x: 1, z: 0.9, yaw: 0.7, pitch: 0.06 },
   };
 
   let roamOn = false;
+  let roamView = 'first';
   let roamYaw = ROAM.start.yaw;
   let roamPitch = ROAM.start.pitch;
   let roamTargetYaw = ROAM.start.yaw;
   let roamTargetPitch = ROAM.start.pitch;
   let roamInputForward = 0;
   let roamInputStrafe = 0;
+  let roamInputForwardSmooth = 0;
+  let roamInputStrafeSmooth = 0;
+  let roamThirdYaw = ROAM.start.yaw;
+  let roamThirdPitch = ROAM.thirdPitch;
+  let roamThirdTargetYaw = ROAM.start.yaw;
+  let roamThirdTargetPitch = ROAM.thirdPitch;
+  let playerYaw = ROAM.start.yaw;
   let roamDragPointer = null;
   let roamDragX = 0;
   let roamDragY = 0;
-  let roamOrbitSaved = false;
 
-  const roamPosition = new THREE.Vector3(ROAM.start.x, ROAM.eyeHeight, ROAM.start.z);
+  const roamPosition = new THREE.Vector3(ROAM.start.x, 0, ROAM.start.z);
   const roamVelocity = new THREE.Vector3();
   const roamDesired = new THREE.Vector3();
   const roamForward = new THREE.Vector3();
   const roamRight = new THREE.Vector3();
-
-  function updateRoam(dt) {
-    roamForward.set(-Math.sin(roamYaw), 0, -Math.cos(roamYaw));
-    roamRight.set(Math.cos(roamYaw), 0, -Math.sin(roamYaw));
-
-    roamDesired
-      .set(0, 0, 0)
-      .addScaledVector(roamForward, roamInputForward * ROAM.speed)
-      .addScaledVector(roamRight, roamInputStrafe * ROAM.speed);
-
-    // 速度平滑:起步和松手都缓一下,不会一顿一顿
-    roamVelocity.lerp(roamDesired, 1 - Math.exp(-ROAM.accel * dt));
-    roamPosition.addScaledVector(roamVelocity, dt);
-
-    const { minX, maxX, minZ, maxZ } = ROAM.bounds;
-    roamPosition.x = THREE.MathUtils.clamp(roamPosition.x, minX, maxX);
-    roamPosition.z = THREE.MathUtils.clamp(roamPosition.z, minZ, maxZ);
-    roamPosition.y = ROAM.eyeHeight;
-
-    // 转头也带阻尼,手指停下来视线慢慢稳住
-    const turn = 1 - Math.exp(-ROAM.lookDamping * dt);
-    roamYaw += (roamTargetYaw - roamYaw) * turn;
-    roamPitch += (roamTargetPitch - roamPitch) * turn;
-
-    camera.position.copy(roamPosition);
-    camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
-  }
+  const thirdTarget = new THREE.Vector3();
+  const thirdRay = new THREE.Vector3();
+  const thirdDesired = new THREE.Vector3();
 
   function setRoamInput(forward, strafe) {
     roamInputForward = THREE.MathUtils.clamp(Number(forward) || 0, -1, 1);
     roamInputStrafe = THREE.MathUtils.clamp(Number(strafe) || 0, -1, 1);
+  }
+
+  function clampPlayerToRoom() {
+    const { minX, maxX, minZ, maxZ } = ROAM.bounds;
+    roamPosition.x = THREE.MathUtils.clamp(roamPosition.x, minX, maxX);
+    roamPosition.z = THREE.MathUtils.clamp(roamPosition.z, minZ, maxZ);
+  }
+
+  // 第三人称:相机沿“目标 → 后退方向”这条线找房间边界,避免穿墙
+  function computeThirdCamera(out) {
+    thirdTarget.set(roamPosition.x, ROAM.thirdLookHeight, roamPosition.z);
+
+    const cosPitch = Math.cos(roamThirdPitch);
+    thirdRay.set(
+      Math.sin(roamThirdYaw) * cosPitch,
+      Math.sin(roamThirdPitch),
+      Math.cos(roamThirdYaw) * cosPitch,
+    );
+
+    let t = ROAM.thirdDistance;
+    const minX = -ROOM.width / 2 + 0.2;
+    const maxX = ROOM.width / 2 - 0.2;
+    const minZ = -ROOM.depth / 2 + 0.2;
+    const maxZ = ROOM.depth / 2 - 0.2;
+    const minY = 0.35;
+    const maxY = ROOM.height - 0.15;
+
+    if (thirdRay.x > 1e-4) t = Math.min(t, (maxX - thirdTarget.x) / thirdRay.x);
+    if (thirdRay.x < -1e-4) t = Math.min(t, (minX - thirdTarget.x) / thirdRay.x);
+    if (thirdRay.y > 1e-4) t = Math.min(t, (maxY - thirdTarget.y) / thirdRay.y);
+    if (thirdRay.y < -1e-4) t = Math.min(t, (minY - thirdTarget.y) / thirdRay.y);
+    if (thirdRay.z > 1e-4) t = Math.min(t, (maxZ - thirdTarget.z) / thirdRay.z);
+    if (thirdRay.z < -1e-4) t = Math.min(t, (minZ - thirdTarget.z) / thirdRay.z);
+
+    // 贴墙时相机可以很近,但别退到墙外面
+    t = Math.max(t, 0.02);
+    out.copy(thirdTarget).addScaledVector(thirdRay, t);
+    return t;
+  }
+
+  function applyThirdCamera() {
+    const distance = computeThirdCamera(thirdDesired);
+    camera.position.copy(thirdDesired);
+    camera.lookAt(thirdTarget);
+    player.position.set(roamPosition.x, 0, roamPosition.z);
+    player.rotation.y = playerYaw;
+    // 相机贴太近时把小人藏起来,免得看见模型内部
+    player.visible = roamOn && roamView === 'third' && distance > 1.15;
+  }
+
+  function updateRoam(dt) {
+    const viewYaw = roamView === 'third' ? roamThirdYaw : roamYaw;
+    roamForward.set(-Math.sin(viewYaw), 0, -Math.cos(viewYaw));
+    roamRight.set(Math.cos(viewYaw), 0, -Math.sin(viewYaw));
+
+    // 摇杆输入先低通一遍,再把速度缓动过去,松手不会急停
+    const inputBlend = 1 - Math.exp(-ROAM.inputDamping * dt);
+    roamInputForwardSmooth += (roamInputForward - roamInputForwardSmooth) * inputBlend;
+    roamInputStrafeSmooth += (roamInputStrafe - roamInputStrafeSmooth) * inputBlend;
+
+    roamDesired
+      .set(0, 0, 0)
+      .addScaledVector(roamForward, roamInputForwardSmooth * ROAM.speed)
+      .addScaledVector(roamRight, roamInputStrafeSmooth * ROAM.speed);
+
+    roamVelocity.lerp(roamDesired, 1 - Math.exp(-ROAM.accel * dt));
+    roamPosition.addScaledVector(roamVelocity, dt);
+    clampPlayerToRoom();
+
+    if (roamView === 'third') {
+      const turn = 1 - Math.exp(-ROAM.lookDamping * dt);
+      roamThirdYaw += (roamThirdTargetYaw - roamThirdYaw) * turn;
+      roamThirdPitch += (roamThirdTargetPitch - roamThirdPitch) * turn;
+
+      // 走动时小人朝向脚步方向,停下时慢慢转回镜头方向
+      const moveSpeed = Math.hypot(roamVelocity.x, roamVelocity.z);
+      const faceTarget =
+        moveSpeed > 0.18
+          ? Math.atan2(-roamVelocity.x, -roamVelocity.z)
+          : roamThirdYaw;
+      const turnToFace = Math.atan2(
+        Math.sin(faceTarget - playerYaw),
+        Math.cos(faceTarget - playerYaw),
+      );
+      playerYaw += turnToFace * (1 - Math.exp(-10 * dt));
+
+      applyThirdCamera();
+    } else {
+      const turn = 1 - Math.exp(-ROAM.lookDamping * dt);
+      roamYaw += (roamTargetYaw - roamYaw) * turn;
+      roamPitch += (roamTargetPitch - roamPitch) * turn;
+
+      camera.position.set(roamPosition.x, ROAM.eyeHeight, roamPosition.z);
+      camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
+      player.visible = false;
+    }
+  }
+
+  function setRoamView(view) {
+    const next = view === 'third' ? 'third' : 'first';
+    if (next === roamView) return;
+    roamView = next;
+    roamVelocity.set(0, 0, 0);
+    roamInputForwardSmooth = 0;
+    roamInputStrafeSmooth = 0;
+
+    if (next === 'third') {
+      roamThirdYaw = roamThirdTargetYaw = roamYaw;
+      roamThirdPitch = roamThirdTargetPitch = ROAM.thirdPitch;
+      playerYaw = roamYaw;
+      if (roamOn) applyThirdCamera();
+    } else {
+      roamYaw = roamTargetYaw = roamThirdYaw;
+      roamPitch = roamTargetPitch = ROAM.start.pitch;
+      player.visible = false;
+      if (roamOn) {
+        camera.position.set(roamPosition.x, ROAM.eyeHeight, roamPosition.z);
+        camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
+      }
+    }
+
+    renderer.render(scene, camera);
   }
 
   function setRoam(on) {
@@ -224,22 +330,32 @@ export function initViewer(container) {
     roamDragPointer = null;
     roamInputForward = 0;
     roamInputStrafe = 0;
+    roamInputForwardSmooth = 0;
+    roamInputStrafeSmooth = 0;
     roamVelocity.set(0, 0, 0);
 
     if (on) {
-      // 记住进来前的环绕视角,退出时原样回去
-      controls.saveState();
-      roamOrbitSaved = true;
       controls.enabled = false;
-      roamPosition.set(ROAM.start.x, ROAM.eyeHeight, ROAM.start.z);
+      roamPosition.set(ROAM.start.x, 0, ROAM.start.z);
       roamYaw = roamTargetYaw = ROAM.start.yaw;
       roamPitch = roamTargetPitch = ROAM.start.pitch;
-      camera.position.copy(roamPosition);
-      camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
+      roamThirdYaw = roamThirdTargetYaw = ROAM.start.yaw;
+      roamThirdPitch = roamThirdTargetPitch = ROAM.thirdPitch;
+      playerYaw = ROAM.start.yaw;
+
+      if (roamView === 'third') {
+        applyThirdCamera();
+      } else {
+        camera.position.set(roamPosition.x, ROAM.eyeHeight, roamPosition.z);
+        camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
+        player.visible = false;
+      }
     } else {
       controls.enabled = true;
-      if (roamOrbitSaved) controls.reset();
-      controls.update();
+      player.visible = false;
+      // 退出漫游后按当前屏幕比例重新取景,横竖屏切换也不会跑偏
+      framed = false;
+      frameCamera(camera.aspect);
     }
 
     renderer.render(scene, camera);
@@ -261,12 +377,21 @@ export function initViewer(container) {
     roamDragX = event.clientX;
     roamDragY = event.clientY;
 
-    roamTargetYaw -= dx * ROAM.yawSpeed;
-    roamTargetPitch = THREE.MathUtils.clamp(
-      roamTargetPitch - dy * ROAM.pitchSpeed,
-      -ROAM.pitchLimit,
-      ROAM.pitchLimit,
-    );
+    if (roamView === 'third') {
+      roamThirdTargetYaw -= dx * ROAM.yawSpeed;
+      roamThirdTargetPitch = THREE.MathUtils.clamp(
+        roamThirdTargetPitch - dy * ROAM.pitchSpeed,
+        ROAM.thirdMinPitch,
+        ROAM.thirdMaxPitch,
+      );
+    } else {
+      roamTargetYaw -= dx * ROAM.yawSpeed;
+      roamTargetPitch = THREE.MathUtils.clamp(
+        roamTargetPitch - dy * ROAM.pitchSpeed,
+        -ROAM.pitchLimit,
+        ROAM.pitchLimit,
+      );
+    }
   });
 
   function endRoamDrag(event) {
@@ -286,67 +411,162 @@ export function initViewer(container) {
   model.add(floor);
   addEdges(floor, edgeMaterial);
 
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.1), wallMaterial);
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.12), wallMaterial);
   backWall.position.set(0, H / 2, -D / 2);
   model.add(backWall);
   addEdges(backWall, edgeMaterial);
 
-  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.1, H, D), wallMaterial);
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, H, D), wallMaterial);
   leftWall.position.set(-W / 2, H / 2, 0);
   model.add(leftWall);
   addEdges(leftWall, edgeMaterial);
 
+  // 右侧和前方做半高矮墙:漫游时走到边上有个边界,又不挡住看模型
+  const rightCurb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, D), wallMaterial);
+  rightCurb.position.set(W / 2, 0.45, 0);
+  model.add(rightCurb);
+  addEdges(rightCurb, edgeMaterial);
+
+  const frontCurb = new THREE.Mesh(new THREE.BoxGeometry(W, 0.9, 0.1), wallMaterial);
+  frontCurb.position.set(0, 0.45, D / 2);
+  model.add(frontCurb);
+  addEdges(frontCurb, edgeMaterial);
+
   /* ---------- 教学样板:管线 ---------- */
 
-  // 给水:沿房间往回方向的一根主管,末端向下拐
-  const waterMain = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.5, 20), waterMaterial);
+  // 给水:沿后墙走的一根主管,两处向下拐,末端留水嘴
+  const waterMain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6.4, 20), waterMaterial);
   waterMain.rotation.z = Math.PI / 2;
-  waterMain.position.set(0, 2.22, -0.78);
+  waterMain.position.set(-0.1, 2.62, -2.15);
   model.add(waterMain);
 
-  const waterElbow = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), waterMaterial);
-  waterElbow.position.set(1.15, 2.22, -0.78);
+  const waterElbow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), waterMaterial);
+  waterElbow.position.set(3.1, 2.62, -2.15);
   model.add(waterElbow);
 
-  const waterDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 20), waterMaterial);
-  waterDrop.position.set(1.15, 1.76, -0.78);
+  const waterDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 20), waterMaterial);
+  waterDrop.position.set(3.1, 2.095, -2.15);
   model.add(waterDrop);
 
-  const waterStub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 20), waterMaterial);
+  const waterStub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 20), waterMaterial);
   waterStub.rotation.x = Math.PI / 2;
-  waterStub.position.set(1.15, 1.3, -0.59);
+  waterStub.position.set(3.1, 1.57, -1.9);
   model.add(waterStub);
 
-  // 风管:矩形风管,标出横截面
-  const duct = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.24, 0.36), hvacMaterial);
-  duct.position.set(-0.25, 2.26, 0.22);
+  const waterElbow2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), waterMaterial);
+  waterElbow2.position.set(-2.4, 2.62, -2.15);
+  model.add(waterElbow2);
+
+  const waterDrop2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 20), waterMaterial);
+  waterDrop2.position.set(-2.4, 2.02, -2.15);
+  model.add(waterDrop2);
+
+  const waterValve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), waterMaterial);
+  waterValve.position.set(-2.4, 1.42, -2.15);
+  model.add(waterValve);
+  addEdges(waterValve, edgeMaterial);
+
+  // 风管:矩形主管,带一个向下方的支管
+  const duct = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.34, 0.6), hvacMaterial);
+  duct.position.set(-0.1, 2.72, 0.6);
   model.add(duct);
   addEdges(duct, edgeMaterial);
 
-  // 电气:一根细线管 + 一个接线盒
-  const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.2, 12), electricalMaterial);
+  const ductBranch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 2.7), hvacMaterial);
+  ductBranch.position.set(2.2, 2.78, -0.75);
+  model.add(ductBranch);
+  addEdges(ductBranch, edgeMaterial);
+
+  // 电气:一根细线管 + 两个接线盒
+  const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.5, 12), electricalMaterial);
   conduit.rotation.x = Math.PI / 2;
-  conduit.position.set(1.18, 2.38, 0);
+  conduit.position.set(3.15, 2.88, 0);
   model.add(conduit);
 
-  const junctionBox = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.12), electricalMaterial);
-  junctionBox.position.set(1.18, 2.38, 0.98);
-  model.add(junctionBox);
-  addEdges(junctionBox, edgeMaterial);
+  for (const z of [-1.5, 1.5]) {
+    const junctionBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.14), electricalMaterial);
+    junctionBox.position.set(3.15, 2.88, z);
+    model.add(junctionBox);
+    addEdges(junctionBox, edgeMaterial);
+  }
+
+  // 排水:左侧一根粗一点的立管贴墙走
+  const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 4.6, 18), waterMaterial);
+  drain.rotation.x = Math.PI / 2;
+  drain.position.set(-3.15, 2.5, 0);
+  model.add(drain);
 
   scene.add(model);
 
+  // 剖切范围按模型包围盒算,不再写死房间尺寸;以后换模型,重新初始化时会跟着变
+  const modelBounds = new THREE.Box3().setFromObject(model);
+  const roundStep = (value) => Number((Math.round(value / 0.05) * 0.05).toFixed(2));
+  const sectionLimits = {
+    y: {
+      min: roundStep(modelBounds.min.y + 0.1),
+      max: roundStep(modelBounds.max.y),
+      step: 0.05,
+      initial: roundStep(modelBounds.max.y),
+      label: '高度',
+    },
+    x: {
+      min: roundStep(modelBounds.min.x),
+      max: roundStep(modelBounds.max.x),
+      step: 0.05,
+      initial: roundStep(
+        modelBounds.min.x + (modelBounds.max.x - modelBounds.min.x) * 0.72,
+      ),
+      label: '位置',
+    },
+    z: {
+      min: roundStep(modelBounds.min.z),
+      max: roundStep(modelBounds.max.z),
+      step: 0.05,
+      initial: roundStep(
+        modelBounds.min.z + (modelBounds.max.z - modelBounds.min.z) * 0.72,
+      ),
+      label: '位置',
+    },
+  };
+
+  /* ---------- 第三人称的小人(占位形象,不是真实人物) ---------- */
+
+  const playerMaterial = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.08 });
+  const playerRingMaterial = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.32,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const player = new THREE.Group();
+
+  const playerBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.78, 4, 16), playerMaterial);
+  playerBody.position.y = 0.55;
+  player.add(playerBody);
+
+  const playerNose = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.16), playerMaterial);
+  playerNose.position.set(0, 0.98, -0.14);
+  player.add(playerNose);
+
+  const playerRing = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.34, 32), playerRingMaterial);
+  playerRing.rotation.x = -Math.PI / 2;
+  playerRing.position.y = 0.02;
+  player.add(playerRing);
+
+  player.visible = false;
+  scene.add(player);
+
   /* ---------- 灯光 ---------- */
 
-  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x8a949b, 1.4);
+  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x8a949b, 1.45);
   scene.add(hemisphere);
 
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
-  keyLight.position.set(4, 7, 5);
+  keyLight.position.set(6, 9, 7);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xffffff, 0.65);
-  fillLight.position.set(-5, 4, -2);
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.7);
+  fillLight.position.set(-7, 6, -3);
   scene.add(fillLight);
 
   /* ---------- 相机 ---------- */
@@ -357,9 +577,9 @@ export function initViewer(container) {
   function frameCamera(aspect) {
     const verticalFov = THREE.MathUtils.degToRad(camera.fov);
     // 竖屏手机按“房间投影宽度”定距离,留一点余量
-    const fitWidth = 3.95;
+    const fitWidth = ROOM.width + 0.7;
     const distance = (fitWidth / 2) / (Math.tan(verticalFov / 2) * Math.max(aspect, 0.2));
-    const clamped = THREE.MathUtils.clamp(distance, 6.6, 13);
+    const clamped = THREE.MathUtils.clamp(distance, 4.5, 26);
     camera.position.copy(controls.target).addScaledVector(initialDirection, clamped);
     controls.update();
     framed = true;
@@ -369,10 +589,18 @@ export function initViewer(container) {
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
     renderer.setSize(width, height, false);
-    camera.aspect = width / height;
+
+    const nextAspect = width / height;
+    const aspectChanged = Math.abs(nextAspect - camera.aspect) > 0.01;
+    camera.aspect = nextAspect;
     camera.updateProjectionMatrix();
-    if (!framed) frameCamera(camera.aspect);
-    else renderer.render(scene, camera);
+
+    // 漫游中相机由玩家控制,横竖屏变化不动它;退出后再按新比例取景
+    if (!framed || (aspectChanged && !roamOn)) {
+      frameCamera(camera.aspect);
+    } else {
+      renderer.render(scene, camera);
+    }
   }
 
   /* ---------- 主题 ---------- */
@@ -391,6 +619,10 @@ export function initViewer(container) {
     } else {
       edgeMaterial.color.copy(wall).lerp(new THREE.Color(0xffffff), 0.32);
     }
+
+    const playerColor = cssColor('--text-secondary', '#555555');
+    playerMaterial.color.copy(playerColor);
+    playerRingMaterial.color.copy(playerColor);
 
     renderer.render(scene, camera);
   }
@@ -445,5 +677,13 @@ export function initViewer(container) {
   resize();
   start();
 
-  return { refreshTheme, setXray, setSection, setRoam, setRoamInput };
+  return {
+    refreshTheme,
+    setXray,
+    setSection,
+    setRoam,
+    setRoamInput,
+    setRoamView,
+    sectionLimits,
+  };
 }

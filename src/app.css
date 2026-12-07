@@ -385,7 +385,7 @@ button {
 
 .roam-pad {
   position: absolute;
-  left: 18px;
+  left: calc(var(--safe-left) + 18px);
   bottom: calc(var(--safe-bottom) + 96px);
   z-index: 5;
   width: 112px;
@@ -407,9 +407,181 @@ button {
   pointer-events: none;
 }
 
-/* 漫游时剖切条往上挪,给摇杆让位置,两个都能用 */
+/* 漫游时铺满屏幕,底栏让位给摇杆和视角按钮 */
+body.is-roaming {
+  padding: 0;
+  display: block;
+}
+
+.app.is-roaming {
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.app.is-roaming .tabs {
+  display: none;
+}
+
+.app.is-roaming .roam-pad {
+  bottom: calc(var(--safe-bottom) + 16px);
+}
+
+/* 漫游时剖切条放到上方,不挡摇杆和视角按钮 */
 .app.is-roaming .section-panel {
-  bottom: calc(var(--safe-bottom) + 218px);
+  top: calc(var(--safe-top) + 90px);
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  width: min(460px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+
+/* 教学样板的标注放在视角按钮上方,不占中间视野 */
+.app.is-roaming .stage-status {
+  left: auto;
+  right: calc(var(--safe-right) + 16px);
+  bottom: calc(var(--safe-bottom) + 68px);
+  font-size: 10px;
+  text-align: right;
+}
+
+/* ---------- 漫游视角切换 / 退出 ---------- */
+
+.roam-controls {
+  position: absolute;
+  right: calc(var(--safe-right) + 16px);
+  bottom: calc(var(--safe-bottom) + 16px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity 220ms ease;
+}
+
+.roam-controls[hidden] {
+  display: none;
+}
+
+.app.is-settings-open .roam-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.roam-view {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-tab);
+}
+
+.roam-view-option {
+  position: relative;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.roam-view-option::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.roam-view-option.is-active {
+  color: var(--text-primary);
+}
+
+.roam-view-option.is-active::after {
+  opacity: 1;
+}
+
+.roam-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-tab);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.roam-exit svg {
+  width: 16px;
+  height: 16px;
+}
+
+.roam-exit:active {
+  color: var(--text-primary);
+}
+
+/* ---------- 竖屏提示 ---------- */
+
+.rotate-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px;
+  text-align: center;
+  background: var(--bg-app);
+  color: var(--text-secondary);
+}
+
+.rotate-hint[hidden] {
+  display: none;
+}
+
+.rotate-hint svg {
+  width: 44px;
+  height: 44px;
+  color: var(--text-muted);
+}
+
+.rotate-hint p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.rotate-hint small {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.rotate-hint button {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .roam-knob {
@@ -947,10 +1119,48 @@ button {
 .font-option:focus-visible,
 .glass-range:focus-visible,
 .glass-reset:focus-visible,
+.roam-view-option:focus-visible,
+.roam-exit:focus-visible,
+.rotate-hint button:focus-visible,
 .sheet-close:focus-visible,
 .sheet-backdrop:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* ---------- 漫游横屏:顶栏收紧,给视野留高度 ---------- */
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .app.is-roaming .top {
+    padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 18px) 14px
+      calc(var(--safe-left) + 18px);
+  }
+
+  .app.is-roaming .roam-pad {
+    left: calc(var(--safe-left) + 16px);
+    bottom: calc(var(--safe-bottom) + 14px);
+    width: 104px;
+    height: 104px;
+  }
+
+  .roam-pad .roam-knob {
+    width: 42px;
+    height: 42px;
+    margin: -21px 0 0 -21px;
+  }
+
+  .app.is-roaming .roam-controls {
+    right: calc(var(--safe-right) + 16px);
+    bottom: calc(var(--safe-bottom) + 14px);
+  }
+
+  .app.is-roaming .section-panel {
+    top: calc(var(--safe-top) + 74px);
+  }
+
+  .app.is-roaming .stage-status {
+    bottom: calc(var(--safe-bottom) + 66px);
+  }
 }
 
 /* ---------- 手机上铺满屏幕 ---------- */

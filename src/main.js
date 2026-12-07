@@ -1,7 +1,7 @@
 import './theme.css';
 import './app.css';
 import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
-import { initViewer, SECTION_LIMITS } from './viewer.js';
+import { initViewer } from './viewer.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -19,6 +19,11 @@ const sectionValue = document.querySelector('#section-value');
 const sectionLabel = document.querySelector('#section-label');
 const roamPad = document.querySelector('#roam-pad');
 const roamKnob = document.querySelector('#roam-knob');
+const roamHud = document.querySelector('#roam-hud');
+const roamViewButtons = Array.from(document.querySelectorAll('[data-roam-view]'));
+const roamExit = document.querySelector('#roam-exit');
+const rotateHint = document.querySelector('#rotate-hint');
+const roamPortraitDismiss = document.querySelector('#roam-portrait-dismiss');
 const settingsLayer = document.querySelector('#settings-layer');
 const sheet = settingsLayer?.querySelector('.sheet');
 const themeOptions = Array.from(document.querySelectorAll('[data-theme-option]'));
@@ -50,13 +55,12 @@ let viewer = null;
 let xrayOn = false;
 let sectionOn = false;
 let sectionAxis = 'y';
-const sectionPositions = Object.fromEntries(
-  Object.entries(SECTION_LIMITS).map(([axis, config]) => [axis, config.initial]),
-);
+let sectionLimits = null;
+let sectionPositions = {};
 
 const modeStatus = {
   透视: '教学样板 · 拖动旋转 · 双指缩放',
-  漫游: '漫游 · 左侧摇杆走动 · 拖动画面转头',
+  漫游: '教学样板 · 摇杆走动 · 拖动转头',
   扫码: '扫码 · 下一步接入',
   拍照: '拍照 · 下一步接入',
 };
@@ -93,7 +97,7 @@ function activeStatusText() {
     return '教学样板 · X 光透视 · 拖动旋转';
   }
   if (mode === '漫游' && xrayOn) {
-    return '漫游 · X 光透视 · 摇杆走动';
+    return '教学样板 · X 光透视 · 摇杆走动';
   }
   return modeStatus[mode] ?? '';
 }
@@ -131,7 +135,7 @@ function sectionValueText(value) {
 }
 
 function syncSectionControls() {
-  const config = SECTION_LIMITS[sectionAxis];
+  const config = sectionLimits?.[sectionAxis];
   if (!config) return;
 
   const position = sectionPositions[sectionAxis];
@@ -181,7 +185,7 @@ sectionToggle?.addEventListener('click', () => setSection(!sectionOn));
 sectionTabs.forEach((tab) => {
   tab.addEventListener('click', () => {
     const axis = tab.dataset.sectionAxis;
-    if (!SECTION_LIMITS[axis]) return;
+    if (!sectionLimits?.[axis]) return;
     sectionAxis = axis;
     syncSectionControls();
     if (sectionOn) viewer?.setSection(true, sectionAxis, sectionPositions[sectionAxis]);
@@ -258,15 +262,107 @@ roamPad?.addEventListener('pointerup', endRoamPad);
 roamPad?.addEventListener('pointercancel', endRoamPad);
 roamPad?.addEventListener('lostpointercapture', resetRoamPad);
 
+/* ---------- 漫游视角和横屏 ---------- */
+
+let roamView = 'first';
+let fullscreenRequested = false;
+let portraitDismissed = false;
+const portraitQuery = window.matchMedia('(orientation: portrait)');
+
+function syncRoamViewUI() {
+  roamViewButtons.forEach((button) => {
+    const isActive = button.dataset.roamView === roamView;
+    button.classList.toggle('is-active', isActive);
+    button.setAttribute('aria-checked', String(isActive));
+  });
+}
+
+roamViewButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    roamView = button.dataset.roamView === 'third' ? 'third' : 'first';
+    viewer?.setRoamView(roamView);
+    syncRoamViewUI();
+  });
+});
+
+function syncRotateHint() {
+  if (!rotateHint) return;
+  const roaming = appShell?.classList.contains('is-roaming');
+  const touch = (navigator.maxTouchPoints || 0) > 0;
+  const show = Boolean(roaming && touch && portraitQuery.matches && !portraitDismissed);
+  rotateHint.hidden = !show;
+}
+
+if (portraitQuery.addEventListener) {
+  portraitQuery.addEventListener('change', syncRotateHint);
+} else {
+  portraitQuery.addListener?.(syncRotateHint);
+}
+
+// 进入漫游时尝试全屏 + 锁定横屏。安卓浏览器支持;不支持就显示“把手机横过来”的提示。
+async function enterRoamDisplay() {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+      fullscreenRequested = Boolean(document.fullscreenElement);
+    }
+  } catch (error) {}
+
+  try {
+    await screen.orientation?.lock?.('landscape');
+  } catch (error) {}
+
+  syncRotateHint();
+}
+
+function exitRoamDisplay() {
+  try {
+    screen.orientation?.unlock?.();
+  } catch (error) {}
+
+  if (fullscreenRequested && document.fullscreenElement) {
+    try {
+      const request = document.exitFullscreen?.();
+      request?.catch?.(() => {});
+    } catch (error) {}
+  }
+  fullscreenRequested = false;
+  syncRotateHint();
+}
+
+roamPortraitDismiss?.addEventListener('click', () => {
+  portraitDismissed = true;
+  syncRotateHint();
+});
+
+roamExit?.addEventListener('click', () => {
+  const perspectiveTab = tabs.find((tab) => tab.dataset.mode === '透视');
+  if (perspectiveTab) setActiveTab(perspectiveTab);
+});
+
 function setRoamMode(on) {
   const canRoam = Boolean(viewer);
   const active = on && canRoam;
+
   if (roamPad) {
     roamPad.hidden = !active;
     if (!active) resetRoamPad();
   }
+  if (roamHud) roamHud.hidden = !active;
+
   appShell?.classList.toggle('is-roaming', active);
-  viewer?.setRoam(active);
+  document.body.classList.toggle('is-roaming', active);
+
+  if (active) {
+    portraitDismissed = false;
+    viewer?.setRoam(true);
+    viewer?.setRoamView(roamView);
+    syncRoamViewUI();
+    enterRoamDisplay();
+  } else {
+    viewer?.setRoam(false);
+    exitRoamDisplay();
+  }
 }
 
 tabs.forEach((tab) => {
@@ -533,6 +629,14 @@ viewer = initViewer(document.querySelector('#viewer'));
 if (!viewer) {
   modeStatus['透视'] = '这台设备不支持 3D 预览,换个新一点的浏览器试试';
   if (statusLine) statusLine.textContent = modeStatus['透视'];
+} else {
+  sectionLimits = viewer.sectionLimits;
+  sectionPositions = {};
+  for (const [axis, config] of Object.entries(sectionLimits)) {
+    sectionPositions[axis] = config.initial;
+  }
+  syncSectionControls();
+  syncRoamViewUI();
 }
 
 const THEMES = ['silver', 'warm', 'mist', 'ink'];

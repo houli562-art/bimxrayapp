@@ -80,6 +80,19 @@
       <span class="roam-knob" id="roam-knob" aria-hidden="true"></span>
     </div>
 
+    <div class="roam-controls" id="roam-hud" hidden>
+      <div class="roam-view glass" role="radiogroup" aria-label="漫游视角">
+        <button class="roam-view-option is-active" type="button" role="radio" aria-checked="true" data-roam-view="first">第一人称</button>
+        <button class="roam-view-option" type="button" role="radio" aria-checked="false" data-roam-view="third">第三人称</button>
+      </div>
+      <button class="roam-exit glass" id="roam-exit" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7"></path>
+        </svg>
+        <span>退出</span>
+      </button>
+    </div>
+
     <nav class="tabs glass" data-liquid-glass role="tablist" aria-label="主要功能">
       <span class="tab-thumb" aria-hidden="true"></span>
 
@@ -112,6 +125,17 @@
         </svg>
       </button>
     </nav>
+
+    <div class="rotate-hint" id="rotate-hint" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="7" y="2.5" width="10" height="19" rx="2.5"></rect>
+        <path d="M10.5 18.5h3"></path>
+        <path d="M20.2 8.4a8.2 8.2 0 0 1-2.4 8.4"></path>
+      </svg>
+      <p>请把手机横过来</p>
+      <small>横屏视野更宽，走动更舒服</small>
+      <button type="button" id="roam-portrait-dismiss">就在竖屏用</button>
+    </div>
 
     <div class="sheet-layer" id="settings-layer" hidden>
       <button class="sheet-backdrop" type="button" aria-label="关闭设置" data-close-settings></button>
