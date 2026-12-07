@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEF1F3">
+<title>透视筑检 · 主界面草图 v5(设置页 + 图标底栏)</title>
+<style>
+  :root {
+    --bg: #E8EBED;
+    --screen-bg: #EEF1F3;
+    --ink: #1F2427;
+    --ink-2: #5F686E;
+    --ink-3: #98A0A6;
+    --hair: #E3E7E9;
+    --alarm: #B4443A;
+    --group-bg: #FFFFFF;
+    --settings-bg: #F2F4F5;
+    --radius-lg: 18px;
+    --radius-md: 14px;
+    --tap: 44px;
+    --ease: cubic-bezier(.22, .61, .36, 1);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; }
+
+  .phone {
+    position: relative;
+    width: 390px;
+    max-width: 100%;
+    height: 812px;
+    height: min(812px, calc(100dvh - 48px));
+    background: var(--screen-bg);
+    border: 1px solid #E2E4E6;
+    border-radius: 28px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, .08);
+    overflow: hidden;
+  }
+
+  .screen {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  /* ---------- 材质(材料变量在这里,以后改这几块就能换质感) ---------- */
+  .mat-frost {
+    background: rgba(255, 255, 255, .55);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+    border: 1px solid rgba(255, 255, 255, .85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 4px 16px rgba(0, 0, 0, .06);
+  }
+  .mat-liquid {
+    background:
+      linear-gradient(135deg,
+        rgba(255, 255, 255, .72) 0%,
+        rgba(255, 255, 255, .30) 38%,
+        rgba(255, 255, 255, .55) 62%,
+        rgba(255, 255, 255, .34) 100%);
+    -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+    backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+    border: 1px solid rgba(255, 255, 255, .92);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .98),
+      inset 0 -1px 1px rgba(255, 255, 255, .55),
+      0 8px 24px rgba(31, 38, 45, .10);
+  }
+  .mat-solid {
+    background: #F7F9FA;
+    border: 1px solid #E2E6E8;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .04);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mat-frost, .mat-liquid { background: #F7F9FA; }
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 10px 0;
+    padding: 8px 8px 8px 16px;
+    min-height: 58px;
+    border-radius: var(--radius-lg);
+  }
+  .topbar > * { position: relative; z-index: 1; }
+  .mat-liquid::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    background: radial-gradient(140% 90% at 20% -20%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 55%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .brand b {
+    display: block;
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .brand small {
+    display: block;
+    margin-top: 2px;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--ink-3);
+  }
+  .icon-btn {
+    width: var(--tap);
+    height: var(--tap);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .icon-btn:active { background: rgba(0, 0, 0, .05); }
+
+  /* ---------- 3D 画面(草图示意) ---------- */
+  .model {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 10px;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: linear-gradient(180deg, #EEF1F3, #DDE3E7);
+  }
+  .pipe { position: absolute; height: 2px; border-radius: 2px; background: #9AA7AD; }
+  .card {
+    position: absolute;
+    right: 12px;
+    top: 14px;
+    border-radius: var(--radius-md);
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .card span { color: var(--alarm); }
+  .info {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .info small { color: var(--ink-3); font-size: 12px; }
+  .glass { /* 画面里的小卡片固定用毛玻璃,不跟顶底栏走 */
+    background: rgba(255, 255, 255, .55);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    backdrop-filter: blur(14px) saturate(1.2);
+    border: 1px solid rgba(255, 255, 255, .85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 4px 16px rgba(0, 0, 0, .06);
+  }
+
+  /* ---------- 底栏:只留图标 ---------- */
+  .tabbar {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    margin: 0 10px 10px;
+    padding: 6px;
+    border-radius: var(--radius-lg);
+  }
+  .tabbar > * { position: relative; z-index: 1; }
+  .tab {
+    height: 48px;
+    min-width: var(--tap);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab svg { width: 23px; height: 23px; }
+  .mat-frost .tab.active,
+  .mat-liquid .tab.active { background: rgba(255, 255, 255, .85); color: var(--ink); }
+  .mat-solid .tab.active { background: #E8ECEE; color: var(--ink); }
+
+  /* ---------- 设置页 ---------- */
+  .settings {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    background: var(--settings-bg);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform .3s var(--ease), visibility 0s linear .3s;
+  }
+  .settings.open {
+    transform: none;
+    visibility: visible;
+    transition: transform .3s var(--ease);
+  }
+  .settings-head {
+    display: grid;
+    grid-template-columns: var(--tap) 1fr var(--tap);
+    align-items: center;
+    padding: 10px 6px;
+    border-bottom: 1px solid var(--hair);
+    background: rgba(242, 244, 245, .92);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .settings-head h1 {
+    margin: 0;
+    text-align: center;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .settings-body {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  .section-title {
+    margin: 0;
+    padding: 20px 28px 7px;
+    font-size: 12px;
+    letter-spacing: .5px;
+    color: var(--ink-3);
+  }
+  .group {
+    margin: 0 16px;
+    background: var(--group-bg);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 11px 14px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .option + .option { border-top: 1px solid #EFF2F3; }
+  .option:active { background: #F5F7F8; }
+  .option .name { flex: 1; font-size: 15px; line-height: 1.35; }
+  .option .desc {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .option .check {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    color: var(--ink);
+    opacity: 0;
+    transform: scale(.8);
+    transition: opacity .15s, transform .15s;
+  }
+  .option.selected .check { opacity: 1; transform: none; }
+
+  .swatch {
+    width: 32px;
+    height: 22px;
+    flex: none;
+    border-radius: 7px;
+  }
+  .swatch-frost {
+    background: linear-gradient(135deg, #F2F6F8 0%, #E2E9ED 100%);
+    border: 1px solid #FFFFFF;
+    box-shadow: inset 0 1px 0 #FFF, 0 1px 3px rgba(0, 0, 0, .08);
+  }
+  .swatch-liquid {
+    background: linear-gradient(135deg, #DCE5EA 0%, #FFFFFF 42%, #D3DDE3 58%, #F7FAFB 100%);
+    border: 1px solid #FFFFFF;
+    box-shadow: inset 0 1px 0 #FFF, 0 1px 4px rgba(0, 0, 0, .10);
+  }
+  .swatch-solid {
+    background: #F0F3F4;
+    border: 1px solid #DFE4E6;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .05);
+  }
+
+  .hint {
+    margin: 14px 28px 4px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--ink-3);
+  }
+  .plain-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 50px;
+    padding: 13px 14px;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .plain-row + .plain-row { border-top: 1px solid #EFF2F3; }
+  .plain-row .value { color: var(--ink-3); font-size: 14px; }
+
+  /* ---------- 手机全屏 ---------- */
+  @media (max-width: 480px) {
+    body { display: block; padding: 0; background: var(--screen-bg); }
+    .phone {
+      width: 100%;
+      max-width: none;
+      height: 100vh;
+      height: 100dvh;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .topbar { margin-top: max(10px, env(safe-area-inset-top)); }
+    .tabbar { margin-bottom: max(10px, env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+  <div class="phone">
+    <div class="screen">
+      <header class="topbar mat-liquid" id="topbar">
+        <div class="brand">
+          <b>透视筑检</b>
+          <small>X-RAY INSPECTION</small>
+        </div>
+        <button class="icon-btn" id="openSettings" type="button" aria-label="设置" title="设置" aria-expanded="false" aria-controls="settings">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-2.6-1.5L14.2 2.7h-4.4l-.3 2.4a7.6 7.6 0 0 0-2.6 1.5l-2.3-1-2 3.4 2 1.5a7.7 7.7 0 0 0 0 3l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 2.6 1.5l.3 2.4h4.4l.3-2.4a7.6 7.6 0 0 0 2.6-1.5l2.3 1 2-3.4-2-1.5Z"/>
+          </svg>
+        </button>
+      </header>
+
+      <main class="model">
+        <div class="pipe" style="left:24px;top:60px;width:200px;"></div>
+        <div class="pipe" style="left:36px;top:110px;width:160px;background:#8A9A94;"></div>
+        <div class="pipe" style="left:28px;top:160px;width:220px;background:#A8A29A;"></div>
+        <div class="pipe" style="left:24px;top:210px;width:150px;"></div>
+        <div class="pipe" style="left:70px;top:260px;width:180px;background:#8A9A94;"></div>
+
+        <div class="card glass">净高 2.02 m<br><span>低于 2.20 m</span></div>
+        <div class="info glass">低风管 · DN200<br><small>标高 2.02 m — 点我看交底</small></div>
+      </main>
+
+      <nav class="tabbar mat-liquid" id="tabbar" aria-label="主导航">
+        <button class="tab active" type="button" aria-label="透视" title="透视" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/>
+            <circle cx="12" cy="12" r="2.6"/>
+          </svg>
+        </button>
+        <button class="tab" type="button" aria-label="漫游" title="漫游">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12.6" cy="4.4" r="1.8"/>
+            <path d="M12.2 6.8c-.6 1.7-.6 3.3-.3 4.9"/>
+            <path d="M12.1 7.9c-1.2.9-2.4 1.2-3.7 1.3"/>
+            <path d="M12.1 7.9c1.2.6 2.2 1.2 3.1 1.9"/>
+            <path d="M11.9 11.7 9.8 15.9"/>
+            <path d="M11.9 11.7l2 4.2"/>
+          </svg>
+        </button>
+        <button class="tab" type="button" aria-label="扫码" title="扫码">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="6" height="6" rx="1"/>
+            <rect x="14.5" y="3.5" width="6" height="6" rx="1"/>
+            <rect x="3.5" y="14.5" width="6" height="6" rx="1"/>
+            <path d="M14.5 14.5h3v3"/>
+            <path d="M20.5 14.5v2.5"/>
+            <path d="M14.5 20.5H18"/>
+            <path d="M20.5 20.5h.01"/>
+          </svg>
+        </button>
+        <button class="tab" type="button" aria-label="拍照" title="拍照">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8.5h3.2l1.7-2.5h6.2l1.7 2.5H20a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1Z"/>
+            <circle cx="12" cy="13.7" r="3.4"/>
+          </svg>
+        </button>
+      </nav>
+    </div>
+
+    <!-- 设置页:像手机设置一样,外观选项都收在这里 -->
+    <section class="settings" id="settings" aria-hidden="true" aria-label="设置">
+      <header class="settings-head">
+        <button class="icon-btn" id="closeSettings" type="button" aria-label="返回" title="返回">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7"/>
+          </svg>
+        </button>
+        <h1>设置</h1>
+        <span aria-hidden="true"></span>
+      </header>
+
+      <div class="settings-body">
+        <p class="section-title">顶栏材质</p>
+        <section class="group" role="radiogroup" aria-label="顶栏材质">
+          <button class="option" type="button" role="radio" aria-checked="false" data-target="top" data-value="liquid">
+            <span class="swatch swatch-liquid" aria-hidden="true"></span>
+            <span class="name">液态玻璃<span class="desc">反光更强,层次更活</span></span>
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>
+          </button>
+          <button class="option" type="button" role="radio" aria-checked="false" data-target="top" data-value="frost">
+            <span class="swatch swatch-frost" aria-hidden="true"></span>
+            <span class="name">毛玻璃<span class="desc">雾面柔光,最稳,不抢内容</span></span>
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>
+          </button>
+          <button class="option" type="button" role="radio" aria-checked="false" data-target="top" data-value="solid">
+            <span class="swatch swatch-solid" aria-hidden="true"></span>
+            <span class="name">不透明<span class="desc">强光下最清楚</span></span>
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>
+          </button>
+        </section>
+
+        <p class="section-title">底栏材质</p>
+        <section class="group" role="radiogroup" aria-label="底栏材质">
+          <button class="option" type="button" role="radio" aria-checked="false" data-target="bottom" data-value="liquid">
+            <span class="swatch swatch-liquid" aria-hidden="true"></span>
+            <span class="name">液态玻璃<span class="desc">反光更强,层次更活</span></span>
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>
+          </button>
+          <button class="option" type="button" role="radio" aria-checked="false" data-target="bottom" data-value="frost">
+            <span class="swatch swatch-frost" aria-hidden="true"></span>
+            <span class="name">毛玻璃<span class="desc">雾面柔光,最稳,不抢内容</span></span>
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>
+          </button>
+          <button class="option" type="button" role="radio" aria-checked="false" data-target="bottom" data-value="solid">
+            <span class="swatch swatch-solid" aria-hidden="true"></span>
+            <span class="name">不透明<span class="desc">强光下最清楚</span></span>
+            <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg>
+          </button>
+        </section>
+
+        <p class="hint">顶栏和底栏分开选,互不影响。材质只改外观,报警仍然只用红色,不随材质变化。</p>
+
+        <p class="section-title">关于</p>
+        <div class="group">
+          <div class="plain-row">界面草图<span class="value">v5</span></div>
+          <div class="plain-row">显示<span class="value">手机优先</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+  (function () {
+    var DEFAULTS = { top: 'liquid', bottom: 'liquid' };
+    var KEY = 'skxm.appearance.v1';
+
+    function readState() {
+      try {
+        var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+        return {
+          top: saved.top === 'frost' || saved.top === 'solid' || saved.top === 'liquid' ? saved.top : DEFAULTS.top,
+          bottom: saved.bottom === 'frost' || saved.bottom === 'solid' || saved.bottom === 'liquid' ? saved.bottom : DEFAULTS.bottom
+        };
+      } catch (e) {
+        return { top: DEFAULTS.top, bottom: DEFAULTS.bottom };
+      }
+    }
+
+    var state = readState();
+    var topbar = document.getElementById('topbar');
+    var tabbar = document.getElementById('tabbar');
+    var settings = document.getElementById('settings');
+    var openBtn = document.getElementById('openSettings');
+    var closeBtn = document.getElementById('closeSettings');
+    var options = Array.prototype.slice.call(document.querySelectorAll('.option'));
+
+    function apply() {
+      topbar.className = 'topbar mat-' + state.top;
+      tabbar.className = 'tabbar mat-' + state.bottom;
+      options.forEach(function (btn) {
+        var on = state[btn.dataset.target] === btn.dataset.value;
+        btn.classList.toggle('selected', on);
+        btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      try {
+        localStorage.setItem(KEY, JSON.stringify(state));
+      } catch (e) { /* 无痕模式等存不了就算了 */ }
+    }
+
+    options.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state[btn.dataset.target] = btn.dataset.value;
+        apply();
+      });
+    });
+
+    function openSettings() {
+      settings.classList.add('open');
+      settings.setAttribute('aria-hidden', 'false');
+      openBtn.setAttribute('aria-expanded', 'true');
+      closeBtn.focus();
+    }
+    function closeSettings() {
+      settings.classList.remove('open');
+      settings.setAttribute('aria-hidden', 'true');
+      openBtn.setAttribute('aria-expanded', 'false');
+      openBtn.focus();
+    }
+
+    openBtn.addEventListener('click', openSettings);
+    closeBtn.addEventListener('click', closeSettings);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && settings.classList.contains('open')) closeSettings();
+    });
+
+    Array.prototype.slice.call(document.querySelectorAll('.tab')).forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.tab').forEach(function (t) {
+          t.classList.remove('active');
+          t.removeAttribute('aria-current');
+        });
+        tab.classList.add('active');
+        tab.setAttribute('aria-current', 'page');
+      });
+    });
+
+    apply();
+  })();
+</script>
+</body>
+</html>
