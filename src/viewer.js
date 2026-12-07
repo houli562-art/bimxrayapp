@@ -153,6 +153,129 @@ export function initViewer(container) {
     // 渲染循环一直在跑,这里不额外调用 render,省一次绘制
   }
 
+  /* ---------- 漫游:手机摇杆走动,拖动画面转头 ---------- */
+
+  const ROAM = {
+    eyeHeight: 1.58,
+    speed: 1.15, // 米/秒,比正常走路略慢,方便看管线
+    accel: 8, // 速度趋近摇杆输入的快慢
+    lookDamping: 16, // 转头跟随的阻尼
+    yawSpeed: 0.0032, // 每拖动 1 像素转多少弧度
+    pitchSpeed: 0.0026,
+    pitchLimit: 1.02,
+    // 房间内可走范围,留出撞墙余量
+    bounds: { minX: -1.27, maxX: 1.25, minZ: -1.0, maxZ: 1.0 },
+    start: { x: 0.5, z: 0.9, yaw: -0.3, pitch: 0.14 },
+  };
+
+  let roamOn = false;
+  let roamYaw = ROAM.start.yaw;
+  let roamPitch = ROAM.start.pitch;
+  let roamTargetYaw = ROAM.start.yaw;
+  let roamTargetPitch = ROAM.start.pitch;
+  let roamInputForward = 0;
+  let roamInputStrafe = 0;
+  let roamDragPointer = null;
+  let roamDragX = 0;
+  let roamDragY = 0;
+  let roamOrbitSaved = false;
+
+  const roamPosition = new THREE.Vector3(ROAM.start.x, ROAM.eyeHeight, ROAM.start.z);
+  const roamVelocity = new THREE.Vector3();
+  const roamDesired = new THREE.Vector3();
+  const roamForward = new THREE.Vector3();
+  const roamRight = new THREE.Vector3();
+
+  function updateRoam(dt) {
+    roamForward.set(-Math.sin(roamYaw), 0, -Math.cos(roamYaw));
+    roamRight.set(Math.cos(roamYaw), 0, -Math.sin(roamYaw));
+
+    roamDesired
+      .set(0, 0, 0)
+      .addScaledVector(roamForward, roamInputForward * ROAM.speed)
+      .addScaledVector(roamRight, roamInputStrafe * ROAM.speed);
+
+    // 速度平滑:起步和松手都缓一下,不会一顿一顿
+    roamVelocity.lerp(roamDesired, 1 - Math.exp(-ROAM.accel * dt));
+    roamPosition.addScaledVector(roamVelocity, dt);
+
+    const { minX, maxX, minZ, maxZ } = ROAM.bounds;
+    roamPosition.x = THREE.MathUtils.clamp(roamPosition.x, minX, maxX);
+    roamPosition.z = THREE.MathUtils.clamp(roamPosition.z, minZ, maxZ);
+    roamPosition.y = ROAM.eyeHeight;
+
+    // 转头也带阻尼,手指停下来视线慢慢稳住
+    const turn = 1 - Math.exp(-ROAM.lookDamping * dt);
+    roamYaw += (roamTargetYaw - roamYaw) * turn;
+    roamPitch += (roamTargetPitch - roamPitch) * turn;
+
+    camera.position.copy(roamPosition);
+    camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
+  }
+
+  function setRoamInput(forward, strafe) {
+    roamInputForward = THREE.MathUtils.clamp(Number(forward) || 0, -1, 1);
+    roamInputStrafe = THREE.MathUtils.clamp(Number(strafe) || 0, -1, 1);
+  }
+
+  function setRoam(on) {
+    if (on === roamOn) return;
+    roamOn = on;
+    roamDragPointer = null;
+    roamInputForward = 0;
+    roamInputStrafe = 0;
+    roamVelocity.set(0, 0, 0);
+
+    if (on) {
+      // 记住进来前的环绕视角,退出时原样回去
+      controls.saveState();
+      roamOrbitSaved = true;
+      controls.enabled = false;
+      roamPosition.set(ROAM.start.x, ROAM.eyeHeight, ROAM.start.z);
+      roamYaw = roamTargetYaw = ROAM.start.yaw;
+      roamPitch = roamTargetPitch = ROAM.start.pitch;
+      camera.position.copy(roamPosition);
+      camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
+    } else {
+      controls.enabled = true;
+      if (roamOrbitSaved) controls.reset();
+      controls.update();
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  // 漫游时拖动画面转头;摇杆在画布外面,不会触发这里
+  renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (!roamOn || roamDragPointer !== null) return;
+    roamDragPointer = event.pointerId;
+    roamDragX = event.clientX;
+    roamDragY = event.clientY;
+    renderer.domElement.setPointerCapture?.(event.pointerId);
+  });
+
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (!roamOn || event.pointerId !== roamDragPointer) return;
+    const dx = event.clientX - roamDragX;
+    const dy = event.clientY - roamDragY;
+    roamDragX = event.clientX;
+    roamDragY = event.clientY;
+
+    roamTargetYaw -= dx * ROAM.yawSpeed;
+    roamTargetPitch = THREE.MathUtils.clamp(
+      roamTargetPitch - dy * ROAM.pitchSpeed,
+      -ROAM.pitchLimit,
+      ROAM.pitchLimit,
+    );
+  });
+
+  function endRoamDrag(event) {
+    if (event.pointerId === roamDragPointer) roamDragPointer = null;
+  }
+
+  renderer.domElement.addEventListener('pointerup', endRoamDrag);
+  renderer.domElement.addEventListener('pointercancel', endRoamDrag);
+
   /* ---------- 教学样板:房间 ---------- */
 
   const model = new THREE.Group();
@@ -276,9 +399,13 @@ export function initViewer(container) {
 
   let running = false;
   let rafId = 0;
+  const clock = new THREE.Clock();
 
   function tick() {
     rafId = requestAnimationFrame(tick);
+
+    // 切后台再回来时 delta 会很大,截断一下防止人物瞬移
+    const dt = Math.min(clock.getDelta(), 0.05);
 
     if (xrayMix !== xrayTarget) {
       xrayMix += (xrayTarget - xrayMix) * 0.18;
@@ -289,7 +416,9 @@ export function initViewer(container) {
       }
     }
 
-    controls.update();
+    if (roamOn) updateRoam(dt);
+    else controls.update();
+
     renderer.render(scene, camera);
   }
 
@@ -316,5 +445,5 @@ export function initViewer(container) {
   resize();
   start();
 
-  return { refreshTheme, setXray, setSection };
+  return { refreshTheme, setXray, setSection, setRoam, setRoamInput };
 }

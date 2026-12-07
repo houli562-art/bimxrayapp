@@ -17,6 +17,8 @@ const sectionTabs = Array.from(document.querySelectorAll('[data-section-axis]'))
 const sectionRange = document.querySelector('#section-range');
 const sectionValue = document.querySelector('#section-value');
 const sectionLabel = document.querySelector('#section-label');
+const roamPad = document.querySelector('#roam-pad');
+const roamKnob = document.querySelector('#roam-knob');
 const settingsLayer = document.querySelector('#settings-layer');
 const sheet = settingsLayer?.querySelector('.sheet');
 const themeOptions = Array.from(document.querySelectorAll('[data-theme-option]'));
@@ -54,7 +56,7 @@ const sectionPositions = Object.fromEntries(
 
 const modeStatus = {
   透视: '教学样板 · 拖动旋转 · 双指缩放',
-  漫游: '漫游 · 下一步接入',
+  漫游: '漫游 · 左侧摇杆走动 · 拖动画面转头',
   扫码: '扫码 · 下一步接入',
   拍照: '拍照 · 下一步接入',
 };
@@ -86,10 +88,14 @@ function moveThumb(tab, animate = true) {
 
 function activeStatusText() {
   const tab = getActiveTab();
-  if (tab?.dataset.mode === '透视' && xrayOn) {
+  const mode = tab?.dataset.mode;
+  if (mode === '透视' && xrayOn) {
     return '教学样板 · X 光透视 · 拖动旋转';
   }
-  return modeStatus[tab?.dataset.mode] ?? '';
+  if (mode === '漫游' && xrayOn) {
+    return '漫游 · X 光透视 · 摇杆走动';
+  }
+  return modeStatus[mode] ?? '';
 }
 
 function setActiveTab(activeTab) {
@@ -98,6 +104,8 @@ function setActiveTab(activeTab) {
     tab.classList.toggle('is-active', isActive);
     tab.setAttribute('aria-selected', String(isActive));
   });
+
+  setRoamMode(activeTab?.dataset.mode === '漫游');
 
   if (statusLine) {
     statusLine.textContent = activeStatusText();
@@ -158,6 +166,8 @@ function setSection(on) {
   sectionOn = on;
   sectionToggle?.setAttribute('aria-pressed', String(on));
   if (sectionPanel) sectionPanel.hidden = !on;
+  // 开剖切条时先把摇杆松回中间,避免一直往前走
+  if (on) resetRoamPad();
 
   if (on) {
     applySection();
@@ -185,6 +195,79 @@ sectionRange?.addEventListener('input', () => {
   syncSectionControls();
   if (sectionOn) viewer?.setSection(true, sectionAxis, value);
 });
+
+/* ---------- 漫游摇杆 ---------- */
+
+let roamPointer = null;
+
+function resetRoamPad() {
+  roamPointer = null;
+  roamPad?.classList.remove('is-active');
+  if (roamKnob) roamKnob.style.transform = '';
+  viewer?.setRoamInput(0, 0);
+}
+
+function updateRoamPad(event) {
+  if (!roamPad || !roamKnob) return;
+
+  const rect = roamPad.getBoundingClientRect();
+  const maxOffset = Math.max(1, rect.width / 2 - 28);
+  let dx = event.clientX - (rect.left + rect.width / 2);
+  let dy = event.clientY - (rect.top + rect.height / 2);
+
+  const distance = Math.hypot(dx, dy);
+  if (distance > maxOffset) {
+    dx = (dx / distance) * maxOffset;
+    dy = (dy / distance) * maxOffset;
+  }
+
+  roamKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+
+  let nx = dx / maxOffset;
+  let ny = dy / maxOffset;
+  // 中间留一个小死区,手指轻微晃动不会让相机漂
+  if (Math.hypot(nx, ny) < 0.14) {
+    nx = 0;
+    ny = 0;
+  }
+
+  viewer?.setRoamInput(-ny, nx);
+}
+
+roamPad?.addEventListener('pointerdown', (event) => {
+  if (roamPointer !== null) return;
+  roamPointer = event.pointerId;
+  roamPad.setPointerCapture?.(event.pointerId);
+  roamPad.classList.add('is-active');
+  updateRoamPad(event);
+  event.preventDefault();
+});
+
+roamPad?.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== roamPointer) return;
+  updateRoamPad(event);
+  event.preventDefault();
+});
+
+function endRoamPad(event) {
+  if (event.pointerId !== roamPointer) return;
+  resetRoamPad();
+}
+
+roamPad?.addEventListener('pointerup', endRoamPad);
+roamPad?.addEventListener('pointercancel', endRoamPad);
+roamPad?.addEventListener('lostpointercapture', resetRoamPad);
+
+function setRoamMode(on) {
+  const canRoam = Boolean(viewer);
+  const active = on && canRoam;
+  if (roamPad) {
+    roamPad.hidden = !active;
+    if (!active) resetRoamPad();
+  }
+  appShell?.classList.toggle('is-roaming', active);
+  viewer?.setRoam(active);
+}
 
 tabs.forEach((tab) => {
   tab.addEventListener('click', () => setActiveTab(tab));

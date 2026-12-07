@@ -381,6 +381,59 @@ button {
   color: var(--text-secondary);
 }
 
+/* ---------- 漫游摇杆 ---------- */
+
+.roam-pad {
+  position: absolute;
+  left: 18px;
+  bottom: calc(var(--safe-bottom) + 96px);
+  z-index: 5;
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border-radius: 50%;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity 220ms ease;
+}
+
+.roam-pad[hidden] {
+  display: none;
+}
+
+.app.is-settings-open .roam-pad {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 漫游时剖切条往上挪,给摇杆让位置,两个都能用 */
+.app.is-roaming .section-panel {
+  bottom: calc(var(--safe-bottom) + 218px);
+}
+
+.roam-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border: 1px solid var(--thumb-border);
+  border-radius: 50%;
+  background: var(--thumb-surface);
+  box-shadow: var(--shadow-inset-highlight), var(--shadow-glass);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  pointer-events: none;
+  transition: transform 140ms ease;
+  will-change: transform;
+}
+
+.roam-pad.is-active .roam-knob {
+  transition: none;
+}
+
 /* ---------- 底部切换:圆角浮条 + 滑动玻璃块 ---------- */
 
 .tabs {
