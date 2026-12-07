@@ -81,12 +81,34 @@
       <button class="sheet-backdrop" type="button" aria-label="关闭设置" data-close-settings></button>
       <section class="sheet glass" data-liquid-glass role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
         <span class="sheet-handle" aria-hidden="true"></span>
-        <h2 class="sheet-title" id="sheet-title">设置</h2>
+        <div class="sheet-head">
+          <button class="sheet-back" type="button" data-appearance-back aria-label="返回设置" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7"></path>
+            </svg>
+          </button>
+          <h2 class="sheet-title" id="sheet-title">设置</h2>
+          <span class="sheet-head-spacer" aria-hidden="true"></span>
+        </div>
 
         <div class="sheet-body">
-          <section class="sheet-group" aria-labelledby="group-appearance">
-            <h3 class="sheet-group-title" id="group-appearance">外观与美化</h3>
+          <div class="settings-menu" data-settings-view="menu">
+            <button class="settings-row" type="button" data-open-appearance>
+              <span class="settings-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3.5c3.1 3.7 5.3 6.5 5.3 9.1a5.3 5.3 0 0 1-10.6 0c0-2.6 2.2-5.4 5.3-9.1Z"></path>
+                  <path d="M9.6 13.4a2.4 2.4 0 0 0 2.4 2.4"></path>
+                </svg>
+              </span>
+              <span class="settings-row-label">外观与美化</span>
+              <svg class="settings-row-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 5l7 7-7 7"></path>
+              </svg>
+            </button>
+          </div>
 
+          <div class="settings-sub" data-settings-view="appearance" hidden>
+          <section class="sheet-group" aria-label="外观与美化">
             <p class="sheet-label">主题色</p>
             <div class="theme-options" role="radiogroup" aria-label="主题色">
               <button class="theme-option is-active" type="button" role="radio" aria-checked="true" data-theme-option="silver">
@@ -157,6 +179,7 @@
 
             <p class="sheet-note">主题只换底色和玻璃颜色,报警仍然只用红色。圆体和明朝第一次切换会下载字体,网络慢时要等一会儿;之后会缓存在手机里,也可以随时切回系统字体。玻璃的数值存在这台手机里,下次打开还记得。</p>
           </section>
+          </div>
         </div>
 
         <button class="sheet-done" type="button" data-close-settings>完成</button>

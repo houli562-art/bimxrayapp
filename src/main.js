@@ -18,6 +18,11 @@ const glassInputs = Array.from(document.querySelectorAll('[data-glass-setting]')
 const glassOutputs = Array.from(document.querySelectorAll('[data-glass-output]'));
 const resetGlassButton = document.querySelector('[data-reset-glass]');
 const themeMeta = document.querySelector('meta[name="theme-color"]');
+const sheetTitle = document.querySelector('#sheet-title');
+const settingsMenuView = document.querySelector('[data-settings-view="menu"]');
+const appearanceView = document.querySelector('[data-settings-view="appearance"]');
+const appearanceBack = document.querySelector('[data-appearance-back]');
+const appearanceEntry = document.querySelector('[data-open-appearance]');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -277,8 +282,33 @@ resetGlassButton?.addEventListener('click', () => {
 
 let closeTimer = 0;
 
+function showSettingsMenu() {
+  if (!settingsMenuView || !appearanceView) return;
+  settingsMenuView.hidden = false;
+  appearanceView.hidden = true;
+  if (appearanceBack) appearanceBack.hidden = true;
+  if (sheetTitle) sheetTitle.textContent = '设置';
+  const body = sheet?.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+}
+
+function showAppearance() {
+  if (!settingsMenuView || !appearanceView) return;
+  settingsMenuView.hidden = true;
+  appearanceView.hidden = false;
+  if (appearanceBack) appearanceBack.hidden = false;
+  if (sheetTitle) sheetTitle.textContent = '外观与美化';
+  const body = sheet?.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+  appearanceBack?.focus({ preventScroll: true });
+}
+
+appearanceEntry?.addEventListener('click', showAppearance);
+appearanceBack?.addEventListener('click', showSettingsMenu);
+
 function openSettings() {
   if (!settingsLayer) return;
+  showSettingsMenu();
   window.clearTimeout(closeTimer);
   settingsLayer.hidden = false;
   appShell?.classList.add('is-settings-open');
