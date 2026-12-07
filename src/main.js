@@ -10,6 +10,7 @@ const tabsBar = document.querySelector('.tabs');
 const tabThumb = document.querySelector('.tab-thumb');
 const tabs = Array.from(document.querySelectorAll('.tab'));
 const settingsButton = document.querySelector('#settings-button');
+const xrayToggle = document.querySelector('#xray-toggle');
 const settingsLayer = document.querySelector('#settings-layer');
 const sheet = settingsLayer?.querySelector('.sheet');
 const themeOptions = Array.from(document.querySelectorAll('[data-theme-option]'));
@@ -38,6 +39,7 @@ const GLASS_DEFAULTS = {
 let glassState = { ...GLASS_DEFAULTS };
 
 let viewer = null;
+let xrayOn = false;
 
 const modeStatus = {
   透视: '教学样板 · 拖动旋转 · 双指缩放',
@@ -71,6 +73,14 @@ function moveThumb(tab, animate = true) {
   }
 }
 
+function activeStatusText() {
+  const tab = getActiveTab();
+  if (tab?.dataset.mode === '透视' && xrayOn) {
+    return '教学样板 · X 光透视 · 拖动旋转';
+  }
+  return modeStatus[tab?.dataset.mode] ?? '';
+}
+
 function setActiveTab(activeTab) {
   tabs.forEach((tab) => {
     const isActive = tab === activeTab;
@@ -79,11 +89,21 @@ function setActiveTab(activeTab) {
   });
 
   if (statusLine) {
-    statusLine.textContent = modeStatus[activeTab.dataset.mode] ?? '';
+    statusLine.textContent = activeStatusText();
   }
 
   moveThumb(activeTab, true);
 }
+
+function setXray(on) {
+  if (!viewer) return;
+  xrayOn = on;
+  xrayToggle?.setAttribute('aria-pressed', String(on));
+  viewer?.setXray(on);
+  if (statusLine) statusLine.textContent = activeStatusText();
+}
+
+xrayToggle?.addEventListener('click', () => setXray(!xrayOn));
 
 tabs.forEach((tab) => {
   tab.addEventListener('click', () => setActiveTab(tab));

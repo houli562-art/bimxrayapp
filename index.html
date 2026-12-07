@@ -34,14 +34,23 @@
         <b>透视筑检</b>
         <small>X-RAY INSPECTION</small>
       </div>
-      <button class="icon-button" id="settings-button" type="button" aria-label="设置">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-          <path d="M4 6h8M17 6h3M4 12h3M12 12h8M4 18h6M15 18h5"></path>
-          <circle cx="14.5" cy="6" r="2.2"></circle>
-          <circle cx="8.5" cy="12" r="2.2"></circle>
-          <circle cx="12.5" cy="18" r="2.2"></circle>
-        </svg>
-      </button>
+      <div class="top-actions">
+        <button class="xray-toggle" id="xray-toggle" type="button" aria-pressed="false" aria-label="X 光透视">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"></path>
+            <circle cx="12" cy="12" r="2.6"></circle>
+          </svg>
+          <span>X 光</span>
+        </button>
+        <button class="icon-button" id="settings-button" type="button" aria-label="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 6h8M17 6h3M4 12h3M12 12h8M4 18h6M15 18h5"></path>
+            <circle cx="14.5" cy="6" r="2.2"></circle>
+            <circle cx="8.5" cy="12" r="2.2"></circle>
+            <circle cx="12.5" cy="18" r="2.2"></circle>
+          </svg>
+        </button>
+      </div>
     </header>
 
     <nav class="tabs glass" data-liquid-glass role="tablist" aria-label="主要功能">

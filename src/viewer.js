@@ -78,6 +78,41 @@ export function initViewer(container) {
   const hvacMaterial = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.05 });
   const electricalMaterial = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.2 });
 
+  /* ---------- X 光模式:外壳半透明,管线保持清楚 ---------- */
+
+  const XRAY_WALL_OPACITY = 0.22;
+  const XRAY_FLOOR_OPACITY = 0.15;
+  const EDGE_OPACITY = 0.26;
+  const XRAY_EDGE_OPACITY = 0.52;
+
+  let xrayTarget = 0;
+  let xrayMix = 0;
+  let xrayApplied = -1;
+  let shellTransparent = false;
+
+  function setShellTransparent(next) {
+    if (next === shellTransparent) return;
+    shellTransparent = next;
+    // 外壳透明时关掉深度写入,否则透明墙还是会挡住后面的管线
+    for (const material of [wallMaterial, floorMaterial]) {
+      material.transparent = next;
+      material.depthWrite = !next;
+      material.needsUpdate = true;
+    }
+  }
+
+  function applyXray(mix) {
+    wallMaterial.opacity = 1 + (XRAY_WALL_OPACITY - 1) * mix;
+    floorMaterial.opacity = 1 + (XRAY_FLOOR_OPACITY - 1) * mix;
+    edgeMaterial.opacity = EDGE_OPACITY + (XRAY_EDGE_OPACITY - EDGE_OPACITY) * mix;
+    setShellTransparent(mix > 0.001);
+  }
+
+  function setXray(on) {
+    xrayTarget = on ? 1 : 0;
+    if (xrayTarget) setShellTransparent(true);
+  }
+
   /* ---------- 教学样板:房间 ---------- */
 
   const model = new THREE.Group();
@@ -204,6 +239,16 @@ export function initViewer(container) {
 
   function tick() {
     rafId = requestAnimationFrame(tick);
+
+    if (xrayMix !== xrayTarget) {
+      xrayMix += (xrayTarget - xrayMix) * 0.18;
+      if (Math.abs(xrayTarget - xrayMix) < 0.002) xrayMix = xrayTarget;
+      if (xrayMix !== xrayApplied) {
+        xrayApplied = xrayMix;
+        applyXray(xrayMix);
+      }
+    }
+
     controls.update();
     renderer.render(scene, camera);
   }
@@ -231,5 +276,5 @@ export function initViewer(container) {
   resize();
   start();
 
-  return { refreshTheme };
+  return { refreshTheme, setXray };
 }
