@@ -319,19 +319,15 @@ button {
   position: relative;
   z-index: 2;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
   flex: 1 1 0;
   min-height: 54px;
-  padding: 6px 2px 7px;
+  padding: 6px;
   border: 0;
   border-radius: var(--radius-tab);
   background: transparent;
   color: var(--text-tab-inactive);
-  font-size: 11px;
-  line-height: 1.2;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -339,35 +335,17 @@ button {
 }
 
 .tab-icon {
-  width: 20px;
-  height: 20px;
+  width: 23px;
+  height: 23px;
   transition: transform 280ms var(--motion-spring);
-}
-
-.tab-label {
-  display: inline-block;
-  opacity: 0.82;
-  transition:
-    transform 280ms var(--motion-spring),
-    opacity 200ms ease;
 }
 
 .tab.is-active {
   color: var(--text-primary);
-  font-weight: 600;
 }
 
 .tab.is-active .tab-icon {
   transform: translateY(-0.5px) scale(1.04);
-}
-
-.tab.is-active .tab-label {
-  opacity: 1;
-  transform: scale(1.02);
-}
-
-.tabs.is-pressing .tab.is-active .tab-label {
-  transform: scale(0.96);
 }
 
 /* ---------- 设置面板 ---------- */
