@@ -456,6 +456,31 @@ button {
   height: 20px;
 }
 
+.sheet-close {
+  justify-self: end;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sheet-close:active {
+  background: var(--line-soft);
+}
+
+.sheet-close svg {
+  width: 16px;
+  height: 16px;
+}
+
 .sheet-back[hidden] {
   display: flex;
   visibility: hidden;
@@ -726,19 +751,6 @@ button {
   color: var(--text-faint);
 }
 
-.sheet-done {
-  width: 100%;
-  min-height: var(--tap-min);
-  margin-top: 14px;
-  border: 1px solid var(--glass-border);
-  border-radius: 14px;
-  background: var(--glass-surface);
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 /* ---------- 键盘焦点 ---------- */
 
 .tab:focus-visible,
@@ -747,7 +759,7 @@ button {
 .font-option:focus-visible,
 .glass-range:focus-visible,
 .glass-reset:focus-visible,
-.sheet-done:focus-visible,
+.sheet-close:focus-visible,
 .sheet-backdrop:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
