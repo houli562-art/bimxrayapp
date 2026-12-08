@@ -545,13 +545,6 @@ body.is-roaming {
   border-bottom: 1px solid var(--line-soft);
 }
 
-.pipe-card-overline {
-  margin: 0 0 2px;
-  color: var(--text-faint);
-  font-size: 9px;
-  letter-spacing: 2px;
-}
-
 .pipe-card-head h2 {
   margin: 0;
   color: var(--text-primary);
@@ -637,13 +630,6 @@ body.is-roaming {
 
 .pipe-alarm[hidden] {
   display: none;
-}
-
-.pipe-note {
-  margin: 7px 0 0;
-  color: var(--text-faint);
-  font-size: 10.5px;
-  line-height: 1.55;
 }
 
 /* 教学样板的标注放在视角按钮上方,不占中间视野 */
