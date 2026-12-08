@@ -309,8 +309,8 @@ button {
 }
 
 .top-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
 
 .top-icon[aria-pressed="true"] {
@@ -415,6 +415,19 @@ button {
   scrollbar-width: thin;
 }
 
+.side-menu-group {
+  margin-top: 4px;
+}
+
+.side-menu-group-title {
+  margin: 0;
+  padding: 0 10px 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
 .side-menu-major {
   width: 100%;
   min-height: 48px;
@@ -448,8 +461,8 @@ button {
 }
 
 .side-menu-major-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .side-menu-major-label {
