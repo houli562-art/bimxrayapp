@@ -67,6 +67,7 @@
   - 2026-12-08 澄清后只缩小精细等级的图层图标到 14 px,顶栏 X 光/剖切恢复 20 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
   - 2026-12-08 精细等级图标再缩到 12 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
   - 2026-12-08 按反馈继续缩到 10 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
+  - 2026-12-08 图标改成 11 px(1em),让它和「精细等级」文字的高度接近。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
 
 ## Part 2:模型和数据(plan/part2-model.md)
 - [ ] 2.1 模型来源说明和数据格式文档
