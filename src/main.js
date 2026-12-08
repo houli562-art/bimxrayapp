@@ -57,6 +57,7 @@ let sectionOn = false;
 let sectionAxis = 'y';
 let sectionLimits = null;
 let sectionPositions = {};
+let sectionHideTimer = 0;
 
 const modeStatus = {
   透视: '教学样板 · 拖动旋转 · 双指缩放',
@@ -169,7 +170,26 @@ function setSection(on) {
   if (!viewer) return;
   sectionOn = on;
   sectionToggle?.setAttribute('aria-pressed', String(on));
-  if (sectionPanel) sectionPanel.hidden = !on;
+
+  if (sectionPanel) {
+    window.clearTimeout(sectionHideTimer);
+    if (on) {
+      if (sectionPanel.hidden || !sectionPanel.classList.contains('is-visible')) {
+        // 先按“收起”状态排一帧,再加类,展开的过渡才会跑
+        sectionPanel.classList.remove('is-visible');
+        sectionPanel.hidden = false;
+        void sectionPanel.offsetWidth;
+        sectionPanel.classList.add('is-visible');
+      }
+    } else {
+      sectionPanel.classList.remove('is-visible');
+      // 等收起动画走完再 display:none,不然看不到缓动
+      sectionHideTimer = window.setTimeout(() => {
+        if (!sectionOn) sectionPanel.hidden = true;
+      }, 360);
+    }
+  }
+
   // 开剖切条时先把摇杆松回中间,避免一直往前走
   if (on) resetRoamPad();
 

@@ -305,6 +305,7 @@ button {
 /* ---------- 剖切控制条 ---------- */
 
 .section-panel {
+  --section-x: 0%;
   position: absolute;
   left: 12px;
   right: 12px;
@@ -312,7 +313,24 @@ button {
   z-index: 5;
   padding: 2px 14px 10px;
   border-radius: var(--radius-nav);
-  transition: opacity 220ms ease;
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transform: translateX(var(--section-x));
+  transform-origin: 50% 100%;
+  transition:
+    opacity 200ms ease,
+    translate 340ms var(--motion-spring),
+    scale 340ms var(--motion-spring);
+  will-change: opacity, translate, scale;
+}
+
+/* 收起状态:向下缩一点、淡出;展开时带一点弹簧回弹 */
+.section-panel:not(.is-visible) {
+  opacity: 0;
+  translate: 0 18px;
+  scale: 0.96;
+  pointer-events: none;
 }
 
 .section-panel[hidden] {
@@ -431,12 +449,18 @@ body.is-roaming {
 
 /* 漫游时剖切条放到上方,不挡摇杆和视角按钮 */
 .app.is-roaming .section-panel {
+  --section-x: -50%;
   top: calc(var(--safe-top) + 90px);
   bottom: auto;
   left: 50%;
   right: auto;
   width: min(460px, calc(100% - 32px));
-  transform: translateX(-50%);
+  transform-origin: 50% 0%;
+}
+
+/* 漫游里不缩放:缩放会把居中的 -50% 也带着缩,展开时左右偏一下 */
+.app.is-roaming .section-panel:not(.is-visible) {
+  scale: 1;
 }
 
 /* 教学样板的标注放在视角按钮上方,不占中间视野 */

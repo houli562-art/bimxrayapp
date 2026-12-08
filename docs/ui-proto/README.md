@@ -2,6 +2,8 @@
 
 这是 2026-12-08 按用户要求做的独立样稿,用来比较两种主页面方向,**不影响正式页面**。
 
+> **结论(2026-12-08):用户看完后选择保留原来的银白界面,本样稿不合并进正式页面,只留在这里备查。** 正式页面只按反馈给剖切条加了出现/收起动效。
+
 ## 怎么打开
 
 ```bash
@@ -36,7 +38,7 @@ npm run dev
 
 - `vendor/hyalite.js`:`MIT © 2026 VII-Cae (VII)`,全文见 `vendor/Hyalite-LICENSE.txt`,已记录到 `docs/依赖清单.md`。
 - 参考项目 [`Vuslat-Y/liquid-glass-room`](https://github.com/Vuslat-Y/liquid-glass-room) 的原创代码和教程是 NOASSERTION / 仅供非商业使用,**没有拷贝**;只借鉴了做法、参数和取舍,界面由我们自己写。
-- 这个目录不进入 `npm run build`,不是正式依赖;用户看完样稿后再决定要不要合并进主页面。
+- 这个目录不进入 `npm run build`,不是正式依赖;用户已决定**不合并**进主页面,保留作参考。
 
 ## 已知限制
 
