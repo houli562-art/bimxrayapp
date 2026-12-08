@@ -24,6 +24,7 @@
 </head>
 <body>
   <div class="app">
+    <div class="app-page" id="app-page">
     <main class="stage" aria-label="模型查看区">
       <div class="viewer" id="viewer" aria-hidden="true"></div>
 
@@ -31,9 +32,8 @@
     </main>
 
     <header class="top">
-      <div class="brand">
-        <b>透视筑检</b>
-        <small>X-RAY INSPECTION</small>
+      <div class="project-name" id="project-name" title="教学样板">
+        <b>教学样板</b>
       </div>
       <div class="top-actions">
         <button class="xray-toggle" id="xray-toggle" type="button" aria-pressed="false" aria-label="X 光透视">
@@ -136,28 +136,50 @@
       <small>横屏视野更宽，走动更舒服</small>
       <button type="button" id="roam-portrait-dismiss">就在竖屏用</button>
     </div>
+    </div>
 
     <div class="side-menu-layer" id="side-menu-layer" hidden>
       <button class="side-menu-backdrop" type="button" aria-label="关闭控制面板" data-close-side-menu></button>
-      <aside class="side-menu glass" id="side-menu" role="dialog" aria-modal="true" aria-labelledby="side-menu-title" tabindex="-1">
+      <aside class="side-menu glass" id="side-menu" role="dialog" aria-modal="true" aria-labelledby="side-menu-brand" tabindex="-1">
         <div class="side-menu-head">
-          <h2 class="side-menu-title" id="side-menu-title">控制</h2>
+          <div class="brand side-menu-brand" id="side-menu-brand">
+            <b>透视筑检</b>
+            <small>X-RAY INSPECTION</small>
+          </div>
           <button class="side-menu-close" type="button" aria-label="关闭控制面板" data-close-side-menu>
             <span data-icon="close" aria-hidden="true"></span>
           </button>
         </div>
         <div class="side-menu-body">
-          <h3 class="sheet-group-title" id="zone-filter-title">精细等级</h3>
-          <div class="zone-filter-tabs" id="zone-filter-tabs" role="group" aria-labelledby="zone-filter-title" hidden>
-            <button class="zone-filter-tab" type="button" data-zone-filter="a" aria-pressed="false">只看 A</button>
-            <button class="zone-filter-tab" type="button" data-zone-filter="ab" aria-pressed="false">A+B</button>
-            <button class="zone-filter-tab is-active" type="button" data-zone-filter="all" aria-pressed="true">全部</button>
+          <button class="side-menu-major" id="zone-filter-toggle" type="button" aria-expanded="false" aria-controls="zone-filter-options">
+            <span class="side-menu-major-icon" data-icon="layers" aria-hidden="true"></span>
+            <span class="side-menu-major-text">
+              <span class="side-menu-major-label" id="zone-filter-title">精细等级</span>
+              <span class="side-menu-major-value" id="zone-filter-summary">全部</span>
+            </span>
+            <span class="side-menu-major-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+          </button>
+          <div class="side-menu-options" id="zone-filter-options" hidden>
+            <div class="zone-filter-tabs" id="zone-filter-tabs" role="group" aria-labelledby="zone-filter-title" hidden>
+              <button class="zone-filter-tab" type="button" data-zone-filter="a" aria-pressed="false">只看 A</button>
+              <button class="zone-filter-tab" type="button" data-zone-filter="ab" aria-pressed="false">A+B</button>
+              <button class="zone-filter-tab is-active" type="button" data-zone-filter="all" aria-pressed="true">全部</button>
+            </div>
+            <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
           </div>
-          <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
-          <button class="settings-row side-menu-settings-row" type="button" data-open-settings>
-            <span class="settings-row-icon" data-icon="sliders" aria-hidden="true"></span>
-            <span class="settings-row-label">设置</span>
-            <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+        </div>
+        <div class="side-menu-foot">
+          <button class="side-menu-foot-item" type="button" data-open-about>
+            <span data-icon="info" aria-hidden="true"></span>
+            <span>关于</span>
+          </button>
+          <button class="side-menu-foot-item" type="button" data-open-settings>
+            <span data-icon="sliders" aria-hidden="true"></span>
+            <span>设置</span>
+          </button>
+          <button class="side-menu-foot-item" type="button" data-open-manual>
+            <span data-icon="book-open" aria-hidden="true"></span>
+            <span>使用手册</span>
           </button>
         </div>
       </aside>
@@ -182,11 +204,6 @@
             <button class="settings-row" type="button" data-open-appearance>
               <span class="settings-row-icon" data-icon="palette" aria-hidden="true"></span>
               <span class="settings-row-label">外观与美化</span>
-              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
-            </button>
-            <button class="settings-row" type="button" data-open-about>
-              <span class="settings-row-icon" data-icon="info" aria-hidden="true"></span>
-              <span class="settings-row-label">项目说明</span>
               <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
             </button>
           </div>
@@ -416,6 +433,91 @@
             </button>
             <p class="about-export-status" id="about-export-status" aria-live="polite"></p>
           </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="manual-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="manual-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="manual-back" type="button" aria-label="返回模型">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="manual-title">使用手册</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <p class="about-intro">当前显示的是教学样板，不是真实项目。顶部标题是当前项目的文件名，现在只有这一份样板。</p>
+
+          <section class="about-section" aria-labelledby="manual-model-title">
+            <h3 class="about-section-title" id="manual-model-title">看模型</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>旋转和缩放</h4>
+                <p>单指拖动旋转，双指缩放。右侧和前方是半高矮墙，方便看清屋里。</p>
+              </li>
+              <li class="about-item">
+                <h4>X 光</h4>
+                <p>点顶栏「X 光」，墙和地板变透明，管线保持清楚。</p>
+              </li>
+              <li class="about-item">
+                <h4>剖切</h4>
+                <p>点顶栏「剖切」，按上下、左右、前后切开模型，再拖滑杆调位置。</p>
+              </li>
+              <li class="about-item">
+                <h4>点管线</h4>
+                <p>轻点管线看类型、管径、标高和净高。资料里没有的写「资料里没有」。</p>
+              </li>
+            </ul>
+          </section>
+
+          <section class="about-section" aria-labelledby="manual-zone-title">
+            <h3 class="about-section-title" id="manual-zone-title">精细等级</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>A 级</h4>
+                <p>吊顶和管井等重点区域，显示精细管线。</p>
+              </li>
+              <li class="about-item">
+                <h4>B 级</h4>
+                <p>一般区域的支管，在 A+B 里按半透明示意显示。</p>
+              </li>
+              <li class="about-item">
+                <h4>C 级</h4>
+                <p>只看建筑外壳，不显示管线。</p>
+              </li>
+            </ul>
+            <p class="about-note">点左侧面板里的「精细等级」展开选择。</p>
+          </section>
+
+          <section class="about-section" aria-labelledby="manual-roam-title">
+            <h3 class="about-section-title" id="manual-roam-title">漫游和交底</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>漫游</h4>
+                <p>底栏点「漫游」，用左下角摇杆走动；右下角切换第一人称和第三人称，点「退出」回到透视。</p>
+              </li>
+              <li class="about-item">
+                <h4>交底卡</h4>
+                <p>点一根管线，再点「看交底卡」，看禁止事项和当前状态。</p>
+              </li>
+            </ul>
+          </section>
+
+          <section class="about-section" aria-labelledby="manual-more-title">
+            <h3 class="about-section-title" id="manual-more-title">关于和设置</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>关于</h4>
+                <p>说明精细建模谁来做、成本怎么付，以及常见返工场景和评估问题，可导出 PDF。</p>
+              </li>
+              <li class="about-item">
+                <h4>设置</h4>
+                <p>换主题色、字体和毛玻璃效果。</p>
+              </li>
+            </ul>
+          </section>
         </div>
       </section>
     </div>

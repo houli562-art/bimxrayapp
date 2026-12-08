@@ -15,6 +15,7 @@ const sideMenuLayer = document.querySelector('#side-menu-layer');
 const sideMenu = document.querySelector('#side-menu');
 const sideMenuCloseButtons = Array.from(document.querySelectorAll('[data-close-side-menu]'));
 const settingsEntry = document.querySelector('[data-open-settings]');
+const projectName = document.querySelector('#project-name b');
 const xrayToggle = document.querySelector('#xray-toggle');
 const sectionToggle = document.querySelector('#section-toggle');
 const sectionPanel = document.querySelector('#section-panel');
@@ -24,6 +25,9 @@ const sectionTabs = Array.from(document.querySelectorAll('[data-section-axis]'))
 const sectionRange = document.querySelector('#section-range');
 const sectionValue = document.querySelector('#section-value');
 const sectionLabel = document.querySelector('#section-label');
+const zoneFilterToggle = document.querySelector('#zone-filter-toggle');
+const zoneFilterOptions = document.querySelector('#zone-filter-options');
+const zoneFilterSummary = document.querySelector('#zone-filter-summary');
 const zoneFilterTabsWrap = document.querySelector('#zone-filter-tabs');
 const zoneFilterNote = document.querySelector('#zone-filter-note');
 const zoneFilterButtons = Array.from(document.querySelectorAll('[data-zone-filter]'));
@@ -82,6 +86,11 @@ const aboutBack = document.querySelector('#about-back');
 const aboutEntry = document.querySelector('[data-open-about]');
 const aboutExport = document.querySelector('#about-export');
 const aboutExportStatus = document.querySelector('#about-export-status');
+
+const manualLayer = document.querySelector('#manual-layer');
+const manualPage = manualLayer?.querySelector('.page');
+const manualBack = document.querySelector('#manual-back');
+const manualEntry = document.querySelector('[data-open-manual]');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -150,9 +159,15 @@ function moveThumb(tab, animate = true) {
   }
 }
 
-const ZONE_STATUS = {
+const ZONE_LABELS = {
   a: '只看 A',
   ab: 'A+B',
+  all: '全部',
+};
+
+const ZONE_STATUS = {
+  a: ZONE_LABELS.a,
+  ab: ZONE_LABELS.ab,
 };
 
 function withZoneStatus(text) {
@@ -395,12 +410,34 @@ function syncZoneFilterButtons() {
   });
 }
 
+function syncZoneFilterSummary() {
+  if (!zoneFilterSummary) return;
+  zoneFilterSummary.textContent = zonesData
+    ? ZONE_LABELS[zoneFilter] || ZONE_LABELS.all
+    : '尚未设置区域';
+}
+
+function setZoneOptionsOpen(open) {
+  if (!zoneFilterToggle || !zoneFilterOptions) return;
+  zoneFilterToggle.setAttribute('aria-expanded', String(open));
+  zoneFilterOptions.hidden = !open;
+}
+
 function setZoneFilter(mode) {
   if (!zonesData) return;
   zoneFilter = mode === 'a' || mode === 'ab' ? mode : 'all';
   syncZoneFilterButtons();
+  syncZoneFilterSummary();
   viewer?.setZoneFilter(zoneFilter);
   if (statusLine) statusLine.textContent = activeStatusText();
+}
+
+function applyProjectName(name) {
+  if (!projectName || typeof name !== 'string') return;
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  projectName.textContent = trimmed;
+  projectName.closest('#project-name')?.setAttribute('title', trimmed);
 }
 
 async function loadZones() {
@@ -416,6 +453,7 @@ async function loadZones() {
 
     zonesData = data;
     viewer.setZoneLevels(zones);
+    applyProjectName(data.model);
     if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = false;
     if (zoneFilterNote) zoneFilterNote.hidden = true;
     setZoneFilter('all');
@@ -426,12 +464,21 @@ async function loadZones() {
     viewer?.setZoneLevels(null);
     if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = true;
     if (zoneFilterNote) zoneFilterNote.hidden = false;
+    syncZoneFilterSummary();
     if (statusLine) statusLine.textContent = activeStatusText();
   }
 }
 
+zoneFilterToggle?.addEventListener('click', () => {
+  const open = zoneFilterToggle.getAttribute('aria-expanded') !== 'true';
+  setZoneOptionsOpen(open);
+});
+
 zoneFilterButtons.forEach((button) => {
-  button.addEventListener('click', () => setZoneFilter(button.dataset.zoneFilter));
+  button.addEventListener('click', () => {
+    setZoneFilter(button.dataset.zoneFilter);
+    setZoneOptionsOpen(false);
+  });
 });
 
 /* ---------- 点选管线:读类型 / 管径 / 标高 / 净高 ---------- */
@@ -713,10 +760,25 @@ recordsBack?.addEventListener('click', closeRecordsPage);
 recordsGo?.addEventListener('click', deselectPipe);
 aboutEntry?.addEventListener('click', () => {
   closeSettings();
+  closeSideMenu(false);
   openAboutPage();
 });
 aboutBack?.addEventListener('click', closeAboutPage);
 aboutExport?.addEventListener('click', exportAboutPdf);
+
+function openManualPage() {
+  openPageLayer(manualLayer, manualPage, manualBack);
+}
+
+function closeManualPage() {
+  closePageLayer(manualLayer, menuButton);
+}
+
+manualEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openManualPage();
+});
+manualBack?.addEventListener('click', closeManualPage);
 
 /* ---------- 漫游摇杆 ---------- */
 
@@ -1145,9 +1207,11 @@ let sideMenuCloseTimer = 0;
 function openSideMenu() {
   if (!sideMenuLayer) return;
   window.clearTimeout(sideMenuCloseTimer);
+  setZoneOptionsOpen(false);
   sideMenuLayer.hidden = false;
   void sideMenuLayer.offsetWidth;
   sideMenuLayer.classList.add('is-open');
+  appShell?.classList.add('is-menu-open');
   menuButton?.setAttribute('aria-expanded', 'true');
   sideMenu?.focus({ preventScroll: true });
 }
@@ -1155,6 +1219,7 @@ function openSideMenu() {
 function closeSideMenu(restoreFocus = true) {
   if (!sideMenuLayer || sideMenuLayer.hidden) return;
   sideMenuLayer.classList.remove('is-open');
+  appShell?.classList.remove('is-menu-open');
   menuButton?.setAttribute('aria-expanded', 'false');
   window.clearTimeout(sideMenuCloseTimer);
   sideMenuCloseTimer = window.setTimeout(() => {
@@ -1180,6 +1245,10 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (manualLayer && !manualLayer.hidden) {
+    closeManualPage();
+    return;
+  }
   if (aboutLayer && !aboutLayer.hidden) {
     closeAboutPage();
     return;
