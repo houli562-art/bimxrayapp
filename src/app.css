@@ -223,7 +223,7 @@ button {
   align-items: center;
   justify-content: flex-start;
   gap: 2px;
-  padding: calc(var(--safe-top) + 18px) 22px 28px;
+  padding: calc(var(--safe-top) + 10px) 22px 28px;
   background: linear-gradient(
     180deg,
     rgba(var(--glass-fill-rgb), calc(var(--frost-opacity) * var(--frost-strength))) 0%,
@@ -288,8 +288,8 @@ button {
 }
 
 .icon-button svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
 .icon-button:active {
@@ -297,7 +297,7 @@ button {
 }
 
 .top > .icon-button {
-  margin: -8px -8px 0 -10px;
+  margin: 0 -8px 0 -14px;
 }
 
 /* ---------- 侧边控制面板 ---------- */
