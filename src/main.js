@@ -73,6 +73,8 @@ const aboutLayer = document.querySelector('#about-layer');
 const aboutPage = aboutLayer?.querySelector('.page');
 const aboutBack = document.querySelector('#about-back');
 const aboutEntry = document.querySelector('[data-open-about]');
+const aboutExport = document.querySelector('#about-export');
+const aboutExportStatus = document.querySelector('#about-export-status');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -510,11 +512,124 @@ function closeRecordsPage() {
 }
 
 function openAboutPage() {
+  setAboutExportStatus('');
   openPageLayer(aboutLayer, aboutPage, aboutBack);
 }
 
 function closeAboutPage() {
   closePageLayer(aboutLayer, settingsButton);
+}
+
+function setAboutExportStatus(text) {
+  if (aboutExportStatus) aboutExportStatus.textContent = text || '';
+}
+
+function buildAboutPrintSheet() {
+  const sheet = document.createElement('div');
+  sheet.className = 'about-print-sheet';
+  sheet.setAttribute('aria-hidden', 'true');
+
+  const heading = document.createElement('h1');
+  heading.textContent = '项目说明';
+  const subtitle = document.createElement('p');
+  subtitle.className = 'about-print-sub';
+  subtitle.textContent = '透视筑检 · 隐蔽工程透视与现场交底工具';
+  sheet.append(heading, subtitle);
+
+  const source = aboutLayer?.querySelector('.page-body');
+  if (source) {
+    const clone = source.cloneNode(true);
+    clone.querySelector('.about-export')?.remove();
+    sheet.append(...clone.childNodes);
+  }
+  return sheet;
+}
+
+let aboutExportBusy = false;
+
+async function exportAboutPdf() {
+  if (aboutExportBusy) return;
+  aboutExportBusy = true;
+  if (aboutExport) aboutExport.disabled = true;
+  setAboutExportStatus('正在生成…');
+
+  let sheet;
+  try {
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+      import('html2canvas'),
+      import('jspdf'),
+    ]);
+
+    if (document.fonts?.ready) await document.fonts.ready;
+
+    sheet = buildAboutPrintSheet();
+    document.body.append(sheet);
+
+    const scale = 2;
+    const sheetRect = sheet.getBoundingClientRect();
+    // 记下每一节的起始位置,分页时尽量从节的缝隙切开,不把一段话拦腰截断。
+    const sectionBreaks = Array.from(sheet.querySelectorAll('.about-section'))
+      .map((section) => (section.getBoundingClientRect().top - sheetRect.top) * scale)
+      .filter((position) => position > 0)
+      .sort((a, b) => a - b);
+
+    const canvas = await html2canvas(sheet, {
+      scale,
+      backgroundColor: '#ffffff',
+      logging: false,
+    });
+
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const margin = 10;
+    const contentWidth = 210 - margin * 2;
+    const contentHeight = 297 - margin * 2;
+    const imageHeight = (canvas.height * contentWidth) / canvas.width;
+    const image = canvas.toDataURL('image/png');
+
+    if (imageHeight <= contentHeight) {
+      pdf.addImage(image, 'PNG', margin, margin, contentWidth, imageHeight);
+    } else {
+      const sliceHeight = Math.floor((contentHeight * canvas.width) / contentWidth);
+      let offset = 0;
+      let page = 0;
+      while (offset < canvas.height) {
+        const maxEnd = Math.min(offset + sliceHeight, canvas.height);
+        let end = maxEnd;
+        if (end < canvas.height) {
+          const fits = sectionBreaks.filter(
+            (position) => position > offset + sliceHeight * 0.5 && position <= maxEnd,
+          );
+          if (fits.length) end = fits[fits.length - 1];
+        }
+
+        const height = end - offset;
+        const slice = document.createElement('canvas');
+        slice.width = canvas.width;
+        slice.height = height;
+        const context = slice.getContext('2d');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, slice.width, slice.height);
+        context.drawImage(canvas, 0, offset, canvas.width, height, 0, 0, canvas.width, height);
+
+        if (page > 0) pdf.addPage();
+        const sliceHeightMm = (height * contentWidth) / canvas.width;
+        pdf.addImage(slice.toDataURL('image/png'), 'PNG', margin, margin, contentWidth, sliceHeightMm);
+        offset = end;
+        page += 1;
+      }
+    }
+
+    pdf.save('透视筑检-项目说明.pdf');
+    setAboutExportStatus('已导出');
+  } catch (error) {
+    console.error('[pdf] 导出失败', error);
+    setAboutExportStatus('导出失败，请再试一次。');
+  } finally {
+    sheet?.remove();
+    aboutExportBusy = false;
+    if (aboutExport) aboutExport.disabled = false;
+    window.setTimeout(() => setAboutExportStatus(''), 2500);
+  }
 }
 
 pipeBriefing?.addEventListener('click', openBriefingPage);
@@ -528,6 +643,7 @@ aboutEntry?.addEventListener('click', () => {
   openAboutPage();
 });
 aboutBack?.addEventListener('click', closeAboutPage);
+aboutExport?.addEventListener('click', exportAboutPdf);
 
 /* ---------- 漫游摇杆 ---------- */
 

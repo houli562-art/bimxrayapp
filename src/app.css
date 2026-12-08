@@ -957,6 +957,11 @@ body.is-roaming {
   background: var(--line-soft);
 }
 
+.page-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .page-action svg {
   width: 16px;
   height: 16px;
@@ -1016,6 +1021,86 @@ body.is-roaming {
   color: var(--text-faint);
   font-size: 11px;
   line-height: 1.65;
+}
+
+.about-questions {
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.about-questions li {
+  padding: 6px 0;
+}
+
+.about-questions li::marker {
+  color: var(--text-faint);
+}
+
+.about-export {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.about-export-status {
+  min-height: 18px;
+  margin: 8px 0 0;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+/* 导出 PDF 时用的白色排版页,放在屏幕外,不参与正常界面 */
+.about-print-sheet {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  z-index: 9999;
+  width: 390px;
+  padding: 28px 24px 32px;
+  background: #ffffff;
+  color: #1b1d1f;
+  font-family: inherit;
+  line-height: 1.7;
+}
+
+.about-print-sheet h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.about-print-sheet .about-print-sub {
+  margin: 4px 0 24px;
+  color: #666666;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
+
+.about-print-sheet .about-intro {
+  margin: 0 0 20px;
+  color: #333333;
+}
+
+.about-print-sheet .about-section-title,
+.about-print-sheet .about-item h4 {
+  color: #111111;
+}
+
+.about-print-sheet .about-item p,
+.about-print-sheet .about-questions {
+  color: #333333;
+}
+
+.about-print-sheet .about-note {
+  color: #666666;
+}
+
+.about-print-sheet .about-list,
+.about-print-sheet .about-item {
+  border-color: #dddddd;
 }
 
 /* 教学样板的标注放在视角按钮上方,不占中间视野 */

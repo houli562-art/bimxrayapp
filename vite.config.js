@@ -12,6 +12,7 @@ import Palette from 'lucide/dist/esm/icons/palette.mjs';
 import ClipboardList from 'lucide/dist/esm/icons/clipboard-list.mjs';
 import Smartphone from 'lucide/dist/esm/icons/smartphone.mjs';
 import Info from 'lucide/dist/esm/icons/info.mjs';
+import FileDown from 'lucide/dist/esm/icons/file-down.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
 const ICONS = {
@@ -28,6 +29,7 @@ const ICONS = {
   clipboard: ClipboardList,
   smartphone: Smartphone,
   info: Info,
+  'file-down': FileDown,
 };
 
 const SVG_ATTRS =
