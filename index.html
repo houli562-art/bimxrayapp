@@ -103,6 +103,12 @@
           <dd><span id="pipe-clearance">资料里没有</span><span class="pipe-alarm" id="pipe-alarm" hidden></span></dd>
         </div>
       </dl>
+      <button class="pipe-card-action" id="pipe-briefing" type="button">
+        <span>看交底卡</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 5l7 7-7 7"></path>
+        </svg>
+      </button>
     </section>
 
     <div class="roam-pad glass" id="roam-pad" role="group" aria-label="漫游摇杆" hidden>
@@ -275,6 +281,81 @@
           </div>
         </div>
 
+      </section>
+    </div>
+
+    <div class="page-layer" id="briefing-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="briefing-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="briefing-back" type="button" aria-label="返回模型">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7"></path>
+            </svg>
+          </button>
+          <h2 class="page-title" id="briefing-title">交底卡</h2>
+          <button class="page-text" id="briefing-records" type="button">记录</button>
+        </header>
+
+        <div class="page-body">
+          <p class="page-sample" id="briefing-sample">教学样板 · 示例数据，不是真实项目</p>
+
+          <div class="briefing-hero">
+            <h3 class="briefing-name" id="briefing-name">未命名管线</h3>
+            <p class="briefing-sub" id="briefing-system">资料里没有</p>
+          </div>
+
+          <dl class="briefing-rows">
+            <div class="briefing-row"><dt>管径</dt><dd id="briefing-diameter">资料里没有</dd></div>
+            <div class="briefing-row"><dt>标高</dt><dd id="briefing-elevation">资料里没有</dd></div>
+            <div class="briefing-row">
+              <dt>净高</dt>
+              <dd><span id="briefing-clearance">资料里没有</span><span class="pipe-alarm" id="briefing-alarm" hidden></span></dd>
+            </div>
+          </dl>
+
+          <section class="briefing-rules" aria-labelledby="briefing-rules-title">
+            <h3 class="briefing-section" id="briefing-rules-title">
+              禁止事项
+              <small id="briefing-rules-note">示例，不是项目规范</small>
+            </h3>
+            <ul class="briefing-list" id="briefing-list"></ul>
+          </section>
+
+          <div class="briefing-status">
+            <span>当前状态</span>
+            <b id="briefing-state">未交底</b>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="records-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="records-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="records-back" type="button" aria-label="返回交底卡">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7"></path>
+            </svg>
+          </button>
+          <h2 class="page-title" id="records-title">交底记录</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body records-empty">
+          <svg class="records-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 3.5h6v3H9z"></path>
+            <path d="M6 5h12v15.5H6z"></path>
+            <path d="M9 10h6M9 13.5h6M9 17h4"></path>
+          </svg>
+          <h3>还没有交底记录</h3>
+          <p>先回模型里点一根管线，看看它的交底卡。保存记录的功能还在后面。</p>
+          <button class="page-action" id="records-go" type="button">
+            <span>回模型里点一根管线</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 5l7 7-7 7"></path>
+            </svg>
+          </button>
+        </div>
       </section>
     </div>
   </div>

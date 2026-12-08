@@ -39,7 +39,11 @@ function collectSourceFiles(dir) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...collectSourceFiles(fullPath));
-    } else if (entry.name.endsWith('.js') || entry.name.endsWith('.html')) {
+    } else if (
+      entry.name.endsWith('.js') ||
+      entry.name.endsWith('.html') ||
+      entry.name.endsWith('.json')
+    ) {
       files.push(fullPath);
     }
   }

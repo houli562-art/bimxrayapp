@@ -1,5 +1,6 @@
 import './theme.css';
 import './app.css';
+import briefingSample from './sample-briefing.json';
 import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
 import { initViewer } from './viewer.js';
 
@@ -48,6 +49,27 @@ const pipeDiameter = document.querySelector('#pipe-diameter');
 const pipeElevation = document.querySelector('#pipe-elevation');
 const pipeClearance = document.querySelector('#pipe-clearance');
 const pipeAlarm = document.querySelector('#pipe-alarm');
+const pipeBriefing = document.querySelector('#pipe-briefing');
+
+const briefingLayer = document.querySelector('#briefing-layer');
+const briefingPage = briefingLayer?.querySelector('.page');
+const briefingBack = document.querySelector('#briefing-back');
+const briefingRecordsButton = document.querySelector('#briefing-records');
+const briefingSampleLine = document.querySelector('#briefing-sample');
+const briefingName = document.querySelector('#briefing-name');
+const briefingSystem = document.querySelector('#briefing-system');
+const briefingDiameter = document.querySelector('#briefing-diameter');
+const briefingElevation = document.querySelector('#briefing-elevation');
+const briefingClearance = document.querySelector('#briefing-clearance');
+const briefingAlarm = document.querySelector('#briefing-alarm');
+const briefingRulesNote = document.querySelector('#briefing-rules-note');
+const briefingList = document.querySelector('#briefing-list');
+const briefingState = document.querySelector('#briefing-state');
+
+const recordsLayer = document.querySelector('#records-layer');
+const recordsPage = recordsLayer?.querySelector('.page');
+const recordsBack = document.querySelector('#records-back');
+const recordsGo = document.querySelector('#records-go');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -78,6 +100,7 @@ let sectionPeekHold = false;
 
 // 点选管线后的信息卡
 let pipeCardHideTimer = 0;
+let selectedPipeDetail = null;
 
 const modeStatus = {
   透视: '教学样板 · 拖动旋转 · 点管线看信息',
@@ -384,7 +407,9 @@ function closePipeCard() {
 }
 
 function deselectPipe() {
+  selectedPipeDetail = null;
   closePipeCard();
+  closeBriefingPage();
   viewer?.clearSelection?.();
 }
 
@@ -394,12 +419,101 @@ viewerHost?.addEventListener('pipepick', (event) => {
     deselectPipe();
     return;
   }
+  selectedPipeDetail = detail;
   // 信息卡和剖切条占同一个位置,选中管线时先把剖切条收起来
   if (sectionOn) setSection(false);
   openPipeCard(detail);
 });
 
 pipeClose?.addEventListener('click', deselectPipe);
+
+/* ---------- 交底卡 / 交底记录(示例页) ---------- */
+
+function openPageLayer(layer, page, focusTarget) {
+  if (!layer) return;
+  layer.hidden = false;
+  void layer.offsetWidth;
+  layer.classList.add('is-open');
+  (focusTarget || page)?.focus({ preventScroll: true });
+}
+
+function closePageLayer(layer, restoreFocus) {
+  if (!layer || layer.hidden) return;
+  layer.classList.remove('is-open');
+  window.setTimeout(() => {
+    if (!layer.classList.contains('is-open')) layer.hidden = true;
+  }, 460);
+  restoreFocus?.focus?.({ preventScroll: true });
+}
+
+function renderBriefingRules(system) {
+  if (!briefingList) return;
+  const rules = briefingSample.rules?.[system];
+  const items = Array.isArray(rules) && rules.length ? rules : null;
+  briefingList.replaceChildren();
+
+  if (!items) {
+    const item = document.createElement('li');
+    item.className = 'is-missing';
+    item.textContent = briefingSample.fallback || '资料里没有这条管线的交底要点。';
+    briefingList.append(item);
+    return;
+  }
+
+  for (const rule of items) {
+    const item = document.createElement('li');
+    item.textContent = rule;
+    briefingList.append(item);
+  }
+}
+
+function renderBriefingPage(detail) {
+  if (briefingSampleLine) briefingSampleLine.textContent = briefingSample.label || '';
+  if (briefingName) briefingName.textContent = detail.name || '未命名管线';
+  setPipeValue(briefingSystem, detail.system);
+  setPipeValue(briefingDiameter, formatMeters(detail.diameter));
+  setPipeValue(briefingElevation, formatMeters(detail.elevation));
+
+  const hasClearance = Number.isFinite(detail.clearance);
+  setPipeValue(briefingClearance, formatMeters(detail.clearance));
+  const low = hasClearance && Boolean(detail.low);
+  briefingClearance?.classList.toggle('is-low', low);
+  if (briefingAlarm) {
+    briefingAlarm.hidden = !low;
+    briefingAlarm.textContent =
+      low && Number.isFinite(detail.lowLimit) ? `低于 ${detail.lowLimit.toFixed(2)} m` : '';
+  }
+
+  if (briefingRulesNote) briefingRulesNote.textContent = briefingSample.rulesNote || '';
+  renderBriefingRules(detail.system);
+  if (briefingState) briefingState.textContent = briefingSample.status || '资料里没有';
+}
+
+function openBriefingPage() {
+  if (!selectedPipeDetail) return;
+  renderBriefingPage(selectedPipeDetail);
+  openPageLayer(briefingLayer, briefingPage, briefingBack);
+}
+
+function closeBriefingPage() {
+  closePageLayer(briefingLayer, pipeBriefing);
+  closePageLayer(recordsLayer);
+}
+
+function openRecordsPage() {
+  openPageLayer(recordsLayer, recordsPage, recordsBack);
+}
+
+function closeRecordsPage() {
+  closePageLayer(recordsLayer, briefingRecordsButton);
+}
+
+pipeBriefing?.addEventListener('click', openBriefingPage);
+briefingBack?.addEventListener('click', closeBriefingPage);
+briefingRecordsButton?.addEventListener('click', openRecordsPage);
+recordsBack?.addEventListener('click', closeRecordsPage);
+// 空状态给一个真的去处:回到模型、清掉选中,等用户重新点一根管线
+recordsGo?.addEventListener('click', deselectPipe);
 
 /* ---------- 漫游摇杆 ---------- */
 
@@ -829,6 +943,14 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (recordsLayer && !recordsLayer.hidden) {
+    closeRecordsPage();
+    return;
+  }
+  if (briefingLayer && !briefingLayer.hidden) {
+    closeBriefingPage();
+    return;
+  }
   closeSettings();
   deselectPipe();
 });
