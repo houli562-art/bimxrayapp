@@ -14,7 +14,6 @@ import Smartphone from 'lucide/dist/esm/icons/smartphone.mjs';
 import Info from 'lucide/dist/esm/icons/info.mjs';
 import FileDown from 'lucide/dist/esm/icons/file-down.mjs';
 import Menu from 'lucide/dist/esm/icons/menu.mjs';
-import Layers from 'lucide/dist/esm/icons/layers.mjs';
 import BookOpen from 'lucide/dist/esm/icons/book-open.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
@@ -34,7 +33,6 @@ const ICONS = {
   info: Info,
   'file-down': FileDown,
   menu: Menu,
-  layers: Layers,
   'book-open': BookOpen,
 };
 
