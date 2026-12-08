@@ -510,24 +510,6 @@ button {
   letter-spacing: 0.5px;
 }
 
-.side-menu-major-chevron {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  color: var(--text-muted);
-  transition: transform 220ms ease;
-}
-
-.side-menu-major-chevron svg {
-  width: 18px;
-  height: 18px;
-}
-
-.side-menu-major[aria-expanded="true"] .side-menu-major-chevron {
-  transform: rotate(90deg);
-}
-
 .side-menu-options[hidden] {
   display: none;
 }
@@ -553,16 +535,16 @@ button {
 
 .zone-filter-tabs {
   display: flex;
+  gap: 4px;
   margin-top: 4px;
-  border-bottom: 1px solid var(--line-soft);
 }
 
 .zone-filter-tab {
-  position: relative;
   flex: 1 1 0;
   min-height: 44px;
   padding: 0 10px;
   border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -570,27 +552,12 @@ button {
   letter-spacing: 1px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
-
-.zone-filter-tab::after {
-  content: "";
-  position: absolute;
-  left: 18%;
-  right: 18%;
-  bottom: -1px;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
-  opacity: 0;
-  transition: opacity 180ms ease;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .zone-filter-tab[aria-pressed="true"] {
+  background: var(--line-soft);
   color: var(--text-primary);
-}
-
-.zone-filter-tab[aria-pressed="true"]::after {
-  opacity: 1;
 }
 
 .zone-filter-tab:active {
