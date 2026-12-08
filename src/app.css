@@ -302,29 +302,114 @@ button {
   color: var(--text-primary);
 }
 
-/* ---------- 精细等级筛选 ---------- */
+/* ---------- 侧边控制面板 ---------- */
 
-.zone-filter {
+.side-menu-layer {
   position: absolute;
-  top: calc(var(--safe-top) + 84px);
-  left: 16px;
-  z-index: 5;
-  padding: 0 6px;
-  border-radius: var(--radius-nav);
-  transition: opacity 180ms ease;
+  inset: 0;
+  z-index: 18;
 }
 
-.zone-filter[hidden],
+.side-menu-layer[hidden] {
+  display: none;
+}
+
+.side-menu-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--sheet-backdrop);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 240ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.side-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: min(86%, 320px);
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-top) + 14px) 0 calc(var(--safe-bottom) + 16px);
+  border-radius: var(--radius-app) 0 0 var(--radius-app);
+  transform: translateX(100%);
+  transition: transform 340ms var(--motion-spring);
+}
+
+.side-menu-layer.is-open .side-menu-backdrop {
+  opacity: 1;
+}
+
+.side-menu-layer.is-open .side-menu {
+  transform: translateX(0);
+}
+
+.side-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px 10px 20px;
+}
+
+.side-menu-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.side-menu-close {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.side-menu-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.side-menu-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 20px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
 .zone-filter-tabs[hidden] {
   display: none;
 }
 
 .zone-filter-tabs {
   display: flex;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .zone-filter-tab {
   position: relative;
+  flex: 1 1 0;
   min-height: 44px;
   padding: 0 10px;
   border: 0;
@@ -340,9 +425,9 @@ button {
 .zone-filter-tab::after {
   content: "";
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 5px;
+  left: 18%;
+  right: 18%;
+  bottom: -1px;
   height: 1.5px;
   border-radius: 1px;
   background: currentColor;
@@ -364,16 +449,14 @@ button {
 
 .zone-filter-note {
   margin: 0;
-  padding: 13px 10px;
+  padding: 12px 0 0;
   color: var(--text-faint);
   font-size: 11px;
-  white-space: nowrap;
 }
 
-.app.is-settings-open .zone-filter,
-.app.is-roaming .zone-filter {
-  opacity: 0;
-  pointer-events: none;
+.side-menu-settings-row {
+  margin-top: 18px;
+  border-top: 1px solid var(--line-soft);
 }
 
 /* ---------- 剖切控制条 ---------- */

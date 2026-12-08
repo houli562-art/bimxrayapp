@@ -44,20 +44,11 @@
           <span data-icon="section" aria-hidden="true"></span>
           <span>剖切</span>
         </button>
-        <button class="icon-button" id="settings-button" type="button" aria-label="设置">
-          <span data-icon="sliders" aria-hidden="true"></span>
+        <button class="icon-button" id="menu-button" type="button" aria-label="打开控制面板" aria-expanded="false" aria-controls="side-menu-layer">
+          <span data-icon="menu" aria-hidden="true"></span>
         </button>
       </div>
     </header>
-
-    <div class="zone-filter glass" id="zone-filter" role="group" aria-label="按精细等级筛选" hidden>
-      <div class="zone-filter-tabs" id="zone-filter-tabs">
-        <button class="zone-filter-tab" type="button" data-zone-filter="a" aria-pressed="false">只看 A</button>
-        <button class="zone-filter-tab" type="button" data-zone-filter="ab" aria-pressed="false">A+B</button>
-        <button class="zone-filter-tab is-active" type="button" data-zone-filter="all" aria-pressed="true">全部</button>
-      </div>
-      <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
-    </div>
 
     <div class="section-panel glass" id="section-panel" hidden>
       <div class="section-tabs" role="tablist" aria-label="剖切方向">
@@ -144,6 +135,32 @@
       <p>请把手机横过来</p>
       <small>横屏视野更宽，走动更舒服</small>
       <button type="button" id="roam-portrait-dismiss">就在竖屏用</button>
+    </div>
+
+    <div class="side-menu-layer" id="side-menu-layer" hidden>
+      <button class="side-menu-backdrop" type="button" aria-label="关闭控制面板" data-close-side-menu></button>
+      <aside class="side-menu glass" id="side-menu" role="dialog" aria-modal="true" aria-labelledby="side-menu-title" tabindex="-1">
+        <div class="side-menu-head">
+          <h2 class="side-menu-title" id="side-menu-title">控制</h2>
+          <button class="side-menu-close" type="button" aria-label="关闭控制面板" data-close-side-menu>
+            <span data-icon="close" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="side-menu-body">
+          <h3 class="sheet-group-title" id="zone-filter-title">精细等级</h3>
+          <div class="zone-filter-tabs" id="zone-filter-tabs" role="group" aria-labelledby="zone-filter-title" hidden>
+            <button class="zone-filter-tab" type="button" data-zone-filter="a" aria-pressed="false">只看 A</button>
+            <button class="zone-filter-tab" type="button" data-zone-filter="ab" aria-pressed="false">A+B</button>
+            <button class="zone-filter-tab is-active" type="button" data-zone-filter="all" aria-pressed="true">全部</button>
+          </div>
+          <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
+          <button class="settings-row side-menu-settings-row" type="button" data-open-settings>
+            <span class="settings-row-icon" data-icon="sliders" aria-hidden="true"></span>
+            <span class="settings-row-label">设置</span>
+            <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+          </button>
+        </div>
+      </aside>
     </div>
 
     <div class="sheet-layer" id="settings-layer" hidden>

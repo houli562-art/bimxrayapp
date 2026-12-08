@@ -10,7 +10,11 @@ const statusLine = document.querySelector('#stage-status');
 const tabsBar = document.querySelector('.tabs');
 const tabThumb = document.querySelector('.tab-thumb');
 const tabs = Array.from(document.querySelectorAll('.tab'));
-const settingsButton = document.querySelector('#settings-button');
+const menuButton = document.querySelector('#menu-button');
+const sideMenuLayer = document.querySelector('#side-menu-layer');
+const sideMenu = document.querySelector('#side-menu');
+const sideMenuCloseButtons = Array.from(document.querySelectorAll('[data-close-side-menu]'));
+const settingsEntry = document.querySelector('[data-open-settings]');
 const xrayToggle = document.querySelector('#xray-toggle');
 const sectionToggle = document.querySelector('#section-toggle');
 const sectionPanel = document.querySelector('#section-panel');
@@ -20,7 +24,6 @@ const sectionTabs = Array.from(document.querySelectorAll('[data-section-axis]'))
 const sectionRange = document.querySelector('#section-range');
 const sectionValue = document.querySelector('#section-value');
 const sectionLabel = document.querySelector('#section-label');
-const zoneFilterBar = document.querySelector('#zone-filter');
 const zoneFilterTabsWrap = document.querySelector('#zone-filter-tabs');
 const zoneFilterNote = document.querySelector('#zone-filter-note');
 const zoneFilterButtons = Array.from(document.querySelectorAll('[data-zone-filter]'));
@@ -415,7 +418,6 @@ async function loadZones() {
     viewer.setZoneLevels(zones);
     if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = false;
     if (zoneFilterNote) zoneFilterNote.hidden = true;
-    if (zoneFilterBar) zoneFilterBar.hidden = false;
     setZoneFilter('all');
   } catch (error) {
     // 没有区域数据时只提示,不报错,也不影响模型原来的显示
@@ -424,7 +426,6 @@ async function loadZones() {
     viewer?.setZoneLevels(null);
     if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = true;
     if (zoneFilterNote) zoneFilterNote.hidden = false;
-    if (zoneFilterBar) zoneFilterBar.hidden = false;
     if (statusLine) statusLine.textContent = activeStatusText();
   }
 }
@@ -589,7 +590,7 @@ function openAboutPage() {
 }
 
 function closeAboutPage() {
-  closePageLayer(aboutLayer, settingsButton);
+  closePageLayer(aboutLayer, menuButton);
 }
 
 function setAboutExportStatus(text) {
@@ -1137,7 +1138,41 @@ function closeSettings() {
   }, 480);
 }
 
-settingsButton?.addEventListener('click', openSettings);
+/* ---------- 侧边控制面板 ---------- */
+
+let sideMenuCloseTimer = 0;
+
+function openSideMenu() {
+  if (!sideMenuLayer) return;
+  window.clearTimeout(sideMenuCloseTimer);
+  sideMenuLayer.hidden = false;
+  void sideMenuLayer.offsetWidth;
+  sideMenuLayer.classList.add('is-open');
+  menuButton?.setAttribute('aria-expanded', 'true');
+  sideMenu?.focus({ preventScroll: true });
+}
+
+function closeSideMenu(restoreFocus = true) {
+  if (!sideMenuLayer || sideMenuLayer.hidden) return;
+  sideMenuLayer.classList.remove('is-open');
+  menuButton?.setAttribute('aria-expanded', 'false');
+  window.clearTimeout(sideMenuCloseTimer);
+  sideMenuCloseTimer = window.setTimeout(() => {
+    if (!sideMenuLayer.classList.contains('is-open')) sideMenuLayer.hidden = true;
+  }, 360);
+  if (restoreFocus) menuButton?.focus({ preventScroll: true });
+}
+
+menuButton?.addEventListener('click', openSideMenu);
+
+sideMenuCloseButtons.forEach((button) => {
+  button.addEventListener('click', () => closeSideMenu());
+});
+
+settingsEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openSettings();
+});
 
 settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
   button.addEventListener('click', closeSettings);
@@ -1155,6 +1190,16 @@ document.addEventListener('keydown', (event) => {
   }
   if (briefingLayer && !briefingLayer.hidden) {
     closeBriefingPage();
+    return;
+  }
+  if (settingsLayer && !settingsLayer.hidden) {
+    closeSettings();
+    // 从侧边面板进来的设置关掉后,先回到面板;直接在模型上打开设置的,仍然清掉点选
+    if (!(sideMenuLayer && !sideMenuLayer.hidden)) deselectPipe();
+    return;
+  }
+  if (sideMenuLayer && !sideMenuLayer.hidden) {
+    closeSideMenu();
     return;
   }
   closeSettings();
