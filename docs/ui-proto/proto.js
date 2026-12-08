@@ -21,7 +21,9 @@ function showFatal(message) {
 }
 
 window.addEventListener('error', (event) => {
-  showFatal(`样稿出错:${event.message || '未知错误'}`);
+  // 字体、图片这类资源加载失败没有 message,不弹错误条,避免误报
+  if (!event.message) return;
+  showFatal(`样稿出错:${event.message}`);
 });
 
 window.addEventListener('unhandledrejection', (event) => {
