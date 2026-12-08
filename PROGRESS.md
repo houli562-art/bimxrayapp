@@ -66,6 +66,7 @@
   - 2026-12-08 按反馈在精细等级上面加了「显示相关」分组标题,以后楼层切换也放进这个组;顶栏 X 光/剖切图标缩到 18 px,精细等级图标缩到 16 px。`npm run build` 通过(JS 613 KB / gzip 157 KB, CSS 36.5 KB / gzip 7.7 KB)。
   - 2026-12-08 澄清后只缩小精细等级的图层图标到 14 px,顶栏 X 光/剖切恢复 20 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
   - 2026-12-08 精细等级图标再缩到 12 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
+  - 2026-12-08 按反馈继续缩到 10 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
 
 ## Part 2:模型和数据(plan/part2-model.md)
 - [ ] 2.1 模型来源说明和数据格式文档
