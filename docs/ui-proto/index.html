@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="font-round" data-theme="ink">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d2124">
+  <title>透视筑检 · 主页面 UI 样稿</title>
+  <link rel="stylesheet" href="/fonts/chiron/chiron.css">
+  <link rel="stylesheet" href="/src/theme.css">
+  <link rel="stylesheet" href="./proto.css">
+</head>
+<body>
+  <div class="proto-app" id="app">
+    <main class="proto-stage" aria-label="模型查看区">
+      <div class="proto-viewer" id="viewer" aria-hidden="true"></div>
+      <p class="proto-status" id="status" aria-live="polite">样稿 · 教学样板 · 拖动旋转 · 双指缩放</p>
+    </main>
+
+    <header class="proto-top proto-glass" id="top" data-refract="bar">
+      <div class="proto-brand">
+        <b>透视筑检</b>
+        <small>X-RAY INSPECTION</small>
+      </div>
+      <div class="proto-actions">
+        <button class="proto-toggle" id="xray-toggle" type="button" aria-pressed="false" aria-label="X 光透视">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"></path>
+            <circle cx="12" cy="12" r="2.6"></circle>
+          </svg>
+          <span>X 光</span>
+        </button>
+        <button class="proto-toggle" id="section-toggle" type="button" aria-pressed="false" aria-label="剖切">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 5.5h16v13H4z"></path>
+            <path d="M10 3v18"></path>
+            <path d="M4 12h16" stroke-dasharray="2.5 2.5"></path>
+          </svg>
+          <span>剖切</span>
+        </button>
+        <button class="proto-icon-button" id="settings-button" type="button" aria-label="设置" aria-expanded="false" aria-controls="sheet-layer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 6h8M17 6h3M4 12h3M12 12h8M4 18h6M15 18h5"></path>
+            <circle cx="14.5" cy="6" r="2.2"></circle>
+            <circle cx="8.5" cy="12" r="2.2"></circle>
+            <circle cx="12.5" cy="18" r="2.2"></circle>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="proto-section proto-glass" id="section-panel" data-refract="panel" hidden aria-label="剖切控制">
+      <div class="proto-section-tabs" role="tablist" aria-label="剖切方向">
+        <button class="proto-section-tab is-active" type="button" role="tab" aria-selected="true" data-axis="y">上下</button>
+        <button class="proto-section-tab" type="button" role="tab" aria-selected="false" data-axis="x">左右</button>
+        <button class="proto-section-tab" type="button" role="tab" aria-selected="false" data-axis="z">前后</button>
+      </div>
+      <label class="proto-slider">
+        <span class="proto-slider-head">
+          <span id="section-label">高度</span>
+          <output class="proto-slider-value" id="section-value">3.00 m</output>
+        </span>
+        <input class="proto-range" id="section-range" type="range" min="0" max="3" step="0.05" value="3" aria-label="剖切位置">
+      </label>
+    </section>
+
+    <nav class="proto-tabs proto-glass" id="tabs" data-refract="bar" role="tablist" aria-label="主要功能">
+      <span class="proto-thumb" id="tab-thumb" aria-hidden="true"></span>
+
+      <button class="proto-tab is-active" type="button" role="tab" aria-selected="true" aria-label="透视" data-tab="透视">
+        <svg class="proto-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"></path>
+          <circle cx="12" cy="12" r="2.6"></circle>
+        </svg>
+      </button>
+
+      <button class="proto-tab" type="button" role="tab" aria-selected="false" aria-label="漫游" data-tab="漫游">
+        <svg class="proto-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="5" cy="18" r="2"></circle>
+          <circle cx="19" cy="6" r="2"></circle>
+          <path d="M7 18h6a4 4 0 0 0 4-4V9"></path>
+        </svg>
+      </button>
+
+      <button class="proto-tab" type="button" role="tab" aria-selected="false" aria-label="扫码" data-tab="扫码">
+        <svg class="proto-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"></path>
+          <path d="M4 12h16"></path>
+        </svg>
+      </button>
+
+      <button class="proto-tab" type="button" role="tab" aria-selected="false" aria-label="拍照" data-tab="拍照">
+        <svg class="proto-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 8h3l1.6-2h6.8L17 8h3v11H4V8Z"></path>
+          <circle cx="12" cy="13" r="3.2"></circle>
+        </svg>
+      </button>
+    </nav>
+
+    <div class="proto-sheet-layer" id="sheet-layer" hidden>
+      <button class="proto-backdrop" type="button" aria-label="关闭设置" data-close-sheet></button>
+      <section class="proto-sheet proto-glass" id="settings-sheet" data-refract="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+        <span class="proto-handle" aria-hidden="true"></span>
+        <div class="proto-sheet-head">
+          <div class="proto-sheet-title">
+            <p class="proto-overline">APPEARANCE &amp; GLASS</p>
+            <h2 id="sheet-title">外观与玻璃</h2>
+          </div>
+          <button class="proto-sheet-close" type="button" aria-label="关闭设置" data-close-sheet>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="proto-sheet-body">
+          <div class="proto-row">
+            <span class="proto-row-label">样稿对比</span>
+            <div class="proto-segment" role="radiogroup" aria-label="样稿对比">
+              <button class="proto-segment-option is-active" type="button" role="radio" aria-checked="true" data-theme-option="ink">深色</button>
+              <button class="proto-segment-option" type="button" role="radio" aria-checked="false" data-theme-option="silver">银白</button>
+            </div>
+          </div>
+
+          <div class="proto-row">
+            <span class="proto-row-label">玻璃质感</span>
+            <div class="proto-segment" role="radiogroup" aria-label="玻璃质感">
+              <button class="proto-segment-option is-active" type="button" role="radio" aria-checked="true" data-material-option="liquid">液态</button>
+              <button class="proto-segment-option" type="button" role="radio" aria-checked="false" data-material-option="frosted">磨砂</button>
+            </div>
+          </div>
+
+          <p class="proto-material-status" id="material-status">正在检查这台设备是否支持折射…</p>
+          <p class="proto-note">这是独立 UI 样稿,不影响正式页面。3D 场景是教学样板,不是真实项目。手机上如果发热或掉帧,把玻璃切到「磨砂」再试。</p>
+          <p class="proto-credit">玻璃引擎 Hyalite 0.5.0 · MIT © 2026 VII-Cae。只借鉴参考项目的做法和参数,没有使用它的原码。</p>
+        </div>
+      </section>
+    </div>
+
+    <p class="proto-error" id="proto-error" hidden></p>
+  </div>
+
+  <script src="./vendor/hyalite.js"></script>
+  <script type="module" src="./proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,705 @@
+/* 主页面 UI 样稿:深色 / 银白两版对比
+ * 只做界面实验,不进入正式构建。颜色全部来自 src/theme.css 的变量。
+ */
+
+:root {
+  --proto-glass-bg: rgba(255, 255, 255, 0.4);
+  --proto-glass-frosted-bg: rgba(255, 255, 255, 0.56);
+  --proto-glass-edge: rgba(255, 255, 255, 0.82);
+  --proto-glass-shadow: 0 14px 36px rgba(30, 40, 48, 0.12);
+  --proto-track: rgba(24, 32, 38, 0.1);
+  --proto-track-active: rgba(24, 32, 38, 0.3);
+  --proto-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 -1px 1px rgba(255, 255, 255, 0.7);
+  --proto-bead: rgba(255, 255, 255, 0.94);
+  --proto-bead-shadow: inset 0 -1.5px 2px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --proto-overline: rgba(30, 40, 48, 0.48);
+  --proto-grid: rgba(24, 32, 38, 0.05);
+}
+
+:root[data-theme="ink"] {
+  --proto-glass-bg: rgba(14, 12, 26, 0.1);
+  --proto-glass-frosted-bg: rgba(22, 22, 30, 0.34);
+  --proto-glass-edge: rgba(255, 255, 255, 0.5);
+  --proto-glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  --proto-track: rgba(255, 255, 255, 0.16);
+  --proto-track-active: rgba(255, 255, 255, 0.34);
+  --proto-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.42);
+  --proto-bead: rgba(255, 255, 255, 0.78);
+  --proto-bead-shadow: inset 0 -1.5px 2px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --proto-overline: rgba(255, 255, 255, 0.55);
+  --proto-grid: rgba(255, 255, 255, 0.075);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+/* ---------- 手机外壳 ---------- */
+
+.proto-app {
+  position: relative;
+  width: min(100%, 390px);
+  height: min(844px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-app);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-app);
+  box-shadow: var(--shadow-app);
+}
+
+@media (max-width: 480px) {
+  body {
+    padding: 0;
+  }
+
+  .proto-app {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* ---------- 模型区 ---------- */
+
+.proto-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--bg-stage-top), var(--bg-stage-bottom));
+  isolation: isolate;
+}
+
+/* 网格铺满,玻璃边缘的折射才看得出来 */
+.proto-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image:
+    linear-gradient(var(--proto-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--proto-grid) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+}
+
+.proto-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    radial-gradient(120% 55% at 72% -8%, var(--stage-shade-top), transparent 62%),
+    radial-gradient(90% 45% at 8% 108%, var(--stage-shade-bottom), transparent 60%);
+  pointer-events: none;
+}
+
+.proto-viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.proto-viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+.proto-status {
+  position: absolute;
+  right: 18px;
+  bottom: calc(var(--safe-bottom) + 92px);
+  z-index: 4;
+  max-width: 70%;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: right;
+  color: var(--text-faint);
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.proto-app.is-section-open .proto-status,
+.proto-app.is-sheet-open .proto-status {
+  opacity: 0;
+}
+
+.proto-error {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(var(--safe-bottom) + 84px);
+  z-index: 30;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent-alarm);
+  border-radius: 12px;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: var(--shadow-glass);
+}
+
+.proto-error[hidden] {
+  display: none;
+}
+
+/* ---------- 玻璃基底 ---------- */
+
+.proto-glass {
+  background: var(--proto-glass-bg);
+  -webkit-backdrop-filter: var(--hyalite, blur(14px) saturate(1.25));
+  backdrop-filter: var(--hyalite, blur(14px) saturate(1.25));
+  box-shadow: var(--hyalite-edge, inset 0 0 0 0.5px var(--proto-glass-edge)), var(--proto-glass-shadow);
+}
+
+.proto-app.is-frosted .proto-glass {
+  background: var(--proto-glass-frosted-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+/* ---------- 顶栏 ---------- */
+
+.proto-top {
+  position: absolute;
+  top: calc(var(--safe-top) + 10px);
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px 9px 18px;
+  border-radius: 22px;
+}
+
+.proto-brand b {
+  display: block;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  line-height: 1.25;
+}
+
+.proto-brand small {
+  display: block;
+  margin-top: 3px;
+  font-size: 8.5px;
+  letter-spacing: 2px;
+  color: var(--text-faint);
+}
+
+.proto-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.proto-toggle {
+  position: relative;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.proto-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.proto-toggle::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 4px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.proto-toggle[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+
+.proto-toggle[aria-pressed="true"]::after {
+  opacity: 1;
+}
+
+.proto-icon-button {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid var(--thumb-border);
+  border-radius: 50%;
+  background: var(--thumb-surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.proto-icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.proto-icon-button:active {
+  color: var(--text-primary);
+}
+
+/* ---------- 剖切条 ---------- */
+
+.proto-section {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-bottom) + 88px);
+  z-index: 5;
+  padding: 2px 14px 8px;
+  border-radius: 22px;
+}
+
+.proto-section[hidden] {
+  display: none;
+}
+
+.proto-section-tabs {
+  display: flex;
+  border-bottom: 0.5px solid var(--line-soft);
+}
+
+.proto-section-tab {
+  position: relative;
+  flex: 1 1 0;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+
+.proto-section-tab.is-active {
+  color: var(--text-primary);
+}
+
+.proto-section-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 32%;
+  right: 32%;
+  bottom: -1px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.proto-slider {
+  display: block;
+  padding: 10px 2px 4px;
+}
+
+.proto-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+
+.proto-slider-value {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.proto-range::-webkit-slider-runnable-track {
+  height: 9px;
+  border-radius: 4.5px;
+  background: linear-gradient(
+    90deg,
+    var(--proto-track-active) 0 var(--fill, 0%),
+    var(--proto-track) var(--fill, 0%) 100%
+  );
+  box-shadow: var(--proto-track-shadow);
+}
+
+.proto-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--proto-bead);
+  box-shadow: var(--proto-bead-shadow);
+}
+
+.proto-range::-moz-range-track {
+  height: 9px;
+  border-radius: 4.5px;
+  background: var(--proto-track);
+  box-shadow: var(--proto-track-shadow);
+}
+
+.proto-range::-moz-range-progress {
+  height: 9px;
+  border-radius: 4.5px;
+  background: var(--proto-track-active);
+}
+
+.proto-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--proto-bead);
+  box-shadow: var(--proto-bead-shadow);
+}
+
+/* ---------- 底部导航 ---------- */
+
+.proto-tabs {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--safe-bottom) + 12px);
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 24px;
+}
+
+.proto-thumb {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  z-index: 1;
+  width: 0;
+  opacity: 0;
+  border: 1px solid var(--thumb-border);
+  border-radius: 18px;
+  background: var(--thumb-surface);
+  box-shadow: var(--shadow-inset-highlight);
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform var(--motion-slide) var(--motion-spring),
+    width var(--motion-slide) var(--motion-spring),
+    opacity 180ms ease;
+  will-change: transform, width;
+  pointer-events: none;
+}
+
+.proto-tabs.is-ready .proto-thumb {
+  opacity: 1;
+}
+
+.proto-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, var(--thumb-sheen), var(--thumb-sheen-soft) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+.proto-tab {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--text-tab-inactive);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 200ms ease;
+}
+
+.proto-tab-icon {
+  width: 23px;
+  height: 23px;
+  transition: transform 280ms var(--motion-spring);
+}
+
+.proto-tab.is-active {
+  color: var(--text-primary);
+}
+
+.proto-tab.is-active .proto-tab-icon {
+  transform: translateY(-0.5px) scale(1.04);
+}
+
+/* ---------- 设置面板 ---------- */
+
+.proto-sheet-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+
+.proto-sheet-layer[hidden] {
+  display: none;
+}
+
+.proto-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--sheet-backdrop);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 260ms ease;
+}
+
+.proto-sheet-layer.is-open .proto-backdrop {
+  opacity: 1;
+}
+
+.proto-sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--safe-bottom) + 8px);
+  max-height: calc(100% - 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 18px calc(18px + var(--safe-bottom));
+  border-radius: 28px;
+  transform: translateY(calc(100% + 24px));
+  transition: transform 460ms var(--motion-spring);
+  will-change: transform;
+  scrollbar-width: thin;
+}
+
+.proto-sheet-layer.is-open .proto-sheet {
+  transform: translateY(0);
+}
+
+.proto-sheet:focus,
+.proto-sheet:focus-visible {
+  outline: none;
+}
+
+.proto-handle {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: var(--text-faint);
+  opacity: 0.45;
+}
+
+.proto-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 0.5px solid var(--line-soft);
+}
+
+.proto-overline {
+  margin: 0 0 4px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--proto-overline);
+}
+
+.proto-sheet-title h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.proto-sheet-close {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.proto-sheet-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.proto-sheet-body {
+  padding-top: 4px;
+}
+
+.proto-row {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 0.5px solid var(--line-soft);
+}
+
+.proto-row-label {
+  color: var(--text-secondary);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.proto-segment {
+  display: flex;
+  gap: 16px;
+}
+
+.proto-segment-option {
+  position: relative;
+  padding: 8px 0 7px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.proto-segment-option.is-active {
+  color: var(--text-primary);
+}
+
+.proto-segment-option.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.proto-segment-option:disabled,
+.proto-toggle:disabled,
+.proto-icon-button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.proto-material-status {
+  margin: 14px 2px 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.proto-note {
+  margin: 14px 2px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.proto-credit {
+  margin: 10px 2px 0;
+  color: var(--text-faint);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* ---------- 减少动效 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-thumb,
+  .proto-sheet,
+  .proto-backdrop,
+  .proto-tab-icon,
+  .proto-status {
+    transition: none !important;
+  }
+}

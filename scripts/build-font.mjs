@@ -22,6 +22,9 @@ const subsetFontFile = path.join(outputDir, 'chiron.woff2');
 
 const FONT_FAMILY = 'Chiron GoRound TC WS';
 
+/* UI 样稿(docs/ui-proto)也要参与按字裁剪,否则样稿里的新字会掉回系统字体 */
+const protoDir = path.join(projectRoot, 'docs', 'ui-proto');
+
 /* 明朝体(TRW UD Mincho):同样是 SIL OFL 1.1,按用字裁剪成一个小 woff2 */
 const trwCacheFont = path.join(projectRoot, '.cache', 'TRWUDMincho-Regular.ttf');
 const trwOutputDir = path.join(projectRoot, 'public', 'fonts', 'trw');
@@ -65,6 +68,7 @@ function collectCharacters() {
   for (const file of [
     path.join(projectRoot, 'index.html'),
     ...collectSourceFiles(path.join(projectRoot, 'src')),
+    ...(fs.existsSync(protoDir) ? collectSourceFiles(protoDir) : []),
   ]) {
     if (!fs.existsSync(file)) continue;
     for (const ch of readText(file)) {
