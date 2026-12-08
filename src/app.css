@@ -777,13 +777,6 @@ body.is-roaming {
   scrollbar-width: thin;
 }
 
-.page-sample {
-  margin: 0 0 18px;
-  color: var(--text-faint);
-  font-size: 10px;
-  letter-spacing: 1.2px;
-}
-
 .briefing-name {
   margin: 0;
   color: var(--text-primary);
@@ -846,20 +839,10 @@ body.is-roaming {
 }
 
 .briefing-section {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
   margin: 0;
   color: var(--text-primary);
   font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.5px;
-}
-
-.briefing-section small {
-  color: var(--text-faint);
-  font-size: 10px;
-  font-weight: 400;
   letter-spacing: 0.5px;
 }
 

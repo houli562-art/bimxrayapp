@@ -55,14 +55,12 @@ const briefingLayer = document.querySelector('#briefing-layer');
 const briefingPage = briefingLayer?.querySelector('.page');
 const briefingBack = document.querySelector('#briefing-back');
 const briefingRecordsButton = document.querySelector('#briefing-records');
-const briefingSampleLine = document.querySelector('#briefing-sample');
 const briefingName = document.querySelector('#briefing-name');
 const briefingSystem = document.querySelector('#briefing-system');
 const briefingDiameter = document.querySelector('#briefing-diameter');
 const briefingElevation = document.querySelector('#briefing-elevation');
 const briefingClearance = document.querySelector('#briefing-clearance');
 const briefingAlarm = document.querySelector('#briefing-alarm');
-const briefingRulesNote = document.querySelector('#briefing-rules-note');
 const briefingList = document.querySelector('#briefing-list');
 const briefingState = document.querySelector('#briefing-state');
 
@@ -468,7 +466,6 @@ function renderBriefingRules(system) {
 }
 
 function renderBriefingPage(detail) {
-  if (briefingSampleLine) briefingSampleLine.textContent = briefingSample.label || '';
   if (briefingName) briefingName.textContent = detail.name || '未命名管线';
   setPipeValue(briefingSystem, detail.system);
   setPipeValue(briefingDiameter, formatMeters(detail.diameter));
@@ -484,7 +481,6 @@ function renderBriefingPage(detail) {
       low && Number.isFinite(detail.lowLimit) ? `低于 ${detail.lowLimit.toFixed(2)} m` : '';
   }
 
-  if (briefingRulesNote) briefingRulesNote.textContent = briefingSample.rulesNote || '';
   renderBriefingRules(detail.system);
   if (briefingState) briefingState.textContent = briefingSample.status || '资料里没有';
 }
