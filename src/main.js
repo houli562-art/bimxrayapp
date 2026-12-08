@@ -20,6 +20,10 @@ const sectionTabs = Array.from(document.querySelectorAll('[data-section-axis]'))
 const sectionRange = document.querySelector('#section-range');
 const sectionValue = document.querySelector('#section-value');
 const sectionLabel = document.querySelector('#section-label');
+const zoneFilterBar = document.querySelector('#zone-filter');
+const zoneFilterTabsWrap = document.querySelector('#zone-filter-tabs');
+const zoneFilterNote = document.querySelector('#zone-filter-note');
+const zoneFilterButtons = Array.from(document.querySelectorAll('[data-zone-filter]'));
 const roamPad = document.querySelector('#roam-pad');
 const roamKnob = document.querySelector('#roam-knob');
 const roamHud = document.querySelector('#roam-hud');
@@ -97,6 +101,10 @@ let sectionLimits = null;
 let sectionPositions = {};
 let sectionHideTimer = 0;
 
+// 精细等级筛选(数据来自 public/data/zones.json)
+let zonesData = null;
+let zoneFilter = 'all';
+
 // 漫游时剖切条闲置一会儿就收成小按钮,不挡视野
 const SECTION_PEEK_DELAY = 4000;
 let sectionPeekTimer = 0;
@@ -139,16 +147,29 @@ function moveThumb(tab, animate = true) {
   }
 }
 
+const ZONE_STATUS = {
+  a: '只看 A',
+  ab: 'A+B',
+};
+
+function withZoneStatus(text) {
+  if (!text || !zonesData || zoneFilter === 'all') return text;
+  const parts = text.split(' · ');
+  if (parts[0] !== '教学样板') return text;
+  parts.splice(1, 0, ZONE_STATUS[zoneFilter] || '');
+  return parts.filter(Boolean).join(' · ');
+}
+
 function activeStatusText() {
   const tab = getActiveTab();
   const mode = tab?.dataset.mode;
   if (mode === '透视' && xrayOn) {
-    return '教学样板 · X 光透视 · 点管线看信息';
+    return withZoneStatus('教学样板 · X 光透视 · 点管线看信息');
   }
   if (mode === '漫游' && xrayOn) {
-    return '教学样板 · X 光透视 · 摇杆走动';
+    return withZoneStatus('教学样板 · X 光透视 · 摇杆走动');
   }
-  return modeStatus[mode] ?? '';
+  return withZoneStatus(modeStatus[mode] ?? '');
 }
 
 function setActiveTab(activeTab) {
@@ -359,6 +380,57 @@ sectionRange?.addEventListener('input', () => {
   sectionPositions[sectionAxis] = value;
   syncSectionControls();
   if (sectionOn) viewer?.setSection(true, sectionAxis, value);
+});
+
+/* ---------- 精细等级筛选 ---------- */
+
+function syncZoneFilterButtons() {
+  zoneFilterButtons.forEach((button) => {
+    const active = button.dataset.zoneFilter === zoneFilter;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function setZoneFilter(mode) {
+  if (!zonesData) return;
+  zoneFilter = mode === 'a' || mode === 'ab' ? mode : 'all';
+  syncZoneFilterButtons();
+  viewer?.setZoneFilter(zoneFilter);
+  if (statusLine) statusLine.textContent = activeStatusText();
+}
+
+async function loadZones() {
+  if (!viewer) return;
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/zones.json`, {
+      cache: 'no-cache',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    const zones = Array.isArray(data?.zones) ? data.zones : [];
+    if (!zones.length) throw new Error('没有区域数据');
+
+    zonesData = data;
+    viewer.setZoneLevels(zones);
+    if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = false;
+    if (zoneFilterNote) zoneFilterNote.hidden = true;
+    if (zoneFilterBar) zoneFilterBar.hidden = false;
+    setZoneFilter('all');
+  } catch (error) {
+    // 没有区域数据时只提示,不报错,也不影响模型原来的显示
+    console.warn('[zones] 尚未设置区域', error);
+    zonesData = null;
+    viewer?.setZoneLevels(null);
+    if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = true;
+    if (zoneFilterNote) zoneFilterNote.hidden = false;
+    if (zoneFilterBar) zoneFilterBar.hidden = false;
+    if (statusLine) statusLine.textContent = activeStatusText();
+  }
+}
+
+zoneFilterButtons.forEach((button) => {
+  button.addEventListener('click', () => setZoneFilter(button.dataset.zoneFilter));
 });
 
 /* ---------- 点选管线:读类型 / 管径 / 标高 / 净高 ---------- */
@@ -1105,6 +1177,7 @@ if (!viewer) {
   }
   syncSectionControls();
   syncRoamViewUI();
+  loadZones();
 }
 
 const THEMES = ['silver', 'warm', 'mist', 'ink'];

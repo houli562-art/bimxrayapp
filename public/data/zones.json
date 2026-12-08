@@ -1,0 +1,30 @@
+{
+  "model": "教学样板",
+  "note": "教学样板的示例分区，不是项目规范。",
+  "zones": [
+    {
+      "id": "ceiling",
+      "name": "吊顶区",
+      "level": "A",
+      "description": "吊顶内的给水主管、风管和电气线管。"
+    },
+    {
+      "id": "shaft",
+      "name": "管井区",
+      "level": "A",
+      "description": "左侧管井内的立管、阀门和排水管。"
+    },
+    {
+      "id": "general",
+      "name": "一般区域",
+      "level": "B",
+      "description": "墙面和低处的支管、水嘴；查看 A+B 时按半透明示意。"
+    },
+    {
+      "id": "shell",
+      "name": "仅外壳区域",
+      "level": "C",
+      "description": "只看建筑外壳，不显示管线。"
+    }
+  ]
+}

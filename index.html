@@ -50,6 +50,15 @@
       </div>
     </header>
 
+    <div class="zone-filter glass" id="zone-filter" role="group" aria-label="按精细等级筛选" hidden>
+      <div class="zone-filter-tabs" id="zone-filter-tabs">
+        <button class="zone-filter-tab" type="button" data-zone-filter="a" aria-pressed="false">只看 A</button>
+        <button class="zone-filter-tab" type="button" data-zone-filter="ab" aria-pressed="false">A+B</button>
+        <button class="zone-filter-tab is-active" type="button" data-zone-filter="all" aria-pressed="true">全部</button>
+      </div>
+      <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
+    </div>
+
     <div class="section-panel glass" id="section-panel" hidden>
       <div class="section-tabs" role="tablist" aria-label="剖切方向">
         <button class="section-tab is-active" type="button" role="tab" aria-selected="true" data-section-axis="y">上下</button>

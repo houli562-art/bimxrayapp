@@ -302,6 +302,80 @@ button {
   color: var(--text-primary);
 }
 
+/* ---------- 精细等级筛选 ---------- */
+
+.zone-filter {
+  position: absolute;
+  top: calc(var(--safe-top) + 84px);
+  left: 16px;
+  z-index: 5;
+  padding: 0 6px;
+  border-radius: var(--radius-nav);
+  transition: opacity 180ms ease;
+}
+
+.zone-filter[hidden],
+.zone-filter-tabs[hidden] {
+  display: none;
+}
+
+.zone-filter-tabs {
+  display: flex;
+}
+
+.zone-filter-tab {
+  position: relative;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.zone-filter-tab::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 5px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.zone-filter-tab[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+
+.zone-filter-tab[aria-pressed="true"]::after {
+  opacity: 1;
+}
+
+.zone-filter-tab:active {
+  color: var(--text-primary);
+}
+
+.zone-filter-note {
+  margin: 0;
+  padding: 13px 10px;
+  color: var(--text-faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.app.is-settings-open .zone-filter,
+.app.is-roaming .zone-filter {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ---------- 剖切控制条 ---------- */
 
 .section-panel {

@@ -437,8 +437,10 @@ export function initViewer(container) {
 
   // 可点选的管线/管件。名称和系统是教学样板的示例属性,不是真实项目数据。
   const pipePickables = [];
-  function tagPipe(mesh, name, system) {
+  // zoneId 对应 public/data/zones.json 里的分区,教学样板示例,不是项目规范
+  function tagPipe(mesh, name, system, zoneId) {
     mesh.userData.pipeInfo = { name, system };
+    mesh.userData.zoneId = zoneId;
     pipePickables.push(mesh);
   }
 
@@ -447,66 +449,66 @@ export function initViewer(container) {
   waterMain.rotation.z = Math.PI / 2;
   waterMain.position.set(-0.1, 2.62, -2.15);
   model.add(waterMain);
-  tagPipe(waterMain, '给水主管', '给水');
+  tagPipe(waterMain, '给水主管', '给水', 'ceiling');
 
   const waterElbow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), waterMaterial);
   waterElbow.position.set(3.1, 2.62, -2.15);
   model.add(waterElbow);
-  tagPipe(waterElbow, '给水弯头', '给水');
+  tagPipe(waterElbow, '给水弯头', '给水', 'ceiling');
 
   const waterDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 20), waterMaterial);
   waterDrop.position.set(3.1, 2.095, -2.15);
   model.add(waterDrop);
-  tagPipe(waterDrop, '给水立管', '给水');
+  tagPipe(waterDrop, '给水立管', '给水', 'general');
 
   const waterStub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 20), waterMaterial);
   waterStub.rotation.x = Math.PI / 2;
   waterStub.position.set(3.1, 1.57, -1.9);
   model.add(waterStub);
-  tagPipe(waterStub, '给水支管', '给水');
+  tagPipe(waterStub, '给水支管', '给水', 'general');
 
   const waterElbow2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), waterMaterial);
   waterElbow2.position.set(-2.4, 2.62, -2.15);
   model.add(waterElbow2);
-  tagPipe(waterElbow2, '给水弯头', '给水');
+  tagPipe(waterElbow2, '给水弯头', '给水', 'shaft');
 
   const waterDrop2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 20), waterMaterial);
   waterDrop2.position.set(-2.4, 2.02, -2.15);
   model.add(waterDrop2);
-  tagPipe(waterDrop2, '给水立管', '给水');
+  tagPipe(waterDrop2, '给水立管', '给水', 'shaft');
 
   const waterValve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), waterMaterial);
   waterValve.position.set(-2.4, 1.42, -2.15);
   model.add(waterValve);
   addEdges(waterValve, edgeMaterial);
-  tagPipe(waterValve, '给水阀门', '给水');
+  tagPipe(waterValve, '给水阀门', '给水', 'shaft');
 
   // 风管:矩形主管,带一个向下方的支管
   const duct = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.34, 0.6), hvacMaterial);
   duct.position.set(-0.1, 2.72, 0.6);
   model.add(duct);
   addEdges(duct, edgeMaterial);
-  tagPipe(duct, '风管主管', '暖通');
+  tagPipe(duct, '风管主管', '暖通', 'ceiling');
 
   const ductBranch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 2.7), hvacMaterial);
   ductBranch.position.set(2.2, 2.78, -0.75);
   model.add(ductBranch);
   addEdges(ductBranch, edgeMaterial);
-  tagPipe(ductBranch, '风管支管', '暖通');
+  tagPipe(ductBranch, '风管支管', '暖通', 'ceiling');
 
   // 电气:一根细线管 + 两个接线盒
   const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.5, 12), electricalMaterial);
   conduit.rotation.x = Math.PI / 2;
   conduit.position.set(3.15, 2.88, 0);
   model.add(conduit);
-  tagPipe(conduit, '电气线管', '电气');
+  tagPipe(conduit, '电气线管', '电气', 'ceiling');
 
   for (const z of [-1.5, 1.5]) {
     const junctionBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.14), electricalMaterial);
     junctionBox.position.set(3.15, 2.88, z);
     model.add(junctionBox);
     addEdges(junctionBox, edgeMaterial);
-    tagPipe(junctionBox, '接线盒', '电气');
+    tagPipe(junctionBox, '接线盒', '电气', 'ceiling');
   }
 
   // 排水:左侧一根粗一点的立管贴墙走
@@ -514,9 +516,85 @@ export function initViewer(container) {
   drain.rotation.x = Math.PI / 2;
   drain.position.set(-3.15, 2.5, 0);
   model.add(drain);
-  tagPipe(drain, '排水管', '排水');
+  tagPipe(drain, '排水管', '排水', 'shaft');
 
   scene.add(model);
+
+  /* ---------- 精细等级筛选:按 zones.json 的 A / B / C 控制管线显示 ---------- */
+
+  // B 级只做示意:在 A+B 模式下用半透明材质,全部模式下恢复模型原样
+  const pipeBaseMaterials = new Map();
+  const schematicMaterials = [];
+
+  for (const mesh of pipePickables) {
+    if (mesh.userData.zoneId !== 'general') continue;
+    const base = mesh.material;
+    const ghost = base.clone();
+    ghost.transparent = true;
+    ghost.opacity = 0.38;
+    ghost.depthWrite = false;
+    ghost.clippingPlanes = [clipPlane];
+    ghost.userData.base = base;
+    mesh.userData.ghostMaterial = ghost;
+    pipeBaseMaterials.set(mesh, base);
+    schematicMaterials.push(ghost);
+  }
+
+  let zoneLevels = null;
+  let zoneFilter = 'all';
+  let selectedMesh = null;
+
+  function zoneLevelFor(mesh) {
+    if (!zoneLevels) return null;
+    return zoneLevels.get(mesh.userData.zoneId) || null;
+  }
+
+  function zoneLevelVisible(level) {
+    if (!level) return true;
+    if (zoneFilter === 'a') return level === 'A';
+    if (zoneFilter === 'ab') return level === 'A' || level === 'B';
+    return true;
+  }
+
+  function applyZoneFilter() {
+    for (const mesh of pipePickables) {
+      const visible = zoneLevelVisible(zoneLevelFor(mesh));
+      mesh.visible = visible;
+
+      if (mesh.userData.ghostMaterial) {
+        mesh.material =
+          zoneFilter === 'ab' && visible
+            ? mesh.userData.ghostMaterial
+            : pipeBaseMaterials.get(mesh);
+      }
+    }
+
+    // 当前选中的管线被筛掉时,把信息卡一起收起来
+    if (selectedMesh && !selectedMesh.visible) {
+      clearSelection();
+      emitPick(null);
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  function setZoneLevels(zones) {
+    const next = new Map();
+    if (Array.isArray(zones)) {
+      for (const zone of zones) {
+        if (!zone?.id || !zone?.level) continue;
+        next.set(zone.id, String(zone.level).trim().toUpperCase());
+      }
+    }
+    zoneLevels = next.size ? next : null;
+    if (!zoneLevels) zoneFilter = 'all';
+    applyZoneFilter();
+  }
+
+  function setZoneFilter(mode) {
+    zoneFilter = zoneLevels && (mode === 'a' || mode === 'ab') ? mode : 'all';
+    applyZoneFilter();
+  }
 
   // 剖切范围按模型包围盒算,不再写死房间尺寸;以后换模型,重新初始化时会跟着变
   const modelBounds = new THREE.Box3().setFromObject(model);
@@ -566,6 +644,7 @@ export function initViewer(container) {
   let selectionHelper = null;
 
   function clearSelection() {
+    selectedMesh = null;
     if (!selectionHelper) return;
     scene.remove(selectionHelper);
     selectionHelper.geometry.dispose();
@@ -597,6 +676,7 @@ export function initViewer(container) {
 
   function selectMesh(mesh, info) {
     clearSelection();
+    selectedMesh = mesh;
     selectionHelper = new THREE.BoxHelper(mesh, cssColor('--text-primary', '#333333'));
     selectionHelper.material.transparent = true;
     selectionHelper.material.opacity = 0.9;
@@ -624,8 +704,9 @@ export function initViewer(container) {
     // 先按包围球粗筛,管线多的时候不用每根都做精确相交
     const eye = camera.position;
     const candidates = pipePickCandidates
-      .filter(({ sphere }) => (
-        raycaster.ray.distanceSqToPoint(sphere.center) <= (sphere.radius + 0.02) ** 2
+      .filter(({ mesh, sphere }) => (
+        mesh.visible
+        && raycaster.ray.distanceSqToPoint(sphere.center) <= (sphere.radius + 0.02) ** 2
       ))
       .sort((a, b) => eye.distanceTo(a.sphere.center) - eye.distanceTo(b.sphere.center))
       .map(({ mesh }) => mesh);
@@ -760,6 +841,9 @@ export function initViewer(container) {
     waterMaterial.color.copy(cssColor('--pipe-water', '#94a3ab'));
     hvacMaterial.color.copy(cssColor('--pipe-hvac', '#849790'));
     electricalMaterial.color.copy(cssColor('--pipe-electrical', '#a39b8f'));
+    for (const material of schematicMaterials) {
+      material.color.copy(material.userData.base.color);
+    }
 
     const wall = wallMaterial.color;
     const luminance = 0.2126 * wall.r + 0.7152 * wall.g + 0.0722 * wall.b;
@@ -837,6 +921,8 @@ export function initViewer(container) {
     setRoam,
     setRoamInput,
     setRoamView,
+    setZoneLevels,
+    setZoneFilter,
     clearSelection,
     sectionLimits,
   };
