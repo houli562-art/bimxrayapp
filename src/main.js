@@ -485,7 +485,7 @@ function setRoamMode(on) {
     clearSectionPeekTimers();
     sectionPeekHold = false;
     hideSectionPeek();
-    if (sectionOn && sectionPanel?.hidden) {
+    if (sectionOn && sectionPanel && !sectionPanel.classList.contains('is-visible')) {
       showSectionPanel();
     }
     viewer?.setRoam(false);
