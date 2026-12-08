@@ -224,8 +224,8 @@ button {
 }
 
 .icon-button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -256,7 +256,7 @@ button {
 
 .xray-toggle {
   position: relative;
-  height: 40px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -472,7 +472,7 @@ body.is-roaming {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 14px;
   color: var(--text-secondary);
@@ -558,9 +558,9 @@ body.is-roaming {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin: -4px -8px 0 0;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px 0 0;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -658,10 +658,20 @@ body.is-roaming {
   background: var(--line-soft);
 }
 
+.pipe-card-action-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .pipe-card-action svg {
   width: 16px;
   height: 16px;
   color: var(--text-faint);
+}
+
+.pipe-card-action-main svg {
+  color: var(--text-secondary);
 }
 
 /* ---------- 交底卡 / 交底记录(示例页) ---------- */
@@ -993,7 +1003,7 @@ body.is-roaming {
 
 .roam-view-option {
   position: relative;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: 12px;
@@ -1107,8 +1117,9 @@ body.is-roaming {
 }
 
 .rotate-hint button {
+  min-height: 44px;
   margin-top: 4px;
-  padding: 8px 10px;
+  padding: 0 12px;
   border: 0;
   background: none;
   color: var(--text-secondary);
@@ -1311,7 +1322,7 @@ body.is-roaming {
 
 .sheet-head {
   display: grid;
-  grid-template-columns: 40px 1fr 40px;
+  grid-template-columns: 44px 1fr 44px;
   align-items: center;
   gap: 4px;
 }
@@ -1325,8 +1336,8 @@ body.is-roaming {
 }
 
 .sheet-back {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1350,8 +1361,8 @@ body.is-roaming {
 
 .sheet-close {
   justify-self: end;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1411,11 +1422,6 @@ body.is-roaming {
   width: 22px;
   height: 22px;
   color: var(--text-secondary);
-}
-
-.settings-row-icon svg {
-  width: 22px;
-  height: 22px;
 }
 
 .settings-row-label {

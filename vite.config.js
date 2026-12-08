@@ -1,0 +1,74 @@
+import { defineConfig } from 'vite';
+import Eye from 'lucide/dist/esm/icons/eye.mjs';
+import Section from 'lucide/dist/esm/icons/square-axis-horizontal.mjs';
+import Sliders from 'lucide/dist/esm/icons/sliders-horizontal.mjs';
+import Route from 'lucide/dist/esm/icons/route.mjs';
+import ScanLine from 'lucide/dist/esm/icons/scan-line.mjs';
+import Camera from 'lucide/dist/esm/icons/camera.mjs';
+import Close from 'lucide/dist/esm/icons/x.mjs';
+import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs';
+import ChevronRight from 'lucide/dist/esm/icons/chevron-right.mjs';
+import Palette from 'lucide/dist/esm/icons/palette.mjs';
+import ClipboardList from 'lucide/dist/esm/icons/clipboard-list.mjs';
+import Smartphone from 'lucide/dist/esm/icons/smartphone.mjs';
+
+// 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
+const ICONS = {
+  eye: Eye,
+  section: Section,
+  sliders: Sliders,
+  route: Route,
+  scan: ScanLine,
+  camera: Camera,
+  close: Close,
+  'chevron-left': ChevronLeft,
+  'chevron-right': ChevronRight,
+  palette: Palette,
+  clipboard: ClipboardList,
+  smartphone: Smartphone,
+};
+
+const SVG_ATTRS =
+  'xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" ' +
+  'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+
+function escapeAttr(value) {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+function renderNode([tag, attrs, children]) {
+  const attrText = Object.entries(attrs || {})
+    .map(([name, value]) => `${name}="${escapeAttr(String(value))}"`)
+    .join(' ');
+  const open = attrText ? `<${tag} ${attrText}` : `<${tag}`;
+  if (!children || children.length === 0) return `${open}/>`;
+  return `${open}>${children.map(renderNode).join('')}</${tag}>`;
+}
+
+function renderIcon(name, className) {
+  const node = ICONS[name];
+  if (!node) return null;
+  const classAttr = className ? ` class="${escapeAttr(className)}"` : '';
+  return `<svg${classAttr} ${SVG_ATTRS}>${node.map(renderNode).join('')}</svg>`;
+}
+
+function inlineIcons() {
+  return {
+    name: 'inline-lucide-icons',
+    transformIndexHtml(html) {
+      return html.replace(
+        /<span([^>]*?)\sdata-icon="([^"]+)"([^>]*)><\/span>/g,
+        (match, before, name, after) => {
+          const classMatch = /\bclass="([^"]*)"/.exec(`${before} ${after}`);
+          const svg = renderIcon(name, classMatch?.[1]);
+          if (!svg) throw new Error(`[icons] 未登记的图标：${name}`);
+          return svg;
+        },
+      );
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [inlineIcons()],
+});

@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "chiron-go-round-tc-webfont": "^1.0.11",
+    "lucide": "^1.89.0",
     "subset-font": "^2.10.0",
     "vite": "^8.4.1"
   },
