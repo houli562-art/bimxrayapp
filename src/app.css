@@ -309,8 +309,8 @@ button {
 }
 
 .top-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 .top-icon[aria-pressed="true"] {
@@ -461,8 +461,8 @@ button {
 }
 
 .side-menu-major-icon svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .side-menu-major-label {
