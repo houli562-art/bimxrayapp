@@ -965,66 +965,57 @@ body.is-roaming {
 
 /* ---------- 项目说明页 ---------- */
 
-.about-lead {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  line-height: 1.45;
-}
-
 .about-intro {
-  margin: 10px 0 0;
+  margin: 0 0 22px;
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: 12.5px;
+  line-height: 1.7;
 }
 
 .about-section {
-  margin-top: 30px;
+  margin-top: 24px;
 }
 
 .about-section-title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.5px;
 }
 
 .about-list {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--line-soft);
 }
 
 .about-item {
-  padding: 13px 0 14px;
+  padding: 10px 0 11px;
   border-bottom: 1px solid var(--line-soft);
 }
 
 .about-item h4 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
 }
 
 .about-item p {
-  margin: 5px 0 0;
+  margin: 3px 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 12px;
+  line-height: 1.65;
 }
 
 .about-note {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   color: var(--text-faint);
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: 11px;
+  line-height: 1.65;
 }
 
 /* 教学样板的标注放在视角按钮上方,不占中间视野 */
