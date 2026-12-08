@@ -463,6 +463,47 @@ body.is-roaming {
   scale: 1;
 }
 
+/* 漫游时剖切条闲置几秒后收成这个小按钮,把中间视野让出来 */
+.section-peek {
+  position: absolute;
+  top: calc(var(--safe-top) + 90px);
+  left: 50%;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 14px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 220ms ease;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.section-peek[hidden] {
+  display: none;
+}
+
+.section-peek.is-visible {
+  opacity: 1;
+}
+
+.section-peek svg {
+  width: 16px;
+  height: 16px;
+}
+
+.section-peek:active {
+  color: var(--text-primary);
+}
+
 /* 教学样板的标注放在视角按钮上方,不占中间视野 */
 .app.is-roaming .stage-status {
   left: auto;
@@ -1139,6 +1180,7 @@ body.is-roaming {
 .icon-button:focus-visible,
 .xray-toggle:focus-visible,
 .section-tab:focus-visible,
+.section-peek:focus-visible,
 .theme-option:focus-visible,
 .font-option:focus-visible,
 .glass-range:focus-visible,
@@ -1178,7 +1220,8 @@ body.is-roaming {
     bottom: calc(var(--safe-bottom) + 14px);
   }
 
-  .app.is-roaming .section-panel {
+  .app.is-roaming .section-panel,
+  .app.is-roaming .section-peek {
     top: calc(var(--safe-top) + 74px);
   }
 

@@ -13,6 +13,8 @@ const settingsButton = document.querySelector('#settings-button');
 const xrayToggle = document.querySelector('#xray-toggle');
 const sectionToggle = document.querySelector('#section-toggle');
 const sectionPanel = document.querySelector('#section-panel');
+const sectionPeek = document.querySelector('#section-peek');
+const sectionPeekText = document.querySelector('#section-peek-text');
 const sectionTabs = Array.from(document.querySelectorAll('[data-section-axis]'));
 const sectionRange = document.querySelector('#section-range');
 const sectionValue = document.querySelector('#section-value');
@@ -58,6 +60,12 @@ let sectionAxis = 'y';
 let sectionLimits = null;
 let sectionPositions = {};
 let sectionHideTimer = 0;
+
+// 漫游时剖切条闲置一会儿就收成小按钮,不挡视野
+const SECTION_PEEK_DELAY = 4000;
+let sectionPeekTimer = 0;
+let sectionPeekHideTimer = 0;
+let sectionPeekHold = false;
 
 const modeStatus = {
   透视: '教学样板 · 拖动旋转 · 双指缩放',
@@ -166,6 +174,97 @@ function applySection() {
   syncSectionControls();
 }
 
+function isRoamingNow() {
+  return Boolean(appShell?.classList.contains('is-roaming'));
+}
+
+function clearSectionPeekTimers() {
+  window.clearTimeout(sectionPeekTimer);
+  window.clearTimeout(sectionPeekHideTimer);
+  sectionPeekTimer = 0;
+  sectionPeekHideTimer = 0;
+}
+
+function hideSectionPeek() {
+  if (!sectionPeek) return;
+  sectionPeek.classList.remove('is-visible');
+  sectionPeek.hidden = true;
+}
+
+function showSectionPanel() {
+  if (!sectionPanel) return;
+  // 先按“收起”状态排一帧,再加类,展开的过渡才会跑
+  sectionPanel.classList.remove('is-visible');
+  sectionPanel.hidden = false;
+  void sectionPanel.offsetWidth;
+  sectionPanel.classList.add('is-visible');
+}
+
+function activeSectionTabText() {
+  return (
+    sectionTabs.find((tab) => tab.dataset.sectionAxis === sectionAxis)?.textContent.trim() || ''
+  );
+}
+
+function startSectionPeekTimer() {
+  window.clearTimeout(sectionPeekTimer);
+  sectionPeekTimer = 0;
+  if (!sectionOn || !isRoamingNow() || sectionPeekHold) return;
+  if (!sectionPanel || sectionPanel.hidden || !sectionPanel.classList.contains('is-visible')) return;
+  sectionPeekTimer = window.setTimeout(peekSectionPanel, SECTION_PEEK_DELAY);
+}
+
+function peekSectionPanel() {
+  if (!sectionOn || !isRoamingNow() || !sectionPanel || !sectionPeek) return;
+  if (sectionPanel.hidden) return;
+
+  if (sectionPeekText) {
+    sectionPeekText.textContent = `剖切 · ${activeSectionTabText()} ${sectionValueText(sectionPositions[sectionAxis])}`;
+  }
+  sectionPanel.classList.remove('is-visible');
+  sectionPeek.hidden = false;
+  void sectionPeek.offsetWidth;
+  sectionPeek.classList.add('is-visible');
+
+  // 面板收起动画走完再隐藏,剖面本身保持切开
+  sectionPeekHideTimer = window.setTimeout(() => {
+    if (sectionOn) sectionPanel.hidden = true;
+  }, 360);
+
+  if (sectionPanel.contains(document.activeElement)) {
+    sectionPeek.focus({ preventScroll: true });
+  }
+}
+
+function unpeekSectionPanel() {
+  clearSectionPeekTimers();
+  hideSectionPeek();
+  if (!sectionOn) return;
+  showSectionPanel();
+  startSectionPeekTimer();
+}
+
+sectionPanel?.addEventListener('pointerdown', () => {
+  sectionPeekHold = true;
+  window.clearTimeout(sectionPeekTimer);
+});
+
+sectionPanel?.addEventListener('input', startSectionPeekTimer);
+sectionPanel?.addEventListener('keydown', startSectionPeekTimer);
+sectionPeek?.addEventListener('click', unpeekSectionPanel);
+
+window.addEventListener('pointerup', () => {
+  if (!sectionPeekHold) return;
+  sectionPeekHold = false;
+  startSectionPeekTimer();
+});
+
+window.addEventListener('pointercancel', () => {
+  if (!sectionPeekHold) return;
+  sectionPeekHold = false;
+  startSectionPeekTimer();
+});
+
 function setSection(on) {
   if (!viewer) return;
   sectionOn = on;
@@ -173,15 +272,14 @@ function setSection(on) {
 
   if (sectionPanel) {
     window.clearTimeout(sectionHideTimer);
+    clearSectionPeekTimers();
     if (on) {
+      hideSectionPeek();
       if (sectionPanel.hidden || !sectionPanel.classList.contains('is-visible')) {
-        // 先按“收起”状态排一帧,再加类,展开的过渡才会跑
-        sectionPanel.classList.remove('is-visible');
-        sectionPanel.hidden = false;
-        void sectionPanel.offsetWidth;
-        sectionPanel.classList.add('is-visible');
+        showSectionPanel();
       }
     } else {
+      sectionPeekHold = false;
       sectionPanel.classList.remove('is-visible');
       // 等收起动画走完再 display:none,不然看不到缓动
       sectionHideTimer = window.setTimeout(() => {
@@ -195,6 +293,7 @@ function setSection(on) {
 
   if (on) {
     applySection();
+    startSectionPeekTimer();
   } else {
     viewer.setSection(false);
   }
@@ -380,7 +479,15 @@ function setRoamMode(on) {
     viewer?.setRoamView(roamView);
     syncRoamViewUI();
     enterRoamDisplay();
+    // 剖切条如果已经开着,进漫游后同样会闲置收起
+    startSectionPeekTimer();
   } else {
+    clearSectionPeekTimers();
+    sectionPeekHold = false;
+    hideSectionPeek();
+    if (sectionOn && sectionPanel?.hidden) {
+      showSectionPanel();
+    }
     viewer?.setRoam(false);
     exitRoamDisplay();
   }
