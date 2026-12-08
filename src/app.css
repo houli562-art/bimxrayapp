@@ -624,6 +624,26 @@ body.is-roaming {
   width: 44px;
   height: 44px;
   color: var(--text-muted);
+  transform-origin: 50% 50%;
+  animation: rotate-hint-turn 3.4s cubic-bezier(0.22, 1.15, 0.36, 1) infinite;
+}
+
+/* 手机图标转成横屏再转回来,一眼看懂要做什么 */
+@keyframes rotate-hint-turn {
+  0%,
+  14% {
+    transform: rotate(0deg);
+  }
+
+  36%,
+  66% {
+    transform: rotate(90deg);
+  }
+
+  88%,
+  100% {
+    transform: rotate(0deg);
+  }
 }
 
 .rotate-hint p {

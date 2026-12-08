@@ -379,8 +379,9 @@ export function initViewer(container) {
 
     if (roamView === 'third') {
       roamThirdTargetYaw -= dx * ROAM.yawSpeed;
+      // 第三人称抬高相机才是“往下看”,所以往下滑要让 pitch 变大
       roamThirdTargetPitch = THREE.MathUtils.clamp(
-        roamThirdTargetPitch - dy * ROAM.pitchSpeed,
+        roamThirdTargetPitch + dy * ROAM.pitchSpeed,
         ROAM.thirdMinPitch,
         ROAM.thirdMaxPitch,
       );
