@@ -26,7 +26,7 @@
     <main class="stage" aria-label="模型查看区">
       <div class="viewer" id="viewer" aria-hidden="true"></div>
 
-      <p class="stage-status" id="stage-status" aria-live="polite">教学样板 · 拖动旋转 · 双指缩放</p>
+      <p class="stage-status" id="stage-status" aria-live="polite">教学样板 · 拖动旋转 · 点管线看信息</p>
     </main>
 
     <header class="top">
@@ -84,6 +84,30 @@
       </svg>
       <span id="section-peek-text">剖切</span>
     </button>
+
+    <section class="pipe-card glass" id="pipe-card" hidden aria-label="管线信息" aria-live="polite">
+      <div class="pipe-card-head">
+        <div>
+          <p class="pipe-card-overline">构件信息 · 教学样板</p>
+          <h2 id="pipe-name">未命名管线</h2>
+        </div>
+        <button class="pipe-card-close" id="pipe-close" type="button" aria-label="关闭管线信息">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+      <dl class="pipe-rows">
+        <div class="pipe-row"><dt>类型</dt><dd id="pipe-system">资料里没有</dd></div>
+        <div class="pipe-row"><dt>管径</dt><dd id="pipe-diameter">资料里没有</dd></div>
+        <div class="pipe-row"><dt>标高</dt><dd id="pipe-elevation">资料里没有</dd></div>
+        <div class="pipe-row">
+          <dt>净高</dt>
+          <dd><span id="pipe-clearance">资料里没有</span><span class="pipe-alarm" id="pipe-alarm" hidden></span></dd>
+        </div>
+      </dl>
+      <p class="pipe-note">尺寸、标高按模型几何读取，资料里没有的写「资料里没有」，不估算。净高按选中管线管底到地面计算，低于 2.20 m 标红。教学样板，不是真实项目。</p>
+    </section>
 
     <div class="roam-pad glass" id="roam-pad" role="group" aria-label="漫游摇杆" hidden>
       <span class="roam-knob" id="roam-knob" aria-hidden="true"></span>

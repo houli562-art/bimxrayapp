@@ -39,6 +39,15 @@ const settingsMenuView = document.querySelector('[data-settings-view="menu"]');
 const appearanceView = document.querySelector('[data-settings-view="appearance"]');
 const appearanceBack = document.querySelector('[data-appearance-back]');
 const appearanceEntry = document.querySelector('[data-open-appearance]');
+const viewerHost = document.querySelector('#viewer');
+const pipeCard = document.querySelector('#pipe-card');
+const pipeClose = document.querySelector('#pipe-close');
+const pipeName = document.querySelector('#pipe-name');
+const pipeSystem = document.querySelector('#pipe-system');
+const pipeDiameter = document.querySelector('#pipe-diameter');
+const pipeElevation = document.querySelector('#pipe-elevation');
+const pipeClearance = document.querySelector('#pipe-clearance');
+const pipeAlarm = document.querySelector('#pipe-alarm');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -67,8 +76,11 @@ let sectionPeekTimer = 0;
 let sectionPeekHideTimer = 0;
 let sectionPeekHold = false;
 
+// 点选管线后的信息卡
+let pipeCardHideTimer = 0;
+
 const modeStatus = {
-  透视: '教学样板 · 拖动旋转 · 双指缩放',
+  透视: '教学样板 · 拖动旋转 · 点管线看信息',
   漫游: '教学样板 · 摇杆走动 · 拖动转头',
   扫码: '扫码 · 下一步接入',
   拍照: '拍照 · 下一步接入',
@@ -103,7 +115,7 @@ function activeStatusText() {
   const tab = getActiveTab();
   const mode = tab?.dataset.mode;
   if (mode === '透视' && xrayOn) {
-    return '教学样板 · X 光透视 · 拖动旋转';
+    return '教学样板 · X 光透视 · 点管线看信息';
   }
   if (mode === '漫游' && xrayOn) {
     return '教学样板 · X 光透视 · 摇杆走动';
@@ -112,6 +124,7 @@ function activeStatusText() {
 }
 
 function setActiveTab(activeTab) {
+  deselectPipe();
   tabs.forEach((tab) => {
     const isActive = tab === activeTab;
     tab.classList.toggle('is-active', isActive);
@@ -292,6 +305,7 @@ function setSection(on) {
   if (on) resetRoamPad();
 
   if (on) {
+    deselectPipe();
     applySection();
     startSectionPeekTimer();
   } else {
@@ -318,6 +332,74 @@ sectionRange?.addEventListener('input', () => {
   syncSectionControls();
   if (sectionOn) viewer?.setSection(true, sectionAxis, value);
 });
+
+/* ---------- 点选管线:读类型 / 管径 / 标高 / 净高 ---------- */
+
+function formatMeters(value) {
+  return Number.isFinite(value) ? `${value.toFixed(2)} m` : '';
+}
+
+function setPipeValue(el, text) {
+  if (!el) return;
+  const missing = !text;
+  el.textContent = missing ? '资料里没有' : text;
+  el.classList.toggle('is-missing', missing);
+}
+
+function renderPipeCard(detail) {
+  if (pipeName) pipeName.textContent = detail.name || '未命名管线';
+  setPipeValue(pipeSystem, detail.system);
+  setPipeValue(pipeDiameter, formatMeters(detail.diameter));
+  setPipeValue(pipeElevation, formatMeters(detail.elevation));
+
+  const hasClearance = Number.isFinite(detail.clearance);
+  setPipeValue(pipeClearance, formatMeters(detail.clearance));
+  const low = hasClearance && Boolean(detail.low);
+  pipeClearance?.classList.toggle('is-low', low);
+  if (pipeAlarm) {
+    pipeAlarm.hidden = !low;
+    pipeAlarm.textContent =
+      low && Number.isFinite(detail.lowLimit) ? `低于 ${detail.lowLimit.toFixed(2)} m` : '';
+  }
+}
+
+function openPipeCard(detail) {
+  if (!pipeCard) return;
+  window.clearTimeout(pipeCardHideTimer);
+  renderPipeCard(detail);
+  // 和剖切条一样:先排一帧“收起”状态,再加类,展开才有缓动
+  pipeCard.classList.remove('is-visible');
+  pipeCard.hidden = false;
+  void pipeCard.offsetWidth;
+  pipeCard.classList.add('is-visible');
+}
+
+function closePipeCard() {
+  if (!pipeCard || pipeCard.hidden) return;
+  pipeCard.classList.remove('is-visible');
+  window.clearTimeout(pipeCardHideTimer);
+  pipeCardHideTimer = window.setTimeout(() => {
+    if (!pipeCard.classList.contains('is-visible')) pipeCard.hidden = true;
+  }, 360);
+}
+
+function deselectPipe() {
+  closePipeCard();
+  viewer?.clearSelection?.();
+}
+
+viewerHost?.addEventListener('pipepick', (event) => {
+  const detail = event.detail;
+  if (!detail) {
+    deselectPipe();
+    return;
+  }
+  // 信息卡和剖切条占同一个位置,选中管线时先把剖切条收起来
+  if (sectionOn) setSection(false);
+  openPipeCard(detail);
+});
+
+pipeClose?.addEventListener('click', deselectPipe);
 
 /* ---------- 漫游摇杆 ---------- */
 
@@ -746,13 +828,15 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeSettings();
+  if (event.key !== 'Escape') return;
+  closeSettings();
+  deselectPipe();
 });
 
 /* ---------- 启动 ---------- */
 
 initLiquidGlass();
-viewer = initViewer(document.querySelector('#viewer'));
+viewer = initViewer(viewerHost);
 
 if (!viewer) {
   modeStatus['透视'] = '这台设备不支持 3D 预览,换个新一点的浏览器试试';

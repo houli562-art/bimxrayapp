@@ -435,60 +435,78 @@ export function initViewer(container) {
 
   /* ---------- 教学样板:管线 ---------- */
 
+  // 可点选的管线/管件。名称和系统是教学样板的示例属性,不是真实项目数据。
+  const pipePickables = [];
+  function tagPipe(mesh, name, system) {
+    mesh.userData.pipeInfo = { name, system };
+    pipePickables.push(mesh);
+  }
+
   // 给水:沿后墙走的一根主管,两处向下拐,末端留水嘴
   const waterMain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 6.4, 20), waterMaterial);
   waterMain.rotation.z = Math.PI / 2;
   waterMain.position.set(-0.1, 2.62, -2.15);
   model.add(waterMain);
+  tagPipe(waterMain, '给水主管', '给水');
 
   const waterElbow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), waterMaterial);
   waterElbow.position.set(3.1, 2.62, -2.15);
   model.add(waterElbow);
+  tagPipe(waterElbow, '给水弯头', '给水');
 
   const waterDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 20), waterMaterial);
   waterDrop.position.set(3.1, 2.095, -2.15);
   model.add(waterDrop);
+  tagPipe(waterDrop, '给水立管', '给水');
 
   const waterStub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 20), waterMaterial);
   waterStub.rotation.x = Math.PI / 2;
   waterStub.position.set(3.1, 1.57, -1.9);
   model.add(waterStub);
+  tagPipe(waterStub, '给水支管', '给水');
 
   const waterElbow2 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), waterMaterial);
   waterElbow2.position.set(-2.4, 2.62, -2.15);
   model.add(waterElbow2);
+  tagPipe(waterElbow2, '给水弯头', '给水');
 
   const waterDrop2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 20), waterMaterial);
   waterDrop2.position.set(-2.4, 2.02, -2.15);
   model.add(waterDrop2);
+  tagPipe(waterDrop2, '给水立管', '给水');
 
   const waterValve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), waterMaterial);
   waterValve.position.set(-2.4, 1.42, -2.15);
   model.add(waterValve);
   addEdges(waterValve, edgeMaterial);
+  tagPipe(waterValve, '给水阀门', '给水');
 
   // 风管:矩形主管,带一个向下方的支管
   const duct = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.34, 0.6), hvacMaterial);
   duct.position.set(-0.1, 2.72, 0.6);
   model.add(duct);
   addEdges(duct, edgeMaterial);
+  tagPipe(duct, '风管主管', '暖通');
 
   const ductBranch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.28, 2.7), hvacMaterial);
   ductBranch.position.set(2.2, 2.78, -0.75);
   model.add(ductBranch);
   addEdges(ductBranch, edgeMaterial);
+  tagPipe(ductBranch, '风管支管', '暖通');
 
   // 电气:一根细线管 + 两个接线盒
   const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.5, 12), electricalMaterial);
   conduit.rotation.x = Math.PI / 2;
   conduit.position.set(3.15, 2.88, 0);
   model.add(conduit);
+  tagPipe(conduit, '电气线管', '电气');
 
   for (const z of [-1.5, 1.5]) {
     const junctionBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.14), electricalMaterial);
     junctionBox.position.set(3.15, 2.88, z);
     model.add(junctionBox);
     addEdges(junctionBox, edgeMaterial);
+    tagPipe(junctionBox, '接线盒', '电气');
   }
 
   // 排水:左侧一根粗一点的立管贴墙走
@@ -496,6 +514,7 @@ export function initViewer(container) {
   drain.rotation.x = Math.PI / 2;
   drain.position.set(-3.15, 2.5, 0);
   model.add(drain);
+  tagPipe(drain, '排水管', '排水');
 
   scene.add(model);
 
@@ -529,6 +548,135 @@ export function initViewer(container) {
       label: '位置',
     },
   };
+
+  /* ---------- 点选:读管线的类型 / 管径 / 标高 / 净高 ---------- */
+
+  // 净高报警线;和 plan/part2-model.md 的默认值保持一致
+  const LOW_CLEARANCE = 2.2;
+  const floorTop = new THREE.Box3().setFromObject(floor).max.y;
+  // 不透光时,外壳会挡住后面的管线,先看外壳有没有更近的命中
+  const SHELL_PICKS = [floor, backWall, leftWall, rightCurb, frontCurb];
+  const pipePickCandidates = pipePickables.map((mesh) => ({
+    mesh,
+    sphere: new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere()),
+  }));
+
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  let selectionHelper = null;
+
+  function clearSelection() {
+    if (!selectionHelper) return;
+    scene.remove(selectionHelper);
+    selectionHelper.geometry.dispose();
+    selectionHelper.material.dispose();
+    selectionHelper = null;
+  }
+
+  function measurePipe(mesh, info) {
+    const box = new THREE.Box3().setFromObject(mesh);
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = mesh.geometry?.parameters?.radiusTop;
+    const isCylinder = mesh.geometry?.type === 'CylinderGeometry' && Number.isFinite(radius);
+    const clearance = box.min.y - floorTop;
+    return {
+      name: info.name || '',
+      system: info.system || '',
+      // 只有圆管能直接读出直径;方形风管、阀门、接线盒的资料里没有
+      diameter: isCylinder ? radius * 2 : null,
+      elevation: center.y,
+      clearance,
+      low: clearance < LOW_CLEARANCE,
+      lowLimit: LOW_CLEARANCE,
+    };
+  }
+
+  function emitPick(detail) {
+    container.dispatchEvent(new CustomEvent('pipepick', { detail }));
+  }
+
+  function selectMesh(mesh, info) {
+    clearSelection();
+    selectionHelper = new THREE.BoxHelper(mesh, cssColor('--text-primary', '#333333'));
+    selectionHelper.material.transparent = true;
+    selectionHelper.material.opacity = 0.9;
+    selectionHelper.material.clippingPlanes = [clipPlane];
+    selectionHelper.renderOrder = 3;
+    scene.add(selectionHelper);
+    emitPick(measurePipe(mesh, info));
+  }
+
+  function isClipped(point) {
+    return clipPlane.constant !== SECTION_OFF && clipPlane.distanceToPoint(point) < -1e-4;
+  }
+
+  function pickAt(clientX, clientY) {
+    if (roamOn) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    pointerNdc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(pointerNdc, camera);
+
+    // 先按包围球粗筛,管线多的时候不用每根都做精确相交
+    const eye = camera.position;
+    const candidates = pipePickCandidates
+      .filter(({ sphere }) => (
+        raycaster.ray.distanceSqToPoint(sphere.center) <= (sphere.radius + 0.02) ** 2
+      ))
+      .sort((a, b) => eye.distanceTo(a.sphere.center) - eye.distanceTo(b.sphere.center))
+      .map(({ mesh }) => mesh);
+
+    const pipeHit = raycaster.intersectObjects(candidates, false)
+      .find((hit) => !isClipped(hit.point)) || null;
+    const shellHit = raycaster.intersectObjects(SHELL_PICKS, false)
+      .find((hit) => !isClipped(hit.point)) || null;
+
+    // X 光模式下墙是透明的,隔着墙也能点;普通模式只认露在外面的管线
+    const hidden = shellHit && (!pipeHit || shellHit.distance < pipeHit.distance) && xrayMix < 0.5;
+    if (!pipeHit || hidden) {
+      emitPick(null);
+      return;
+    }
+    selectMesh(pipeHit.object, pipeHit.object.userData.pipeInfo);
+  }
+
+  // 只有“轻点”才算点选:移动超过 6 px 或按住超过 600 ms 都当成转动/缩放
+  let tapPointer = null;
+  let tapX = 0;
+  let tapY = 0;
+  let tapTime = 0;
+
+  renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (roamOn || !event.isPrimary) {
+      tapPointer = null;
+      return;
+    }
+    tapPointer = event.pointerId;
+    tapX = event.clientX;
+    tapY = event.clientY;
+    tapTime = performance.now();
+  });
+
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== tapPointer) return;
+    if (Math.hypot(event.clientX - tapX, event.clientY - tapY) > 6) tapPointer = null;
+  });
+
+  renderer.domElement.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== tapPointer) return;
+    tapPointer = null;
+    if (!event.isPrimary || performance.now() - tapTime > 600) return;
+    if (Math.hypot(event.clientX - tapX, event.clientY - tapY) > 6) return;
+    pickAt(event.clientX, event.clientY);
+  });
+
+  renderer.domElement.addEventListener('pointercancel', () => {
+    tapPointer = null;
+  });
 
   /* ---------- 第三人称的小人(占位形象,不是真实人物) ---------- */
 
@@ -625,6 +773,10 @@ export function initViewer(container) {
     playerMaterial.color.copy(playerColor);
     playerRingMaterial.color.copy(playerColor);
 
+    if (selectionHelper) {
+      selectionHelper.material.color.copy(cssColor('--text-primary', '#333333'));
+    }
+
     renderer.render(scene, camera);
   }
 
@@ -685,6 +837,7 @@ export function initViewer(container) {
     setRoam,
     setRoamInput,
     setRoamView,
+    clearSelection,
     sectionLimits,
   };
 }
