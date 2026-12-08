@@ -153,6 +153,11 @@
 
         <div class="sheet-body">
           <div class="settings-menu" data-settings-view="menu">
+            <button class="settings-row" type="button" data-open-about>
+              <span class="settings-row-icon" data-icon="info" aria-hidden="true"></span>
+              <span class="settings-row-label">项目说明</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
             <button class="settings-row" type="button" data-open-appearance>
               <span class="settings-row-icon" data-icon="palette" aria-hidden="true"></span>
               <span class="settings-row-label">外观与美化</span>
@@ -294,6 +299,78 @@
             <span>回模型里点一根管线</span>
             <span data-icon="chevron-right" aria-hidden="true"></span>
           </button>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="about-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="about-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="about-back" type="button" aria-label="返回模型">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="about-title">项目说明</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <div class="about-hero">
+            <h3 class="about-lead">封板之前，把墙里的东西说清楚</h3>
+            <p class="about-intro">让现场的人在封吊顶、封管井之前，看清墙里的东西并留下交底证据，避免打错孔、返工。</p>
+          </div>
+
+          <section class="about-section" aria-labelledby="about-who-title">
+            <h3 class="about-section-title" id="about-who-title">精细建模谁来做</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>设计院</h4>
+                <p>设计阶段就按施工深度建模，适合设计合同里已经包含 BIM 深化的项目。</p>
+              </li>
+              <li class="about-item">
+                <h4>总包深化团队</h4>
+                <p>中标后由总包统一深化，适合总包负责机电综合、现场协调的项目。</p>
+              </li>
+              <li class="about-item">
+                <h4>机电分包</h4>
+                <p>各专业自己深化再合图，适合分包界面清楚、总包协调能力强的项目。</p>
+              </li>
+            </ul>
+            <p class="about-note">以上是常见做法，不是唯一答案。具体由谁做，以实际合同约定为准，待老师或同行确认。</p>
+          </section>
+
+          <section class="about-section" aria-labelledby="about-cost-title">
+            <h3 class="about-section-title" id="about-cost-title">成本怎么付</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>写进合同 BIM 深化费</h4>
+                <p>在合同里单列一笔深化费用，按深化范围或建筑面积计价。</p>
+              </li>
+              <li class="about-item">
+                <h4>业主承担</h4>
+                <p>业主直接委托深化单位，费用进入项目前期成本。</p>
+              </li>
+              <li class="about-item">
+                <h4>按精细等级分担</h4>
+                <p>吊顶、管井等重点区域做精细，一般区域做示意，费用按等级分摊。</p>
+              </li>
+            </ul>
+            <p class="about-note">以上只是几种思路，具体怎么付以实际合同约定为准，待老师或同行确认。</p>
+          </section>
+
+          <section class="about-section" aria-labelledby="about-limit-title">
+            <h3 class="about-section-title" id="about-limit-title">这个工具检查什么</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>检查范围</h4>
+                <p>命名、低净高、疑似碰撞、缺失属性，把发现的问题提示给人。</p>
+              </li>
+              <li class="about-item">
+                <h4>不能做</h4>
+                <p>不能代替精细建模，也不能凭空生成模型里没有的管径、标高、走向。</p>
+              </li>
+            </ul>
+            <p class="about-note">现在先做净高和交底卡，命名、碰撞和缺失属性检查会在后面的步骤补上。分析结果只是提示，施工前仍要由人核对图纸和现场。</p>
+          </section>
         </div>
       </section>
     </div>

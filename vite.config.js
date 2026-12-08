@@ -11,6 +11,7 @@ import ChevronRight from 'lucide/dist/esm/icons/chevron-right.mjs';
 import Palette from 'lucide/dist/esm/icons/palette.mjs';
 import ClipboardList from 'lucide/dist/esm/icons/clipboard-list.mjs';
 import Smartphone from 'lucide/dist/esm/icons/smartphone.mjs';
+import Info from 'lucide/dist/esm/icons/info.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
 const ICONS = {
@@ -26,6 +27,7 @@ const ICONS = {
   palette: Palette,
   clipboard: ClipboardList,
   smartphone: Smartphone,
+  info: Info,
 };
 
 const SVG_ATTRS =

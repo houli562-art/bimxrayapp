@@ -69,6 +69,11 @@ const recordsPage = recordsLayer?.querySelector('.page');
 const recordsBack = document.querySelector('#records-back');
 const recordsGo = document.querySelector('#records-go');
 
+const aboutLayer = document.querySelector('#about-layer');
+const aboutPage = aboutLayer?.querySelector('.page');
+const aboutBack = document.querySelector('#about-back');
+const aboutEntry = document.querySelector('[data-open-about]');
+
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
 const GLASS_KEY = 'bimxray-glass';
@@ -504,12 +509,25 @@ function closeRecordsPage() {
   closePageLayer(recordsLayer, briefingRecordsButton);
 }
 
+function openAboutPage() {
+  openPageLayer(aboutLayer, aboutPage, aboutBack);
+}
+
+function closeAboutPage() {
+  closePageLayer(aboutLayer, settingsButton);
+}
+
 pipeBriefing?.addEventListener('click', openBriefingPage);
 briefingBack?.addEventListener('click', closeBriefingPage);
 briefingRecordsButton?.addEventListener('click', openRecordsPage);
 recordsBack?.addEventListener('click', closeRecordsPage);
 // 空状态给一个真的去处:回到模型、清掉选中,等用户重新点一根管线
 recordsGo?.addEventListener('click', deselectPipe);
+aboutEntry?.addEventListener('click', () => {
+  closeSettings();
+  openAboutPage();
+});
+aboutBack?.addEventListener('click', closeAboutPage);
 
 /* ---------- 漫游摇杆 ---------- */
 
@@ -939,6 +957,10 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (aboutLayer && !aboutLayer.hidden) {
+    closeAboutPage();
+    return;
+  }
   if (recordsLayer && !recordsLayer.hidden) {
     closeRecordsPage();
     return;
