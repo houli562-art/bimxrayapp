@@ -17,9 +17,7 @@ const sideMenuCloseButtons = Array.from(document.querySelectorAll('[data-close-s
 const settingsEntry = document.querySelector('[data-open-settings]');
 const projectName = document.querySelector('#project-name b');
 const xrayToggle = document.querySelector('#xray-toggle');
-const xrayState = document.querySelector('#xray-state');
 const sectionToggle = document.querySelector('#section-toggle');
-const sectionState = document.querySelector('#section-state');
 const sectionPanel = document.querySelector('#section-panel');
 const sectionPeek = document.querySelector('#section-peek');
 const sectionPeekText = document.querySelector('#section-peek-text');
@@ -213,7 +211,6 @@ function setXray(on) {
   if (!viewer) return;
   xrayOn = on;
   xrayToggle?.setAttribute('aria-pressed', String(on));
-  if (xrayState) xrayState.textContent = on ? '开' : '关';
   viewer?.setXray(on);
   if (statusLine) statusLine.textContent = activeStatusText();
 }
@@ -352,7 +349,6 @@ function setSection(on) {
   if (!viewer) return;
   sectionOn = on;
   sectionToggle?.setAttribute('aria-pressed', String(on));
-  if (sectionState) sectionState.textContent = on ? '开' : '关';
 
   if (sectionPanel) {
     window.clearTimeout(sectionHideTimer);

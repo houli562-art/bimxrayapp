@@ -300,6 +300,23 @@ button {
   margin: 0 -4px 0 -14px;
 }
 
+.top-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+}
+
+.top-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.top-icon[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+
 /* ---------- 侧边控制面板 ---------- */
 
 .side-menu-layer {
@@ -398,87 +415,13 @@ button {
   scrollbar-width: thin;
 }
 
-.side-menu-switches {
-  display: flex;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.side-menu-switch {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 13px;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.side-menu-switch + .side-menu-switch {
-  border-left: 1px solid var(--line-soft);
-}
-
-.side-menu-switch::after {
-  content: "";
-  position: absolute;
-  left: 24%;
-  right: 24%;
-  bottom: -1px;
-  height: 1.5px;
-  border-radius: 1px;
-  background: currentColor;
-  opacity: 0;
-  transition: opacity 180ms ease;
-}
-
-.side-menu-switch-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.side-menu-switch-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.side-menu-switch-state {
-  color: var(--text-faint);
-  font-size: 11px;
-  letter-spacing: 0;
-}
-
-.side-menu-switch[aria-pressed="true"] {
-  color: var(--text-primary);
-}
-
-.side-menu-switch[aria-pressed="true"]::after {
-  opacity: 1;
-}
-
-.side-menu-switch[aria-pressed="true"] .side-menu-switch-state {
-  color: var(--text-secondary);
-}
-
-.side-menu-switch:active {
-  color: var(--text-primary);
-}
-
 .side-menu-major {
   width: 100%;
   min-height: 48px;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 0;
   padding: 0 10px;
   border: 0;
   border-radius: 10px;
@@ -495,6 +438,18 @@ button {
 .side-menu-major[aria-expanded="true"] {
   background: var(--line-soft);
   color: var(--text-primary);
+}
+
+.side-menu-major-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.side-menu-major-icon svg {
+  width: 18px;
+  height: 18px;
 }
 
 .side-menu-major-label {

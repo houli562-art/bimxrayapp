@@ -38,6 +38,14 @@
       <div class="project-name" id="project-name" title="教学样板">
         <b>教学样板</b>
       </div>
+      <div class="top-actions">
+        <button class="icon-button top-icon" id="xray-toggle" type="button" aria-pressed="false" aria-label="X 光透视">
+          <span data-icon="eye" aria-hidden="true"></span>
+        </button>
+        <button class="icon-button top-icon" id="section-toggle" type="button" aria-pressed="false" aria-label="剖切">
+          <span data-icon="section" aria-hidden="true"></span>
+        </button>
+      </div>
     </header>
 
     <div class="section-panel glass" id="section-panel" hidden>
@@ -141,19 +149,8 @@
           </button>
         </div>
         <div class="side-menu-body">
-          <div class="side-menu-switches">
-            <button class="side-menu-switch" id="xray-toggle" type="button" aria-pressed="false">
-              <span class="side-menu-switch-icon" data-icon="eye" aria-hidden="true"></span>
-              <span>X 光</span>
-              <span class="side-menu-switch-state" id="xray-state">关</span>
-            </button>
-            <button class="side-menu-switch" id="section-toggle" type="button" aria-pressed="false">
-              <span class="side-menu-switch-icon" data-icon="section" aria-hidden="true"></span>
-              <span>剖切</span>
-              <span class="side-menu-switch-state" id="section-state">关</span>
-            </button>
-          </div>
           <button class="side-menu-major" id="zone-filter-toggle" type="button" aria-expanded="false" aria-controls="zone-filter-options">
+            <span class="side-menu-major-icon" data-icon="layers" aria-hidden="true"></span>
             <span class="side-menu-major-label" id="zone-filter-title">精细等级</span>
             <span class="side-menu-major-value" id="zone-filter-summary">全部</span>
           </button>
