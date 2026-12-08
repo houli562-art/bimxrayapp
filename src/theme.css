@@ -2,6 +2,7 @@
   /* 底色与面板 */
   --bg-page: #e8ebed;
   --bg-app: #eef1f3;
+  --side-menu-surface: rgba(243, 246, 248, 0.95);
   --bg-stage-top: #eef1f3;
   --bg-stage-bottom: #dce2e7;
   --stage-shade-top: rgba(54, 72, 86, 0.1);
@@ -130,6 +131,7 @@ html.font-serif {
 :root[data-theme="warm"] {
   --bg-page: #e9e4dd;
   --bg-app: #f0ece5;
+  --side-menu-surface: rgba(246, 241, 233, 0.95);
   --bg-stage-top: #f3efe9;
   --bg-stage-bottom: #e0d8cc;
   --stage-shade-top: rgba(92, 70, 44, 0.1);
@@ -161,6 +163,7 @@ html.font-serif {
 :root[data-theme="mist"] {
   --bg-page: #e3e9ee;
   --bg-app: #e9eff4;
+  --side-menu-surface: rgba(240, 245, 250, 0.95);
   --bg-stage-top: #ecf2f7;
   --bg-stage-bottom: #d6e0e8;
   --stage-shade-top: rgba(32, 60, 84, 0.1);
@@ -192,6 +195,7 @@ html.font-serif {
 :root[data-theme="ink"] {
   --bg-page: #1d2124;
   --bg-app: #262b2f;
+  --side-menu-surface: rgba(43, 48, 53, 0.96);
   --bg-stage-top: #2b3035;
   --bg-stage-bottom: #1c2024;
   --stage-shade-top: rgba(0, 0, 0, 0.32);

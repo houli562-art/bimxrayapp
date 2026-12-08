@@ -119,12 +119,12 @@ button {
   box-shadow: var(--shadow-app);
 }
 
-/* 主页面整张纸;左侧面板打开时向内倾斜 */
+/* 主页面整张纸;左侧面板打开时左边向内倾斜 */
 .app-page {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  transform-origin: left center;
+  transform-origin: right center;
   transition: transform 420ms var(--motion-spring);
   will-change: transform;
   backface-visibility: hidden;
@@ -142,7 +142,7 @@ button {
 }
 
 .app.is-menu-open .app-page {
-  transform: perspective(1200px) rotateY(7deg) scale(0.97) translateX(8px);
+  transform: perspective(1200px) rotateY(-7deg) scale(0.97);
 }
 
 .app.is-menu-open .app-page::after {
@@ -241,6 +241,7 @@ button {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+  text-align: right;
 }
 
 .project-name b {
@@ -297,6 +298,7 @@ button {
 }
 
 .top-actions {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -387,6 +389,7 @@ button {
   flex-direction: column;
   padding: calc(var(--safe-top) + 18px) 0 calc(var(--safe-bottom) + 16px);
   border-radius: 0 var(--radius-app) var(--radius-app) 0;
+  background: var(--side-menu-surface);
   transform: translateX(-100%);
   transition: transform 340ms var(--motion-spring);
 }
