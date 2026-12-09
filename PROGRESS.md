@@ -68,6 +68,7 @@
   - 2026-12-08 精细等级图标再缩到 12 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
   - 2026-12-08 按反馈继续缩到 10 px。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
   - 2026-12-08 图标改成 11 px(1em),让它和「精细等级」文字的高度接近。`npm run build` 通过(JS 613 KB / gzip 157 KB)。
+  - 2026-12-09 按反馈把精细等级前面的图标再缩小到 9 px(仍用 1em),只改这一个图标,顶栏 X 光 / 剖切保持 20 px。`npm run build` 通过(JS 612.80 KB / gzip 156.90 KB, CSS 36.49 KB / gzip 7.73 KB)。
 
 ## Part 2:模型和数据(plan/part2-model.md)
 - [x] 2.1 模型来源说明和数据格式文档 — 结果:新增 `docs/模型来源说明.md` 和 `docs/数据格式.md`;来源说明写清老师脱敏真实模型 / 网上免费样板 / 自制教学样板的优先顺序、许可证判断、脱敏要求和空白使用记录表;数据格式写清 `mep-rules.json` 的顶层字段、单条管线字段、空值规则、施工提示优先级和完整示例,示例里的 JSON 已用 Node 解析校验通过。当前页面仍用教学样板和 `sample-briefing.json` / `zones.json`,**还没有读 `mep-rules.json`**,文档里已写明。`npm run build` 通过(JS 612.80 KB / gzip 156.90 KB, CSS 36.49 KB / gzip 7.73 KB)。
