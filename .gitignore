@@ -10,3 +10,6 @@ public/fonts/chiron/chiron.css
 public/fonts/chiron/LICENSE.md
 public/fonts/trw/trw.css
 public/fonts/trw/LICENSE.md
+
+# 源模型文件(体积大;按 docs/模型来源说明.md 重新下载;转换产物在 public/models/)
+/models/
