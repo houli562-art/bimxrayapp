@@ -1329,7 +1329,7 @@ body.is-roaming {
 
 .health-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 18px 0 0;
   border-top: 1px solid var(--line-soft);
   border-bottom: 1px solid var(--line-soft);
@@ -1410,6 +1410,31 @@ body.is-roaming {
   line-height: 1.65;
 }
 
+.health-collision-item {
+  padding: 0;
+}
+
+.health-collision {
+  display: block;
+  width: 100%;
+  padding: 10px 0 11px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.health-collision:active {
+  opacity: 0.6;
+}
+
+.health-collision .health-action-hint {
+  color: var(--text-faint);
+}
+
 .about-export-status {
   min-height: 18px;
   margin: 8px 0 0;
@@ -1467,6 +1492,20 @@ body.is-roaming {
 .about-print-sheet .about-list,
 .about-print-sheet .about-item {
   border-color: #dddddd;
+}
+
+.about-print-sheet .health-collision-item {
+  padding: 10px 0 11px;
+}
+
+.about-print-sheet .health-collision {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 /* 教学样板的标注放在视角按钮上方,不占中间视野 */

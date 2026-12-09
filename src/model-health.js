@@ -1,6 +1,6 @@
 /**
- * 模型体检:只做命名、低净高、缺失属性三类检查。
- * 不生成管径、标高、材质,也不做碰撞判断。
+ * 模型体检:命名、低净高、缺失属性,以及不同系统管线之间的疑似碰撞。
+ * 碰撞只比轴对齐包围盒,是粗算;不生成管径、标高、材质。
  */
 
 export const DEFAULT_LOW_CLEARANCE = 2.2;
@@ -84,5 +84,37 @@ export function buildModelHealth(records, threshold = DEFAULT_LOW_CLEARANCE) {
       byField,
       items: missing,
     },
+  };
+}
+
+/* ---------- 疑似碰撞:轴对齐包围盒粗算 ---------- */
+
+// 两个盒子相距小于这个值也算“贴着”,一并报出来,避免漏掉擦边的情况
+export const COLLISION_TOLERANCE = 0.02;
+
+function overlapLength(minA, maxA, minB, maxB, tolerance) {
+  return Math.min(maxA, maxB) - Math.max(minA, minB) + tolerance;
+}
+
+/**
+ * 两个轴对齐盒子是否相交或贴得很近。
+ * 返回重叠量、中心点和粗略体积;不相交返回 null。
+ */
+export function segmentOverlap(a, b, tolerance = COLLISION_TOLERANCE) {
+  if (!a?.min || !a?.max || !b?.min || !b?.max) return null;
+
+  const dx = overlapLength(a.min[0], a.max[0], b.min[0], b.max[0], tolerance);
+  const dy = overlapLength(a.min[1], a.max[1], b.min[1], b.max[1], tolerance);
+  const dz = overlapLength(a.min[2], a.max[2], b.min[2], b.max[2], tolerance);
+  if (dx < 0 || dy < 0 || dz < 0) return null;
+
+  return {
+    size: [dx, dy, dz],
+    volume: Math.max(0, dx) * Math.max(0, dy) * Math.max(0, dz),
+    center: [
+      (Math.max(a.min[0], b.min[0]) + Math.min(a.max[0], b.max[0])) / 2,
+      (Math.max(a.min[1], b.min[1]) + Math.min(a.max[1], b.max[1])) / 2,
+      (Math.max(a.min[2], b.min[2]) + Math.min(a.max[2], b.max[2])) / 2,
+    ],
   };
 }

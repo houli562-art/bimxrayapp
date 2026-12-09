@@ -700,6 +700,96 @@ export function initViewer(container) {
     if (Number.isFinite(value)) lowClearanceLimit = value;
   }
 
+  /* ---------- 疑似碰撞:把长管线切成小段,再交给 model-health 比较 ---------- */
+
+  const COLLISION_SEGMENT_LENGTH = 0.8;
+  let collisionPipesCache = null;
+  let focusFlight = null;
+
+  function collisionSegments(mesh) {
+    const geometry = mesh.geometry;
+    if (!geometry) return [];
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const local = geometry.boundingBox;
+    if (!local) return [];
+
+    const size = new THREE.Vector3();
+    local.getSize(size);
+    const axis = size.x >= size.y && size.x >= size.z
+      ? 'x'
+      : (size.y >= size.z ? 'y' : 'z');
+    const length = size[axis];
+    if (!(length > 0)) return [];
+
+    // 沿着最长的轴切段;斜管整体包围盒很大,切段后误报会少很多
+    const count = Math.max(1, Math.min(32, Math.ceil(length / COLLISION_SEGMENT_LENGTH)));
+    mesh.updateWorldMatrix(true, false);
+
+    const segments = [];
+    const point = new THREE.Vector3();
+    for (let i = 0; i < count; i += 1) {
+      const segment = local.clone();
+      segment.min[axis] = local.min[axis] + (length * i) / count;
+      segment.max[axis] = local.min[axis] + (length * (i + 1)) / count;
+
+      const world = new THREE.Box3();
+      for (let xi = 0; xi < 2; xi += 1) {
+        for (let yi = 0; yi < 2; yi += 1) {
+          for (let zi = 0; zi < 2; zi += 1) {
+            point.set(
+              xi ? segment.max.x : segment.min.x,
+              yi ? segment.max.y : segment.min.y,
+              zi ? segment.max.z : segment.min.z,
+            );
+            point.applyMatrix4(mesh.matrixWorld);
+            world.expandByPoint(point);
+          }
+        }
+      }
+
+      segments.push({ min: world.min.toArray(), max: world.max.toArray() });
+    }
+
+    return segments;
+  }
+
+  function getCollisionPipes() {
+    if (collisionPipesCache) return collisionPipesCache;
+    collisionPipesCache = pipePickables.map((mesh) => ({
+      id: mesh.uuid,
+      name: mesh.userData.pipeInfo?.name || '',
+      system: mesh.userData.pipeInfo?.system || '',
+      zoneId: mesh.userData.zoneId || null,
+      segments: collisionSegments(mesh),
+    }));
+    return collisionPipesCache;
+  }
+
+  // 从体检报告点一条疑似碰撞:选中对应管线,相机平滑飞到碰撞点
+  function focusOnCollision(pipeId, point) {
+    const mesh = pipePickables.find((item) => item.uuid === pipeId);
+    if (mesh) selectMesh(mesh, mesh.userData.pipeInfo || {});
+    if (!Array.isArray(point) || point.length < 3) return;
+    if (point.some((value) => !Number.isFinite(value))) return;
+
+    const target = new THREE.Vector3(point[0], point[1], point[2]);
+    const direction = camera.position.clone().sub(controls.target);
+    if (direction.lengthSq() < 1e-6) direction.set(0.6, 0.5, 0.8);
+    direction.normalize();
+
+    const toPos = target.clone().addScaledVector(direction, 3.6);
+    toPos.y = Math.max(toPos.y, floorTop + 1.1);
+
+    focusFlight = {
+      start: performance.now(),
+      duration: 650,
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      toPos,
+      toTarget: target,
+    };
+  }
+
   function emitPick(detail) {
     container.dispatchEvent(new CustomEvent('pipepick', { detail }));
   }
@@ -762,6 +852,7 @@ export function initViewer(container) {
   let tapTime = 0;
 
   renderer.domElement.addEventListener('pointerdown', (event) => {
+    focusFlight = null;
     if (roamOn || !event.isPrimary) {
       tapPointer = null;
       return;
@@ -916,7 +1007,16 @@ export function initViewer(container) {
     }
 
     if (roamOn) updateRoam(dt);
-    else controls.update();
+    else {
+      controls.update();
+      if (focusFlight) {
+        const t = Math.min(1, (performance.now() - focusFlight.start) / focusFlight.duration);
+        const eased = 1 - (1 - t) ** 3;
+        camera.position.lerpVectors(focusFlight.fromPos, focusFlight.toPos, eased);
+        controls.target.lerpVectors(focusFlight.fromTarget, focusFlight.toTarget, eased);
+        if (t >= 1) focusFlight = null;
+      }
+    }
 
     renderer.render(scene, camera);
   }
@@ -956,6 +1056,8 @@ export function initViewer(container) {
     clearSelection,
     setLowClearanceLimit,
     getPipeRecords,
+    getCollisionPipes,
+    focusOnCollision,
     sectionLimits,
   };
 }

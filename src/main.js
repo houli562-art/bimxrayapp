@@ -3,7 +3,11 @@ import './app.css';
 import briefingSample from './sample-briefing.json';
 import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
 import { initViewer } from './viewer.js';
-import { buildModelHealth, DEFAULT_LOW_CLEARANCE } from './model-health.js';
+import {
+  buildModelHealth,
+  DEFAULT_LOW_CLEARANCE,
+  segmentOverlap,
+} from './model-health.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -105,12 +109,17 @@ const healthSummary = document.querySelector('#health-summary');
 const healthTotal = document.querySelector('#health-total');
 const healthLowCount = document.querySelector('#health-low-count');
 const healthMissingCount = document.querySelector('#health-missing-count');
+const healthCollisionCount = document.querySelector('#health-collision-count');
 const healthThreshold = document.querySelector('#health-threshold');
+const healthCollisionSummary = document.querySelector('#health-collision-summary');
+const healthCollisionList = document.querySelector('#health-collision-list');
 const healthNamingList = document.querySelector('#health-naming-list');
 const healthLowSummary = document.querySelector('#health-low-summary');
 const healthLowList = document.querySelector('#health-low-list');
 const healthMissingSummary = document.querySelector('#health-missing-summary');
 const healthMissingList = document.querySelector('#health-missing-list');
+const healthExport = document.querySelector('#health-export');
+const healthExportStatus = document.querySelector('#health-export-status');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -129,6 +138,9 @@ const GLASS_DEFAULTS = {
 
 let glassState = { ...GLASS_DEFAULTS };
 let lowClearanceLimit = DEFAULT_LOW_CLEARANCE;
+let collisionItems = [];
+let collisionState = 'idle'; // idle | busy | ready | error
+let collisionRun = 0;
 
 let viewer = null;
 let xrayOn = false;
@@ -710,6 +722,122 @@ function appendHealthItem(list, { title, meta, issue, value, alarm = false }) {
   list.append(item);
 }
 
+function yieldToUi() {
+  return new Promise((resolve) => window.setTimeout(resolve, 0));
+}
+
+async function loadCollisionItems() {
+  if (collisionState === 'busy' || collisionState === 'ready') return;
+  collisionState = 'busy';
+  renderCollisionSection(true);
+  const run = ++collisionRun;
+  // 先让画面把“正在检查”画出来,再开始切段和比较
+  await yieldToUi();
+  const pipes = viewer?.getCollisionPipes?.() || [];
+  const found = new Map();
+  let checked = 0;
+
+  try {
+    // 管线多的时候分批让出主线程,手机上不会一直转圈卡住
+    for (let i = 0; i < pipes.length; i += 1) {
+      const a = pipes[i];
+      if (!a?.segments?.length) continue;
+
+      for (let j = i + 1; j < pipes.length; j += 1) {
+        const b = pipes[j];
+        if (!b?.segments?.length) continue;
+        // 同一系统内部的弯头、三通、阀门是正常连接,不报
+        if (a.system && b.system && a.system === b.system) continue;
+
+        for (const segmentA of a.segments) {
+          for (const segmentB of b.segments) {
+            const overlap = segmentOverlap(segmentA, segmentB);
+            checked += 1;
+            if (overlap) {
+              const key = [a.id, b.id].sort().join('|');
+              const previous = found.get(key);
+              if (!previous || overlap.volume > previous.volume) {
+                found.set(key, { key, a, b, point: overlap.center, volume: overlap.volume });
+              }
+            }
+
+            if (checked % 300 === 0) {
+              await yieldToUi();
+              if (run !== collisionRun) return;
+            }
+          }
+        }
+      }
+    }
+
+    collisionItems = [...found.values()].sort((left, right) => right.volume - left.volume);
+    collisionState = 'ready';
+  } catch (error) {
+    console.warn('[collision] 疑似碰撞检查没有完成', error);
+    collisionState = 'error';
+  }
+
+  if (run === collisionRun && healthLayer && !healthLayer.hidden) renderHealthPage();
+}
+
+function renderCollisionSection(hasViewer) {
+  if (healthCollisionCount) {
+    if (!hasViewer) healthCollisionCount.textContent = '--';
+    else if (collisionState === 'ready') healthCollisionCount.textContent = String(collisionItems.length);
+    else healthCollisionCount.textContent = '…';
+  }
+
+  if (healthCollisionSummary) {
+    if (!hasViewer) {
+      healthCollisionSummary.textContent = '读不到模型，暂时不能检查碰撞。';
+    } else if (collisionState === 'busy') {
+      healthCollisionSummary.textContent = '正在检查，手机上可能要等几秒。';
+    } else if (collisionState === 'error') {
+      healthCollisionSummary.textContent = '这次没有检查完，返回后重新打开模型体检再试一次。';
+    } else if (collisionState !== 'ready') {
+      healthCollisionSummary.textContent = '还没有检查。';
+    } else if (collisionItems.length === 0) {
+      healthCollisionSummary.textContent = '没有发现不同系统管线之间的疑似碰撞。';
+    } else {
+      healthCollisionSummary.textContent =
+        `发现 ${collisionItems.length} 处。包围盒是粗算，贴着或相交都会报，全部是疑似，需要人工复核。`;
+    }
+  }
+
+  if (!healthCollisionList) return;
+  healthCollisionList.replaceChildren();
+  if (!hasViewer || collisionState !== 'ready' || collisionItems.length === 0) return;
+
+  for (const item of collisionItems) {
+    const listItem = document.createElement('li');
+    listItem.className = 'about-item health-item health-collision-item';
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'health-collision';
+    button.dataset.collisionKey = item.key;
+
+    const heading = document.createElement('h4');
+    const names = document.createElement('span');
+    names.textContent = `${item.a.name || '未命名管线'} × ${item.b.name || '未命名管线'}`;
+    const value = document.createElement('span');
+    value.className = 'health-value';
+    value.textContent = '疑似';
+    heading.append(names, value);
+
+    const meta = document.createElement('p');
+    meta.textContent = `${item.a.system || '资料里没有'} / ${item.b.system || '资料里没有'}`;
+
+    const hint = document.createElement('p');
+    hint.className = 'health-action-hint';
+    hint.textContent = '点一下在模型里定位';
+
+    button.append(heading, meta, hint);
+    listItem.append(button);
+    healthCollisionList.append(listItem);
+  }
+}
+
 function renderHealthPage() {
   if (!healthLayer) return;
 
@@ -725,6 +853,8 @@ function renderHealthPage() {
   if (healthMissingCount) {
     healthMissingCount.textContent = hasViewer ? String(report.missing.count) : '--';
   }
+  renderCollisionSection(hasViewer);
+  if (hasViewer && collisionState === 'idle') loadCollisionItems();
   if (healthThreshold) healthThreshold.textContent = `${report.threshold.toFixed(2)} m`;
 
   if (healthNamingList) {
@@ -828,6 +958,8 @@ function applyLowClearance(value, persist = true) {
 }
 
 function openHealthPage() {
+  setHealthExportStatus('');
+  if (collisionState === 'error') collisionState = 'idle';
   renderHealthPage();
   openPageLayer(healthLayer, healthPage, healthBack);
 }
@@ -889,26 +1021,16 @@ function buildAboutPrintSheet() {
   return sheet;
 }
 
-let aboutExportBusy = false;
+async function saveSheetAsPdf(sheet, filename) {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import('html2canvas'),
+    import('jspdf'),
+  ]);
 
-async function exportAboutPdf() {
-  if (aboutExportBusy) return;
-  aboutExportBusy = true;
-  if (aboutExport) aboutExport.disabled = true;
-  setAboutExportStatus('正在生成…');
+  if (document.fonts?.ready) await document.fonts.ready;
+  document.body.append(sheet);
 
-  let sheet;
   try {
-    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-      import('html2canvas'),
-      import('jspdf'),
-    ]);
-
-    if (document.fonts?.ready) await document.fonts.ready;
-
-    sheet = buildAboutPrintSheet();
-    document.body.append(sheet);
-
     const scale = 2;
     const sheetRect = sheet.getBoundingClientRect();
     // 记下每一节的起始位置,分页时尽量从节的缝隙切开,不把一段话拦腰截断。
@@ -963,7 +1085,24 @@ async function exportAboutPdf() {
       }
     }
 
-    pdf.save('透视筑检-项目说明.pdf');
+    pdf.save(filename);
+  } finally {
+    sheet.remove();
+  }
+}
+
+let aboutExportBusy = false;
+
+async function exportAboutPdf() {
+  if (aboutExportBusy) return;
+  aboutExportBusy = true;
+  if (aboutExport) aboutExport.disabled = true;
+  setAboutExportStatus('正在生成…');
+
+  let sheet;
+  try {
+    sheet = buildAboutPrintSheet();
+    await saveSheetAsPdf(sheet, '透视筑检-项目说明.pdf');
     setAboutExportStatus('已导出');
   } catch (error) {
     console.error('[pdf] 导出失败', error);
@@ -973,6 +1112,63 @@ async function exportAboutPdf() {
     aboutExportBusy = false;
     if (aboutExport) aboutExport.disabled = false;
     window.setTimeout(() => setAboutExportStatus(''), 2500);
+  }
+}
+
+function buildHealthPrintSheet() {
+  const sheet = document.createElement('div');
+  sheet.className = 'about-print-sheet';
+  sheet.setAttribute('aria-hidden', 'true');
+
+  const heading = document.createElement('h1');
+  heading.textContent = '模型体检报告';
+  const subtitle = document.createElement('p');
+  subtitle.className = 'about-print-sub';
+  const date = new Date().toLocaleDateString('zh-CN');
+  subtitle.textContent = `透视筑检 · ${date} · 结果需人工复核`;
+  sheet.append(heading, subtitle);
+
+  const source = healthLayer?.querySelector('.page-body');
+  if (source) {
+    const clone = source.cloneNode(true);
+    clone.querySelector('.about-export')?.remove();
+    // 纸上看不到“点一下”,提示行去掉
+    clone.querySelectorAll('.health-action-hint').forEach((hint) => hint.remove());
+    sheet.append(...clone.childNodes);
+  }
+  return sheet;
+}
+
+function setHealthExportStatus(text) {
+  if (healthExportStatus) healthExportStatus.textContent = text || '';
+}
+
+let healthExportBusy = false;
+
+async function exportHealthPdf() {
+  if (healthExportBusy) return;
+  if (collisionState === 'busy') {
+    setHealthExportStatus('等碰撞检查完再导出。');
+    return;
+  }
+
+  healthExportBusy = true;
+  if (healthExport) healthExport.disabled = true;
+  setHealthExportStatus('正在生成…');
+
+  let sheet;
+  try {
+    sheet = buildHealthPrintSheet();
+    await saveSheetAsPdf(sheet, '透视筑检-模型体检.pdf');
+    setHealthExportStatus('已导出');
+  } catch (error) {
+    console.error('[pdf] 模型体检导出失败', error);
+    setHealthExportStatus('导出失败，请再试一次。');
+  } finally {
+    sheet?.remove();
+    healthExportBusy = false;
+    if (healthExport) healthExport.disabled = false;
+    window.setTimeout(() => setHealthExportStatus(''), 2500);
   }
 }
 
@@ -1009,6 +1205,15 @@ healthEntry?.addEventListener('click', () => {
   openHealthPage();
 });
 healthBack?.addEventListener('click', closeHealthPage);
+healthExport?.addEventListener('click', exportHealthPdf);
+healthCollisionList?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-collision-key]');
+  if (!button) return;
+  const item = collisionItems.find((entry) => entry.key === button.dataset.collisionKey);
+  if (!item) return;
+  closeHealthPage();
+  viewer?.focusOnCollision?.(item.a.id, item.point);
+});
 lowClearanceRange?.addEventListener('input', () => {
   applyLowClearance(Number(lowClearanceRange.value));
 });

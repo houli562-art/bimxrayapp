@@ -540,7 +540,7 @@
               </li>
               <li class="about-item">
                 <h4>模型体检</h4>
-                <p>左侧面板打开「模型体检」，看命名、低净高和缺失属性；低净高报警线可在设置里改。</p>
+                <p>左侧面板打开「模型体检」，看命名、低净高、疑似碰撞和缺失属性；点疑似碰撞会在模型里定位；报告可导出 PDF。</p>
               </li>
               <li class="about-item">
                 <h4>设置</h4>
@@ -563,7 +563,7 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro">当前检查的是教学样板，不是真实项目。只检查命名、低净高和缺失属性；不检查碰撞，也不生成管径、标高。结果需要人工复核。</p>
+          <p class="about-intro">当前检查的是教学样板，不是真实项目。只检查命名、低净高、缺失属性和不同系统管线之间的疑似碰撞；碰撞用包围盒粗算，不做精确判断，结果都要人工复核；不生成管径、标高。</p>
 
           <dl class="health-summary">
             <div class="health-stat">
@@ -575,12 +575,22 @@
               <dd id="health-low-count">--</dd>
             </div>
             <div class="health-stat">
+              <dt>疑似碰撞</dt>
+              <dd id="health-collision-count">--</dd>
+            </div>
+            <div class="health-stat">
               <dt>缺失属性</dt>
               <dd id="health-missing-count">--</dd>
             </div>
           </dl>
 
           <p class="health-threshold">低净高报警线 <b id="health-threshold">2.20 m</b>，可在设置 → 检查设置里改。</p>
+
+          <section class="about-section" aria-labelledby="health-collision-title">
+            <h3 class="about-section-title" id="health-collision-title">疑似碰撞</h3>
+            <p class="health-note" id="health-collision-summary"></p>
+            <ul class="about-list health-list" id="health-collision-list"></ul>
+          </section>
 
           <section class="about-section" aria-labelledby="health-naming-title">
             <h3 class="about-section-title" id="health-naming-title">命名检查</h3>
@@ -598,6 +608,14 @@
             <p class="health-note" id="health-missing-summary"></p>
             <ul class="about-list health-list" id="health-missing-list"></ul>
           </section>
+
+          <div class="about-export">
+            <button class="page-action" id="health-export" type="button">
+              <span data-icon="file-down" aria-hidden="true"></span>
+              <span>导出 PDF</span>
+            </button>
+            <p class="about-export-status" id="health-export-status" aria-live="polite"></p>
+          </div>
         </div>
       </section>
     </div>
