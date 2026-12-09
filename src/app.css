@@ -466,6 +466,10 @@ button {
   height: 1em;
 }
 
+.side-menu-major-icon.is-large {
+  font-size: 18px;
+}
+
 .side-menu-major-label {
   flex: 1 1 auto;
   font-size: 14px;
@@ -1319,6 +1323,91 @@ body.is-roaming {
 .about-export {
   margin-top: 28px;
   text-align: center;
+}
+
+/* ---------- 模型体检页 ---------- */
+
+.health-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 18px 0 0;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.health-stat {
+  min-width: 0;
+  padding: 12px 0 13px;
+}
+
+.health-stat + .health-stat {
+  padding-left: 14px;
+  border-left: 1px solid var(--line-soft);
+}
+
+.health-stat dt {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+
+.health-stat dd {
+  margin: 4px 0 0;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.health-stat dd.is-alarm {
+  color: var(--accent-alarm);
+}
+
+.health-threshold {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.health-threshold b {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.health-note {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.health-item h4 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.health-value {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.health-value.is-alarm {
+  color: var(--accent-alarm);
+}
+
+.health-empty {
+  padding: 10px 0 11px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.65;
 }
 
 .about-export-status {

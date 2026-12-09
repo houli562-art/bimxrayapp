@@ -3,6 +3,7 @@ import './app.css';
 import briefingSample from './sample-briefing.json';
 import { initLiquidGlass, refreshLiquidGlassTheme } from './liquid-glass.js';
 import { initViewer } from './viewer.js';
+import { buildModelHealth, DEFAULT_LOW_CLEARANCE } from './model-health.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -49,8 +50,12 @@ const themeMeta = document.querySelector('meta[name="theme-color"]');
 const sheetTitle = document.querySelector('#sheet-title');
 const settingsMenuView = document.querySelector('[data-settings-view="menu"]');
 const appearanceView = document.querySelector('[data-settings-view="appearance"]');
-const appearanceBack = document.querySelector('[data-appearance-back]');
+const healthSettingsView = document.querySelector('[data-settings-view="health"]');
+const settingsBack = document.querySelector('[data-settings-back]');
 const appearanceEntry = document.querySelector('[data-open-appearance]');
+const healthSettingsEntry = document.querySelector('[data-open-health-settings]');
+const lowClearanceRange = document.querySelector('#low-clearance-range');
+const lowClearanceOutput = document.querySelector('#low-clearance-output');
 const viewerHost = document.querySelector('#viewer');
 const pipeCard = document.querySelector('#pipe-card');
 const pipeClose = document.querySelector('#pipe-close');
@@ -92,9 +97,28 @@ const manualPage = manualLayer?.querySelector('.page');
 const manualBack = document.querySelector('#manual-back');
 const manualEntry = document.querySelector('[data-open-manual]');
 
+const healthLayer = document.querySelector('#health-layer');
+const healthPage = healthLayer?.querySelector('.page');
+const healthBack = document.querySelector('#health-back');
+const healthEntry = document.querySelector('#health-entry');
+const healthSummary = document.querySelector('#health-summary');
+const healthTotal = document.querySelector('#health-total');
+const healthLowCount = document.querySelector('#health-low-count');
+const healthMissingCount = document.querySelector('#health-missing-count');
+const healthThreshold = document.querySelector('#health-threshold');
+const healthNamingList = document.querySelector('#health-naming-list');
+const healthLowSummary = document.querySelector('#health-low-summary');
+const healthLowList = document.querySelector('#health-low-list');
+const healthMissingSummary = document.querySelector('#health-missing-summary');
+const healthMissingList = document.querySelector('#health-missing-list');
+
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
 const GLASS_KEY = 'bimxray-glass';
+const LOW_CLEARANCE_KEY = 'bimxray-low-clearance';
+const LOW_CLEARANCE_MIN = 1.8;
+const LOW_CLEARANCE_MAX = 3;
+const LOW_CLEARANCE_STEP = 0.05;
 
 const GLASS_DEFAULTS = {
   frostOpacity: 0.8,
@@ -104,6 +128,7 @@ const GLASS_DEFAULTS = {
 };
 
 let glassState = { ...GLASS_DEFAULTS };
+let lowClearanceLimit = DEFAULT_LOW_CLEARANCE;
 
 let viewer = null;
 let xrayOn = false;
@@ -457,6 +482,7 @@ async function loadZones() {
     if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = false;
     if (zoneFilterNote) zoneFilterNote.hidden = true;
     setZoneFilter('all');
+    if (healthLayer && !healthLayer.hidden) renderHealthPage();
   } catch (error) {
     // 没有区域数据时只提示,不报错,也不影响模型原来的显示
     console.warn('[zones] 尚未设置区域', error);
@@ -610,6 +636,204 @@ function renderBriefingPage(detail) {
 
   renderBriefingRules(detail.system);
   if (briefingState) briefingState.textContent = briefingSample.status || '资料里没有';
+}
+
+function normalizeLowClearance(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return DEFAULT_LOW_CLEARANCE;
+  const clamped = Math.min(LOW_CLEARANCE_MAX, Math.max(LOW_CLEARANCE_MIN, number));
+  return Number((Math.round(clamped / LOW_CLEARANCE_STEP) * LOW_CLEARANCE_STEP).toFixed(2));
+}
+
+function readLowClearance() {
+  try {
+    const raw = localStorage.getItem(LOW_CLEARANCE_KEY);
+    if (raw === null) return DEFAULT_LOW_CLEARANCE;
+    return normalizeLowClearance(raw);
+  } catch (error) {
+    return DEFAULT_LOW_CLEARANCE;
+  }
+}
+
+function refreshSelectedPipeThreshold() {
+  if (!selectedPipeDetail) return;
+  const clearance = selectedPipeDetail.clearance;
+  selectedPipeDetail = {
+    ...selectedPipeDetail,
+    low: Number.isFinite(clearance) && clearance < lowClearanceLimit,
+    lowLimit: lowClearanceLimit,
+  };
+  if (pipeCard && !pipeCard.hidden) renderPipeCard(selectedPipeDetail);
+  if (briefingLayer && !briefingLayer.hidden) renderBriefingPage(selectedPipeDetail);
+}
+
+function zoneName(zoneId) {
+  if (!zoneId) return '';
+  const zone = zonesData?.zones?.find((item) => item.id === zoneId);
+  return zone?.name || '';
+}
+
+function appendHealthEmpty(list, text) {
+  if (!list) return;
+  const item = document.createElement('li');
+  item.className = 'health-empty';
+  item.textContent = text;
+  list.append(item);
+}
+
+function appendHealthItem(list, { title, meta, issue, value, alarm = false }) {
+  if (!list) return;
+  const item = document.createElement('li');
+  item.className = 'about-item health-item';
+
+  const heading = document.createElement('h4');
+  heading.textContent = title;
+  if (value) {
+    const amount = document.createElement('span');
+    amount.className = alarm ? 'health-value is-alarm' : 'health-value';
+    amount.textContent = value;
+    heading.append(amount);
+  }
+  item.append(heading);
+
+  const detail = document.createElement('p');
+  detail.textContent = meta;
+  item.append(detail);
+
+  if (issue) {
+    const note = document.createElement('p');
+    note.className = 'health-issue';
+    note.textContent = issue;
+    item.append(note);
+  }
+
+  list.append(item);
+}
+
+function renderHealthPage() {
+  if (!healthLayer) return;
+
+  const records = viewer?.getPipeRecords?.() || [];
+  const report = buildModelHealth(records, lowClearanceLimit);
+  const hasViewer = Boolean(viewer?.getPipeRecords);
+
+  if (healthTotal) healthTotal.textContent = hasViewer ? String(report.total) : '--';
+  if (healthLowCount) {
+    healthLowCount.textContent = hasViewer ? String(report.lowClearance.count) : '--';
+    healthLowCount.classList.toggle('is-alarm', hasViewer && report.lowClearance.count > 0);
+  }
+  if (healthMissingCount) {
+    healthMissingCount.textContent = hasViewer ? String(report.missing.count) : '--';
+  }
+  if (healthThreshold) healthThreshold.textContent = `${report.threshold.toFixed(2)} m`;
+
+  if (healthNamingList) {
+    healthNamingList.replaceChildren();
+    if (!hasViewer) {
+      appendHealthEmpty(healthNamingList, '这台设备不支持 3D 预览，读不到构件。');
+    } else if (report.naming.count === 0) {
+      appendHealthEmpty(healthNamingList, '所有构件的名称和系统都能识别。');
+    } else {
+      for (const item of report.naming.items) {
+        appendHealthItem(healthNamingList, {
+          title: item.record.name || '未命名管线',
+          meta: `系统：${item.record.system || '资料里没有'} · 类型：${item.record.type || '资料里没有'}`,
+          issue: `问题：${item.issues.join('、')}`,
+        });
+      }
+    }
+  }
+
+  if (healthLowList) {
+    healthLowList.replaceChildren();
+    if (!hasViewer) {
+      appendHealthEmpty(healthLowList, '读不到模型，暂时不能检查净高。');
+    } else if (report.lowClearance.count > 0) {
+      for (const item of report.lowClearance.items) {
+        const zone = zoneName(item.record.zoneId);
+        appendHealthItem(healthLowList, {
+          title: item.record.name || '未命名管线',
+          meta: [item.record.system || '资料里没有', zone].filter(Boolean).join(' · '),
+          issue: `低于 ${report.threshold.toFixed(2)} m`,
+          value: `${item.clearance.toFixed(2)} m`,
+          alarm: true,
+        });
+      }
+    }
+  }
+
+  if (healthLowSummary) {
+    if (!hasViewer) healthLowSummary.textContent = '';
+    else if (report.lowClearance.count === 0) {
+      healthLowSummary.textContent = `没有低于 ${report.threshold.toFixed(2)} m 的点位。`;
+    } else {
+      const lowest = report.lowClearance.items[0].clearance;
+      healthLowSummary.textContent =
+        `共 ${report.lowClearance.count} 处，最低 ${lowest.toFixed(2)} m。`;
+    }
+  }
+
+  if (healthMissingList) {
+    healthMissingList.replaceChildren();
+    if (!hasViewer) {
+      appendHealthEmpty(healthMissingList, '读不到模型，暂时不能检查属性。');
+    } else if (report.missing.count > 0) {
+      for (const item of report.missing.items) {
+        appendHealthItem(healthMissingList, {
+          title: item.record.name || '未命名管线',
+          meta: `系统：${item.record.system || '资料里没有'} · 类型：${item.record.type || '资料里没有'}`,
+          issue: `缺：${item.fields.join('、')}`,
+        });
+      }
+    }
+  }
+
+  if (healthMissingSummary) {
+    if (!hasViewer) {
+      healthMissingSummary.textContent = '';
+    } else {
+      const parts = Object.entries(report.missing.byField)
+        .map(([field, count]) => `${field} ${count} 根`);
+      healthMissingSummary.textContent = parts.length ? parts.join(' · ') : '没有缺失属性。';
+    }
+  }
+}
+
+function syncHealthSummary() {
+  if (!healthSummary) return;
+  if (!viewer?.getPipeRecords) {
+    healthSummary.textContent = '--';
+    return;
+  }
+  const report = buildModelHealth(viewer.getPipeRecords(), lowClearanceLimit);
+  healthSummary.textContent = `低净高 ${report.lowClearance.count}`;
+}
+
+function applyLowClearance(value, persist = true) {
+  lowClearanceLimit = normalizeLowClearance(value);
+
+  if (lowClearanceRange) lowClearanceRange.value = String(lowClearanceLimit);
+  if (lowClearanceOutput) lowClearanceOutput.textContent = `${lowClearanceLimit.toFixed(2)} m`;
+  viewer?.setLowClearanceLimit?.(lowClearanceLimit);
+
+  if (persist) {
+    try {
+      localStorage.setItem(LOW_CLEARANCE_KEY, String(lowClearanceLimit));
+    } catch (error) {}
+  }
+
+  refreshSelectedPipeThreshold();
+  syncHealthSummary();
+  if (healthLayer && !healthLayer.hidden) renderHealthPage();
+}
+
+function openHealthPage() {
+  renderHealthPage();
+  openPageLayer(healthLayer, healthPage, healthBack);
+}
+
+function closeHealthPage() {
+  closePageLayer(healthLayer, menuButton);
 }
 
 function openBriefingPage() {
@@ -779,6 +1003,15 @@ manualEntry?.addEventListener('click', () => {
   openManualPage();
 });
 manualBack?.addEventListener('click', closeManualPage);
+
+healthEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openHealthPage();
+});
+healthBack?.addEventListener('click', closeHealthPage);
+lowClearanceRange?.addEventListener('input', () => {
+  applyLowClearance(Number(lowClearanceRange.value));
+});
 
 /* ---------- 漫游摇杆 ---------- */
 
@@ -1151,11 +1384,16 @@ resetGlassButton?.addEventListener('click', () => {
 
 let closeTimer = 0;
 
+function hideSettingsSubviews() {
+  if (appearanceView) appearanceView.hidden = true;
+  if (healthSettingsView) healthSettingsView.hidden = true;
+}
+
 function showSettingsMenu() {
-  if (!settingsMenuView || !appearanceView) return;
+  if (!settingsMenuView) return;
   settingsMenuView.hidden = false;
-  appearanceView.hidden = true;
-  if (appearanceBack) appearanceBack.hidden = true;
+  hideSettingsSubviews();
+  if (settingsBack) settingsBack.hidden = true;
   if (sheetTitle) sheetTitle.textContent = '设置';
   const body = sheet?.querySelector('.sheet-body');
   if (body) body.scrollTop = 0;
@@ -1164,16 +1402,32 @@ function showSettingsMenu() {
 function showAppearance() {
   if (!settingsMenuView || !appearanceView) return;
   settingsMenuView.hidden = true;
+  hideSettingsSubviews();
   appearanceView.hidden = false;
-  if (appearanceBack) appearanceBack.hidden = false;
+  if (settingsBack) settingsBack.hidden = false;
   if (sheetTitle) sheetTitle.textContent = '外观与美化';
   const body = sheet?.querySelector('.sheet-body');
   if (body) body.scrollTop = 0;
-  appearanceBack?.focus({ preventScroll: true });
+  settingsBack?.focus({ preventScroll: true });
+}
+
+function showHealthSettings() {
+  if (!settingsMenuView || !healthSettingsView) return;
+  settingsMenuView.hidden = true;
+  hideSettingsSubviews();
+  healthSettingsView.hidden = false;
+  if (settingsBack) settingsBack.hidden = false;
+  if (sheetTitle) sheetTitle.textContent = '检查设置';
+  if (lowClearanceRange) lowClearanceRange.value = String(lowClearanceLimit);
+  if (lowClearanceOutput) lowClearanceOutput.textContent = `${lowClearanceLimit.toFixed(2)} m`;
+  const body = sheet?.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+  settingsBack?.focus({ preventScroll: true });
 }
 
 appearanceEntry?.addEventListener('click', showAppearance);
-appearanceBack?.addEventListener('click', showSettingsMenu);
+healthSettingsEntry?.addEventListener('click', showHealthSettings);
+settingsBack?.addEventListener('click', showSettingsMenu);
 
 function openSettings() {
   if (!settingsLayer) return;
@@ -1253,6 +1507,10 @@ document.addEventListener('keydown', (event) => {
     closeAboutPage();
     return;
   }
+  if (healthLayer && !healthLayer.hidden) {
+    closeHealthPage();
+    return;
+  }
   if (recordsLayer && !recordsLayer.hidden) {
     closeRecordsPage();
     return;
@@ -1293,6 +1551,8 @@ if (!viewer) {
   syncRoamViewUI();
   loadZones();
 }
+
+applyLowClearance(readLowClearance(), false);
 
 const THEMES = ['silver', 'warm', 'mist', 'ink'];
 const savedTheme = THEMES.includes(root.dataset.theme) ? root.dataset.theme : 'silver';

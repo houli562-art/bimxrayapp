@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DEFAULT_LOW_CLEARANCE } from './model-health.js';
 
 // 教学样板尺寸(米)。做大一点,漫游才有地方走。
 const ROOM = { width: 7, depth: 5.5, height: 3 };
@@ -629,8 +630,8 @@ export function initViewer(container) {
 
   /* ---------- 点选:读管线的类型 / 管径 / 标高 / 净高 ---------- */
 
-  // 净高报警线;和 plan/part2-model.md 的默认值保持一致
-  const LOW_CLEARANCE = 2.2;
+  // 净高报警线;默认值和 model-health.js 共用,可在设置里改
+  let lowClearanceLimit = DEFAULT_LOW_CLEARANCE;
   const floorTop = new THREE.Box3().setFromObject(floor).max.y;
   // 不透光时,外壳会挡住后面的管线,先看外壳有没有更近的命中
   const SHELL_PICKS = [floor, backWall, leftWall, rightCurb, frontCurb];
@@ -652,22 +653,51 @@ export function initViewer(container) {
     selectionHelper = null;
   }
 
-  function measurePipe(mesh, info) {
+  function pipeType(mesh, name) {
+    if (mesh.geometry?.type === 'CylinderGeometry') return '圆管';
+    if (mesh.geometry?.type === 'SphereGeometry') return '管件';
+    if (name.includes('风管')) return '矩形风管';
+    if (name.includes('阀门')) return '阀门';
+    if (name.includes('接线盒')) return '接线盒';
+    if (mesh.geometry?.type === 'BoxGeometry') return '箱体';
+    return '其他';
+  }
+
+  function measurePipe(mesh, info = {}) {
     const box = new THREE.Box3().setFromObject(mesh);
     const center = box.getCenter(new THREE.Vector3());
-    const radius = mesh.geometry?.parameters?.radiusTop;
+    const params = mesh.geometry?.parameters || {};
+    const radius = params.radiusTop;
     const isCylinder = mesh.geometry?.type === 'CylinderGeometry' && Number.isFinite(radius);
+    const isBox = mesh.geometry?.type === 'BoxGeometry';
     const clearance = box.min.y - floorTop;
+    const type = pipeType(mesh, info.name || '');
+
     return {
+      id: mesh.uuid,
       name: info.name || '',
       system: info.system || '',
-      // 只有圆管能直接读出直径;方形风管、阀门、接线盒的资料里没有
+      type,
+      // 只有圆管能直接读出直径;矩形风管读宽高;管件、阀门、接线盒不强行要管径
       diameter: isCylinder ? radius * 2 : null,
+      width: isBox && Number.isFinite(params.width) ? params.width : null,
+      height: isBox && Number.isFinite(params.height) ? params.height : null,
+      material: info.material || null,
+      zoneId: mesh.userData.zoneId || null,
       elevation: center.y,
       clearance,
-      low: clearance < LOW_CLEARANCE,
-      lowLimit: LOW_CLEARANCE,
+      low: clearance < lowClearanceLimit,
+      lowLimit: lowClearanceLimit,
     };
+  }
+
+  // 模型体检要读全部管线,不受当前 A/B/C 筛选影响
+  function getPipeRecords() {
+    return pipePickables.map((mesh) => measurePipe(mesh, mesh.userData.pipeInfo || {}));
+  }
+
+  function setLowClearanceLimit(value) {
+    if (Number.isFinite(value)) lowClearanceLimit = value;
   }
 
   function emitPick(detail) {
@@ -924,6 +954,8 @@ export function initViewer(container) {
     setZoneLevels,
     setZoneFilter,
     clearSelection,
+    setLowClearanceLimit,
+    getPipeRecords,
     sectionLimits,
   };
 }

@@ -165,6 +165,14 @@
               <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
             </div>
           </section>
+          <section class="side-menu-group" aria-labelledby="side-menu-check-title">
+            <h2 class="side-menu-group-title" id="side-menu-check-title">检查</h2>
+            <button class="side-menu-major" id="health-entry" type="button">
+              <span class="side-menu-major-icon is-large" data-icon="clipboard" aria-hidden="true"></span>
+              <span class="side-menu-major-label">模型体检</span>
+              <span class="side-menu-major-value" id="health-summary">--</span>
+            </button>
+          </section>
         </div>
         <div class="side-menu-foot">
           <button class="side-menu-foot-item" type="button" data-open-about>
@@ -188,7 +196,7 @@
       <section class="sheet glass" data-liquid-glass role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
         <span class="sheet-handle" aria-hidden="true"></span>
         <div class="sheet-head">
-          <button class="sheet-back" type="button" data-appearance-back aria-label="返回设置" hidden>
+          <button class="sheet-back" type="button" data-settings-back aria-label="返回设置" hidden>
             <span data-icon="chevron-left" aria-hidden="true"></span>
           </button>
           <h2 class="sheet-title" id="sheet-title">设置</h2>
@@ -202,6 +210,11 @@
             <button class="settings-row" type="button" data-open-appearance>
               <span class="settings-row-icon" data-icon="palette" aria-hidden="true"></span>
               <span class="settings-row-label">外观与美化</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+            <button class="settings-row" type="button" data-open-health-settings>
+              <span class="settings-row-icon" data-icon="scan" aria-hidden="true"></span>
+              <span class="settings-row-label">检查设置</span>
               <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
             </button>
           </div>
@@ -277,6 +290,21 @@
             <button class="glass-reset" type="button" data-reset-glass>恢复玻璃默认值</button>
 
             <p class="sheet-note">主题只换底色和玻璃颜色,报警仍然只用红色。圆体和明朝第一次切换会下载字体,网络慢时要等一会儿;之后会缓存在手机里,也可以随时切回系统字体。玻璃的数值存在这台手机里,下次打开还记得。</p>
+          </section>
+          </div>
+
+          <div class="settings-sub" data-settings-view="health" hidden>
+          <section class="sheet-group" aria-label="检查设置">
+            <p class="sheet-label">低净高报警阈值</p>
+            <label class="glass-row">
+              <span class="glass-row-head">
+                <span>低于</span>
+                <output class="glass-value" id="low-clearance-output">2.20 m</output>
+              </span>
+              <input class="glass-range" id="low-clearance-range" type="range" min="1.8" max="3" step="0.05" value="2.2"
+                aria-label="低净高报警阈值">
+            </label>
+            <p class="sheet-note">默认 2.20 m。这个数只用来报警和体检，不是项目规范；改完会马上更新点选提示和模型体检，不改变模型数据。</p>
           </section>
           </div>
         </div>
@@ -511,10 +539,64 @@
                 <p>说明精细建模谁来做、成本怎么付，以及常见返工场景和评估问题，可导出 PDF。</p>
               </li>
               <li class="about-item">
+                <h4>模型体检</h4>
+                <p>左侧面板打开「模型体检」，看命名、低净高和缺失属性；低净高报警线可在设置里改。</p>
+              </li>
+              <li class="about-item">
                 <h4>设置</h4>
                 <p>换主题色、字体和毛玻璃效果。</p>
               </li>
             </ul>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="health-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="health-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="health-back" type="button" aria-label="返回模型">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="health-title">模型体检</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <p class="about-intro">当前检查的是教学样板，不是真实项目。只检查命名、低净高和缺失属性；不检查碰撞，也不生成管径、标高。结果需要人工复核。</p>
+
+          <dl class="health-summary">
+            <div class="health-stat">
+              <dt>管线</dt>
+              <dd id="health-total">--</dd>
+            </div>
+            <div class="health-stat">
+              <dt>低净高</dt>
+              <dd id="health-low-count">--</dd>
+            </div>
+            <div class="health-stat">
+              <dt>缺失属性</dt>
+              <dd id="health-missing-count">--</dd>
+            </div>
+          </dl>
+
+          <p class="health-threshold">低净高报警线 <b id="health-threshold">2.20 m</b>，可在设置 → 检查设置里改。</p>
+
+          <section class="about-section" aria-labelledby="health-naming-title">
+            <h3 class="about-section-title" id="health-naming-title">命名检查</h3>
+            <ul class="about-list health-list" id="health-naming-list"></ul>
+          </section>
+
+          <section class="about-section" aria-labelledby="health-low-title">
+            <h3 class="about-section-title" id="health-low-title">低净高点位</h3>
+            <p class="health-note" id="health-low-summary"></p>
+            <ul class="about-list health-list" id="health-low-list"></ul>
+          </section>
+
+          <section class="about-section" aria-labelledby="health-missing-title">
+            <h3 class="about-section-title" id="health-missing-title">缺失属性</h3>
+            <p class="health-note" id="health-missing-summary"></p>
+            <ul class="about-list health-list" id="health-missing-list"></ul>
           </section>
         </div>
       </section>
