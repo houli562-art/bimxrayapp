@@ -56,6 +56,7 @@ export function buildModelHealth(records, threshold = DEFAULT_LOW_CLEARANCE) {
     .filter((item) => item.issues.length > 0);
 
   const lowClearance = rows
+    .filter((record) => record.clearanceRelevant !== false)
     .filter((record) => isNumber(record.clearance) && record.clearance < limit)
     .sort((a, b) => a.clearance - b.clearance)
     .map((record) => ({ record, clearance: record.clearance }));

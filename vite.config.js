@@ -16,6 +16,10 @@ import FileDown from 'lucide/dist/esm/icons/file-down.mjs';
 import Menu from 'lucide/dist/esm/icons/menu.mjs';
 import Layers from 'lucide/dist/esm/icons/layers.mjs';
 import BookOpen from 'lucide/dist/esm/icons/book-open.mjs';
+import Upload from 'lucide/dist/esm/icons/upload.mjs';
+import FolderOpen from 'lucide/dist/esm/icons/folder-open.mjs';
+import Package from 'lucide/dist/esm/icons/package.mjs';
+import RotateCcw from 'lucide/dist/esm/icons/rotate-ccw.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
 const ICONS = {
@@ -36,6 +40,10 @@ const ICONS = {
   menu: Menu,
   layers: Layers,
   'book-open': BookOpen,
+  upload: Upload,
+  'folder-open': FolderOpen,
+  package: Package,
+  'rotate-ccw': RotateCcw,
 };
 
 const SVG_ATTRS =

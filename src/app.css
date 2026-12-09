@@ -478,9 +478,13 @@ button {
 }
 
 .side-menu-major-value {
+  max-width: 48%;
+  overflow: hidden;
   color: var(--text-faint);
   font-size: 12px;
   letter-spacing: 0.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .side-menu-options[hidden] {
@@ -901,6 +905,19 @@ body.is-roaming {
   font-weight: 600;
 }
 
+.pipe-row-wide {
+  flex-wrap: wrap;
+}
+
+.pipe-row-wide dd {
+  flex-basis: 100%;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+}
+
 .pipe-alarm {
   display: block;
   margin-top: 1px;
@@ -1123,6 +1140,19 @@ body.is-roaming {
 .briefing-row dd .is-low {
   color: var(--accent-alarm);
   font-weight: 600;
+}
+
+.briefing-row-wide {
+  flex-wrap: wrap;
+}
+
+.briefing-row-wide dd {
+  flex-basis: 100%;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: left;
 }
 
 .briefing-rules {
@@ -1440,6 +1470,115 @@ body.is-roaming {
   margin: 8px 0 0;
   color: var(--text-faint);
   font-size: 11px;
+}
+
+/* ---------- 模型文件 ---------- */
+
+.import-current {
+  margin: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.import-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.import-row dt {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.import-row dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.import-attribution {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.import-progress {
+  margin-top: 16px;
+}
+
+.import-progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line-soft);
+}
+
+.import-progress-bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-muted);
+  transition: width 0.25s ease;
+}
+
+.import-progress.is-indeterminate .import-progress-bar {
+  animation: import-progress-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes import-progress-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.import-progress-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.import-error {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.import-note {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.import-error[hidden],
+.import-note[hidden],
+.import-attribution[hidden] {
+  display: none;
 }
 
 /* 导出 PDF 时用的白色排版页,放在屏幕外,不参与正常界面 */

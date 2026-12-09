@@ -12,7 +12,13 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DEFAULT_LOW_CLEARANCE } from './model-health.js';
+import {
+  deriveFloorLevels,
+  importedElementType,
+  pickFloorBelow,
+} from './model-import.js';
 
 // 教学样板尺寸(米)。做大一点,漫游才有地方走。
 const ROOM = { width: 7, depth: 5.5, height: 3 };
@@ -93,14 +99,21 @@ export function initViewer(container) {
   let xrayMix = 0;
   let xrayApplied = -1;
   let shellTransparent = false;
+  const sampleShellMaterials = [wallMaterial, floorMaterial];
+  let importedShellMaterials = [];
 
   function setShellTransparent(next) {
     if (next === shellTransparent) return;
     shellTransparent = next;
     // 外壳透明时关掉深度写入,否则透明墙还是会挡住后面的管线
-    for (const material of [wallMaterial, floorMaterial]) {
+    for (const material of sampleShellMaterials) {
       material.transparent = next;
       material.depthWrite = !next;
+      material.needsUpdate = true;
+    }
+    for (const material of importedShellMaterials) {
+      material.transparent = next ? true : material.userData.baseTransparent;
+      material.depthWrite = next ? false : material.userData.baseDepthWrite;
       material.needsUpdate = true;
     }
   }
@@ -109,6 +122,9 @@ export function initViewer(container) {
     wallMaterial.opacity = 1 + (XRAY_WALL_OPACITY - 1) * mix;
     floorMaterial.opacity = 1 + (XRAY_FLOOR_OPACITY - 1) * mix;
     edgeMaterial.opacity = EDGE_OPACITY + (XRAY_EDGE_OPACITY - EDGE_OPACITY) * mix;
+    for (const material of importedShellMaterials) {
+      material.opacity = material.userData.baseOpacity * (1 - mix * 0.84);
+    }
     setShellTransparent(mix > 0.001);
   }
 
@@ -326,6 +342,8 @@ export function initViewer(container) {
   }
 
   function setRoam(on) {
+    // 导入模型楼层和可走范围还没做,先不进漫游,免得走到墙里
+    if (on && imported) return;
     if (on === roamOn) return;
     roamOn = on;
     roamDragPointer = null;
@@ -521,6 +539,17 @@ export function initViewer(container) {
 
   scene.add(model);
 
+  // 导入的模型放在这里;为空时用上面的教学样板
+  let imported = null;
+
+  function activeGroup() {
+    return imported ? imported.group : model;
+  }
+
+  function activePickables() {
+    return imported ? imported.pickables : pipePickables;
+  }
+
   /* ---------- 精细等级筛选:按 zones.json 的 A / B / C 控制管线显示 ---------- */
 
   // B 级只做示意:在 A+B 模式下用半透明材质,全部模式下恢复模型原样
@@ -558,8 +587,9 @@ export function initViewer(container) {
   }
 
   function applyZoneFilter() {
-    for (const mesh of pipePickables) {
-      const visible = zoneLevelVisible(zoneLevelFor(mesh));
+    for (const mesh of activePickables()) {
+      // 导入的模型没有分区数据,全部显示,不按教学样板的分区去猜
+      const visible = imported ? true : zoneLevelVisible(zoneLevelFor(mesh));
       mesh.visible = visible;
 
       if (mesh.userData.ghostMaterial) {
@@ -580,6 +610,7 @@ export function initViewer(container) {
   }
 
   function setZoneLevels(zones) {
+    if (imported) return;
     const next = new Map();
     if (Array.isArray(zones)) {
       for (const zone of zones) {
@@ -593,52 +624,73 @@ export function initViewer(container) {
   }
 
   function setZoneFilter(mode) {
+    if (imported) {
+      zoneFilter = 'all';
+      applyZoneFilter();
+      return;
+    }
     zoneFilter = zoneLevels && (mode === 'a' || mode === 'ab') ? mode : 'all';
     applyZoneFilter();
   }
 
-  // 剖切范围按模型包围盒算,不再写死房间尺寸;以后换模型,重新初始化时会跟着变
-  const modelBounds = new THREE.Box3().setFromObject(model);
+  // 剖切范围按模型包围盒算,不再写死房间尺寸;导入新模型时原地更新
   const roundStep = (value) => Number((Math.round(value / 0.05) * 0.05).toFixed(2));
-  const sectionLimits = {
-    y: {
-      min: roundStep(modelBounds.min.y + 0.1),
-      max: roundStep(modelBounds.max.y),
-      step: 0.05,
-      initial: roundStep(modelBounds.max.y),
-      label: '高度',
-    },
-    x: {
-      min: roundStep(modelBounds.min.x),
-      max: roundStep(modelBounds.max.x),
-      step: 0.05,
-      initial: roundStep(
-        modelBounds.min.x + (modelBounds.max.x - modelBounds.min.x) * 0.72,
-      ),
-      label: '位置',
-    },
-    z: {
-      min: roundStep(modelBounds.min.z),
-      max: roundStep(modelBounds.max.z),
-      step: 0.05,
-      initial: roundStep(
-        modelBounds.min.z + (modelBounds.max.z - modelBounds.min.z) * 0.72,
-      ),
-      label: '位置',
-    },
-  };
+
+  function buildSectionLimits(bounds) {
+    return {
+      y: {
+        min: roundStep(bounds.min.y + 0.1),
+        max: roundStep(bounds.max.y),
+        step: 0.05,
+        initial: roundStep(bounds.max.y),
+        label: '高度',
+      },
+      x: {
+        min: roundStep(bounds.min.x),
+        max: roundStep(bounds.max.x),
+        step: 0.05,
+        initial: roundStep(
+          bounds.min.x + (bounds.max.x - bounds.min.x) * 0.72,
+        ),
+        label: '位置',
+      },
+      z: {
+        min: roundStep(bounds.min.z),
+        max: roundStep(bounds.max.z),
+        step: 0.05,
+        initial: roundStep(
+          bounds.min.z + (bounds.max.z - bounds.min.z) * 0.72,
+        ),
+        label: '位置',
+      },
+    };
+  }
+
+  const sampleBounds = new THREE.Box3().setFromObject(model);
+  const sectionLimits = buildSectionLimits(sampleBounds);
+
+  function updateSectionLimits(bounds) {
+    // 保持同一个对象,main.js 里拿到的引用不用换
+    Object.assign(sectionLimits, buildSectionLimits(bounds));
+  }
 
   /* ---------- 点选:读管线的类型 / 管径 / 标高 / 净高 ---------- */
 
   // 净高报警线;默认值和 model-health.js 共用,可在设置里改
   let lowClearanceLimit = DEFAULT_LOW_CLEARANCE;
-  const floorTop = new THREE.Box3().setFromObject(floor).max.y;
+  let floorTop = new THREE.Box3().setFromObject(floor).max.y;
   // 不透光时,外壳会挡住后面的管线,先看外壳有没有更近的命中
-  const SHELL_PICKS = [floor, backWall, leftWall, rightCurb, frontCurb];
-  const pipePickCandidates = pipePickables.map((mesh) => ({
-    mesh,
-    sphere: new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere()),
-  }));
+  const SAMPLE_SHELL_PICKS = [floor, backWall, leftWall, rightCurb, frontCurb];
+  let activeShellPicks = SAMPLE_SHELL_PICKS;
+
+  function buildPickCandidates() {
+    return activePickables().map((mesh) => ({
+      mesh,
+      sphere: new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere()),
+    }));
+  }
+
+  let pipePickCandidates = buildPickCandidates();
 
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
@@ -663,7 +715,64 @@ export function initViewer(container) {
     return '其他';
   }
 
+  function measureImported(object, element = {}) {
+    const box = object.userData.elementBox
+      ? object.userData.elementBox.clone()
+      : new THREE.Box3().setFromObject(object);
+    // 没有属性表时,GLB 的 extras 里可能还带着 ifcType,先拿来分类
+    const ifcType = element.ifcType || object.userData?.ifcType || '';
+    const type = importedElementType({ ...element, ifcType });
+    const floor = imported?.floors?.length
+      ? pickFloorBelow(imported.floors, box.min.y)
+      : null;
+    const clearance = floor === null ? null : box.min.y - floor;
+    const diameter = Number.isFinite(element.diameter) ? element.diameter : null;
+    const geometryDiameter = type === '圆管' && Number.isFinite(element.geometryMinExtent)
+      ? element.geometryMinExtent
+      : null;
+    // 低于楼层顶面的构件(穿过楼板、埋在找平层里)不算净高不足;
+    // 竖向立管的最低点在楼面;离楼面不到 0.3 m 的贴地构件也不算“净高”
+    const size = box.getSize(new THREE.Vector3());
+    const vertical = size.y > Math.max(size.x, size.z) * 1.5;
+    const clearanceRelevant = (type === '圆管' || type === '矩形风管')
+      && clearance !== null
+      && clearance >= 0.3
+      && !vertical;
+
+    return {
+      id: object.uuid,
+      name: element.name || object.userData.name || object.name || '',
+      system: element.system || '',
+      type,
+      // 资料里的管径和几何量出的分开存,界面上两个都显示,不替用户挑
+      diameter,
+      geometryDiameter,
+      width: Number.isFinite(element.width) ? element.width : null,
+      height: Number.isFinite(element.height) ? element.height : null,
+      material: element.material || null,
+      zoneId: null,
+      elevation: Number.isFinite(element.elevation) ? element.elevation : null,
+      geometryElevation: Number.isFinite(element.geometryCenterElevation)
+        ? element.geometryCenterElevation
+        : null,
+      conflicts: Array.isArray(element.conflicts) ? element.conflicts : [],
+      ifcType: ifcType || null,
+      storey: element.storey || null,
+      floorTop: floor,
+      clearance,
+      // 只有圆管和矩形风管算净高;末端、阀门、设备贴着地面,不该算低净高
+      clearanceRelevant,
+      low: clearanceRelevant && clearance < lowClearanceLimit,
+      lowLimit: lowClearanceLimit,
+      imported: true,
+    };
+  }
+
   function measurePipe(mesh, info = {}) {
+    if (mesh.userData.importedElement) {
+      return measureImported(mesh, mesh.userData.elementRecord || {});
+    }
+
     const box = new THREE.Box3().setFromObject(mesh);
     const center = box.getCenter(new THREE.Vector3());
     const params = mesh.geometry?.parameters || {};
@@ -693,7 +802,7 @@ export function initViewer(container) {
 
   // 模型体检要读全部管线,不受当前 A/B/C 筛选影响
   function getPipeRecords() {
-    return pipePickables.map((mesh) => measurePipe(mesh, mesh.userData.pipeInfo || {}));
+    return activePickables().map((mesh) => measurePipe(mesh, mesh.userData.pipeInfo || {}));
   }
 
   function setLowClearanceLimit(value) {
@@ -706,7 +815,7 @@ export function initViewer(container) {
   let collisionPipesCache = null;
   let focusFlight = null;
 
-  function collisionSegments(mesh) {
+  function collisionSegmentsForMesh(mesh) {
     const geometry = mesh.geometry;
     if (!geometry) return [];
     if (!geometry.boundingBox) geometry.computeBoundingBox();
@@ -753,12 +862,25 @@ export function initViewer(container) {
     return segments;
   }
 
+  // 教学样板的管线是单个网格;导入的构件是一个小组,里面可能有多块几何
+  function collisionSegments(object) {
+    if (object.isMesh && object.geometry) return collisionSegmentsForMesh(object);
+    const segments = [];
+    object.updateWorldMatrix(true, true);
+    object.traverse((child) => {
+      if (child.isMesh && child.geometry) {
+        segments.push(...collisionSegmentsForMesh(child));
+      }
+    });
+    return segments;
+  }
+
   function getCollisionPipes() {
     if (collisionPipesCache) return collisionPipesCache;
-    collisionPipesCache = pipePickables.map((mesh) => ({
+    collisionPipesCache = activePickables().map((mesh) => ({
       id: mesh.uuid,
-      name: mesh.userData.pipeInfo?.name || '',
-      system: mesh.userData.pipeInfo?.system || '',
+      name: mesh.userData.pipeInfo?.name || mesh.userData.elementRecord?.name || '',
+      system: mesh.userData.pipeInfo?.system || mesh.userData.elementRecord?.system || '',
       zoneId: mesh.userData.zoneId || null,
       segments: collisionSegments(mesh),
     }));
@@ -767,7 +889,7 @@ export function initViewer(container) {
 
   // 从体检报告点一条疑似碰撞:选中对应管线,相机平滑飞到碰撞点
   function focusOnCollision(pipeId, point) {
-    const mesh = pipePickables.find((item) => item.uuid === pipeId);
+    const mesh = activePickables().find((item) => item.uuid === pipeId);
     if (mesh) selectMesh(mesh, mesh.userData.pipeInfo || {});
     if (!Array.isArray(point) || point.length < 3) return;
     if (point.some((value) => !Number.isFinite(value))) return;
@@ -778,7 +900,10 @@ export function initViewer(container) {
     direction.normalize();
 
     const toPos = target.clone().addScaledVector(direction, 3.6);
-    toPos.y = Math.max(toPos.y, floorTop + 1.1);
+    const baseFloor = imported?.floors?.length
+      ? pickFloorBelow(imported.floors, target.y)
+      : floorTop;
+    toPos.y = Math.max(toPos.y, (baseFloor ?? floorTop) + 1.1);
 
     focusFlight = {
       start: performance.now(),
@@ -831,9 +956,9 @@ export function initViewer(container) {
       .sort((a, b) => eye.distanceTo(a.sphere.center) - eye.distanceTo(b.sphere.center))
       .map(({ mesh }) => mesh);
 
-    const pipeHit = raycaster.intersectObjects(candidates, false)
+    const pipeHit = raycaster.intersectObjects(candidates, true)
       .find((hit) => !isClipped(hit.point)) || null;
-    const shellHit = raycaster.intersectObjects(SHELL_PICKS, false)
+    const shellHit = raycaster.intersectObjects(activeShellPicks, false)
       .find((hit) => !isClipped(hit.point)) || null;
 
     // X 光模式下墙是透明的,隔着墙也能点;普通模式只认露在外面的管线
@@ -842,7 +967,9 @@ export function initViewer(container) {
       emitPick(null);
       return;
     }
-    selectMesh(pipeHit.object, pipeHit.object.userData.pipeInfo);
+    // 导入的模型点中的是构件里的一块几何,往上找到整个构件
+    const picked = pipeHit.object.userData.elementRoot || pipeHit.object;
+    selectMesh(picked, picked.userData.pipeInfo);
   }
 
   // 只有“轻点”才算点选:移动超过 6 px 或按住超过 600 ms 都当成转动/缩放
@@ -927,11 +1054,41 @@ export function initViewer(container) {
 
   function frameCamera(aspect) {
     const verticalFov = THREE.MathUtils.degToRad(camera.fov);
-    // 竖屏手机按“房间投影宽度”定距离,留一点余量
-    const fitWidth = ROOM.width + 0.7;
-    const distance = (fitWidth / 2) / (Math.tan(verticalFov / 2) * Math.max(aspect, 0.2));
-    const clamped = THREE.MathUtils.clamp(distance, 4.5, 26);
-    camera.position.copy(controls.target).addScaledVector(initialDirection, clamped);
+    const safeAspect = Math.max(aspect, 0.2);
+
+    if (imported) {
+      // 导入模型大小不一,按包围球取景,不再用房间尺寸
+      const center = imported.bounds.getCenter(new THREE.Vector3());
+      const radius = Math.max(imported.bounds.getBoundingSphere(new THREE.Sphere()).radius, 0.6);
+      const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * safeAspect);
+      const distance = (radius / Math.sin(Math.min(verticalFov, horizontalFov) / 2)) * 1.06;
+
+      controls.target.copy(center);
+      controls.minDistance = Math.max(0.4, radius * 0.04);
+      controls.maxDistance = Math.max(34, radius * 6);
+      controls.minAzimuthAngle = -Infinity;
+      controls.maxAzimuthAngle = Infinity;
+      camera.near = Math.max(0.05, radius / 600);
+      camera.far = Math.max(90, radius * 80);
+      camera.updateProjectionMatrix();
+      camera.position.copy(center).addScaledVector(initialDirection, distance);
+    } else {
+      // 教学样板按“房间投影宽度”定距离,留一点余量
+      controls.target.set(0, ROOM.height * 0.42, 0);
+      controls.minDistance = 4.5;
+      controls.maxDistance = 34;
+      controls.minAzimuthAngle = -Math.PI * 0.44;
+      controls.maxAzimuthAngle = Math.PI * 0.44;
+      camera.near = 0.1;
+      camera.far = 90;
+      camera.updateProjectionMatrix();
+
+      const fitWidth = ROOM.width + 0.7;
+      const distance = (fitWidth / 2) / (Math.tan(verticalFov / 2) * safeAspect);
+      const clamped = THREE.MathUtils.clamp(distance, 4.5, 26);
+      camera.position.copy(controls.target).addScaledVector(initialDirection, clamped);
+    }
+
     controls.update();
     framed = true;
   }
@@ -1037,6 +1194,201 @@ export function initViewer(container) {
     else start();
   });
 
+  /* ---------- 导入 GLB 模型 ---------- */
+
+  function disposeObject(object) {
+    object.traverse((child) => {
+      if (!child.isMesh) return;
+      child.geometry?.dispose();
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      for (const material of materials) material?.dispose?.();
+    });
+  }
+
+  function collectElementRoots(object, sidecarElements, out) {
+    for (const child of object.children) {
+      const record = sidecarElements?.[child.name] || null;
+      const hasMeta = Boolean(record || child.userData?.role || child.userData?.ifcType);
+      if (hasMeta) {
+        out.push({ root: child, record });
+      } else if (child.isMesh) {
+        out.push({ root: child, record: null });
+      } else {
+        collectElementRoots(child, sidecarElements, out);
+      }
+    }
+  }
+
+  /**
+   * 解析一个 GLB / GLTF 并替换当前模型。
+   * 属性表只用来补属性;没有属性表也能显示外形,但点选信息会报缺失。
+   */
+  async function loadImportedModel({ buffer, properties = null, fileName = '' } = {}) {
+    if (!buffer) throw new Error('没有读到模型数据。');
+
+    const loader = new GLTFLoader();
+    const gltf = await loader.parseAsync(buffer, '');
+    const group = gltf.scene;
+    if (!group) throw new Error('模型里没有场景。');
+    group.updateMatrixWorld(true);
+
+    const sidecarElements = properties?.elements && typeof properties.elements === 'object'
+      ? properties.elements
+      : null;
+
+    const roots = [];
+    collectElementRoots(group, sidecarElements, roots);
+    if (!roots.length) throw new Error('模型里没有可显示的网格。');
+
+    const materialCache = new Map();
+    const shellMaterials = [];
+
+    function prepareMaterial(material, role) {
+      if (!material) return material;
+      const key = `${material.uuid}|${role}`;
+      if (materialCache.has(key)) return materialCache.get(key);
+
+      const clone = material.clone();
+      // 多材质数组里的每一块都要挂裁切面,不能只改第一个
+      clone.clippingPlanes = [clipPlane];
+      if (role === 'shell') {
+        clone.userData = {
+          ...(clone.userData || {}),
+          baseOpacity: clone.opacity,
+          baseTransparent: clone.transparent,
+          baseDepthWrite: clone.depthWrite,
+        };
+        shellMaterials.push(clone);
+      }
+      materialCache.set(key, clone);
+      return clone;
+    }
+
+    const pickables = [];
+    const shellMeshes = [];
+    const elementBoxes = [];
+    let matchedProperties = 0;
+    let shellCount = 0;
+
+    for (const entry of roots) {
+      const { root, record } = entry;
+      let meshCount = 0;
+      root.traverse((child) => {
+        if (child.isMesh) meshCount += 1;
+      });
+      if (!meshCount) continue;
+
+      const role = String(record?.role || root.userData?.role || '').toLowerCase();
+      const isMep = role === 'mep';
+      if (record) matchedProperties += 1;
+      if (isMep) pickables.push(root);
+      else shellCount += 1;
+
+      root.userData.elementRecord = record;
+      root.userData.importedElement = true;
+      root.userData.pipeInfo = record
+        ? { name: record.name || '', system: record.system || '' }
+        : { name: root.userData?.name || root.name || '', system: '' };
+
+      root.traverse((child) => {
+        if (!child.isMesh) return;
+        child.userData.elementRoot = root;
+        child.userData.elementRecord = record;
+        if (!isMep) shellMeshes.push(child);
+
+        const materialRole = isMep ? 'mep' : 'shell';
+        if (Array.isArray(child.material)) {
+          child.material = child.material.map((material) => prepareMaterial(material, materialRole));
+        } else {
+          child.material = prepareMaterial(child.material, materialRole);
+        }
+      });
+
+      const box = new THREE.Box3().setFromObject(root);
+      if (!box.isEmpty()) {
+        root.userData.elementBox = box;
+        elementBoxes.push(box);
+      }
+    }
+
+    const bounds = new THREE.Box3();
+    for (const box of elementBoxes) bounds.union(box);
+    if (bounds.isEmpty()) throw new Error('模型的几何是空的,读不出大小。');
+
+    // 楼层高度从属性表的楼板顶面推算;没有属性表就按模型里的楼板构件推
+    const floorSource = sidecarElements
+      ? Object.values(sidecarElements)
+      : roots.map(({ root }) => ({
+          ifcType: root.userData?.ifcType || '',
+          bounds: root.userData.elementBox
+            ? { max: root.userData.elementBox.max.toArray() }
+            : null,
+        }));
+    const floors = deriveFloorLevels(floorSource);
+
+    // 解析成功后再替换,避免失败时把原模型也弄丢
+    clearSelection();
+    emitPick(null);
+    collisionPipesCache = null;
+    const previous = imported ? imported.group : model;
+    scene.remove(previous);
+    disposeObject(previous);
+
+    shellTransparent = false;
+    importedShellMaterials = shellMaterials;
+    imported = {
+      group,
+      pickables,
+      shellMeshes,
+      bounds,
+      floors,
+      fileName,
+      elementCount: elementBoxes.length,
+    };
+    activeShellPicks = shellMeshes.length ? shellMeshes : [];
+    pipePickCandidates = buildPickCandidates();
+
+    scene.add(group);
+    updateSectionLimits(bounds);
+    framed = false;
+    frameCamera(camera.aspect);
+    applyXray(xrayMix);
+    applyZoneFilter();
+
+    return {
+      fileName,
+      elementCount: elementBoxes.length,
+      mepCount: pickables.length,
+      shellCount,
+      propertyCount: matchedProperties,
+      hasProperties: Boolean(sidecarElements),
+      floors,
+      bounds: {
+        min: bounds.min.toArray().map((value) => Number(value.toFixed(3))),
+        max: bounds.max.toArray().map((value) => Number(value.toFixed(3))),
+      },
+    };
+  }
+
+  function getModelInfo() {
+    if (imported) {
+      return {
+        kind: 'imported',
+        elementCount: imported.elementCount,
+        mepCount: imported.pickables.length,
+        floors: imported.floors,
+        fileName: imported.fileName,
+      };
+    }
+    return {
+      kind: 'sample',
+      elementCount: pipePickables.length,
+      mepCount: pipePickables.length,
+      floors: [floorTop],
+      fileName: 'teaching-sample',
+    };
+  }
+
   const resizeObserver = new ResizeObserver(() => resize());
   resizeObserver.observe(container);
 
@@ -1058,6 +1410,9 @@ export function initViewer(container) {
     getPipeRecords,
     getCollisionPipes,
     focusOnCollision,
+    loadImportedModel,
+    getModelInfo,
+    canRoam: () => !imported,
     sectionLimits,
   };
 }

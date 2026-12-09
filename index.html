@@ -83,6 +83,10 @@
           <dt>净高</dt>
           <dd><span id="pipe-clearance">资料里没有</span><span class="pipe-alarm" id="pipe-alarm" hidden></span></dd>
         </div>
+        <div class="pipe-row pipe-row-wide" id="pipe-conflict-row" hidden>
+          <dt>数据核对</dt>
+          <dd id="pipe-conflict"></dd>
+        </div>
       </dl>
       <button class="pipe-card-action" id="pipe-briefing" type="button">
         <span class="pipe-card-action-main">
@@ -164,6 +168,14 @@
               </div>
               <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
             </div>
+          </section>
+          <section class="side-menu-group" aria-labelledby="side-menu-model-title">
+            <h2 class="side-menu-group-title" id="side-menu-model-title">模型</h2>
+            <button class="side-menu-major" id="import-entry" type="button">
+              <span class="side-menu-major-icon" data-icon="folder-open" aria-hidden="true"></span>
+              <span class="side-menu-major-label">模型文件</span>
+              <span class="side-menu-major-value" id="import-summary">教学样板</span>
+            </button>
           </section>
           <section class="side-menu-group" aria-labelledby="side-menu-check-title">
             <h2 class="side-menu-group-title" id="side-menu-check-title">检查</h2>
@@ -334,6 +346,10 @@
             <div class="briefing-row">
               <dt>净高</dt>
               <dd><span id="briefing-clearance">资料里没有</span><span class="pipe-alarm" id="briefing-alarm" hidden></span></dd>
+            </div>
+            <div class="briefing-row briefing-row-wide" id="briefing-conflict-row" hidden>
+              <dt>数据核对</dt>
+              <dd id="briefing-conflict"></dd>
             </div>
           </dl>
 
@@ -563,7 +579,7 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro">当前检查的是教学样板，不是真实项目。只检查命名、低净高、缺失属性和不同系统管线之间的疑似碰撞；碰撞用包围盒粗算，不做精确判断，结果都要人工复核；不生成管径、标高。</p>
+          <p class="about-intro" id="health-intro">当前检查的是教学样板，不是真实项目。只检查命名、低净高、缺失属性和不同系统管线之间的疑似碰撞；碰撞用包围盒粗算，不做精确判断，结果都要人工复核；不生成管径、标高。净高只看离楼面 0.3 m 以上的水平管，竖向立管、贴地和埋在楼板里的不算。</p>
 
           <dl class="health-summary">
             <div class="health-stat">
@@ -616,6 +632,82 @@
             </button>
             <p class="about-export-status" id="health-export-status" aria-live="polite"></p>
           </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="import-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="import-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="import-back" type="button" aria-label="返回模型">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="import-title">模型文件</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <p class="about-intro">导入 GLB 模型和配套属性表。没有属性表也能看几何，但读不到系统、管径和标高。</p>
+
+          <dl class="import-current">
+            <div class="import-row"><dt>当前</dt><dd id="import-current-name">教学样板</dd></div>
+            <div class="import-row"><dt>来源</dt><dd id="import-current-source">自制教学样板，不是真实项目</dd></div>
+            <div class="import-row"><dt>构件</dt><dd id="import-current-count">--</dd></div>
+          </dl>
+          <p class="import-attribution" id="import-attribution" hidden></p>
+
+          <div class="import-actions">
+            <button class="page-action" id="import-choose" type="button">
+              <span data-icon="upload" aria-hidden="true"></span>
+              <span>选择本机文件</span>
+            </button>
+            <input id="import-input" type="file" accept=".glb,.gltf,.json,model/gltf-binary,model/gltf+json" multiple hidden />
+            <button class="page-action" id="import-sample" type="button">
+              <span data-icon="package" aria-hidden="true"></span>
+              <span>打开公开样板</span>
+            </button>
+            <button class="page-action" id="import-restore-sample" type="button" hidden>
+              <span data-icon="rotate-ccw" aria-hidden="true"></span>
+              <span>回到教学样板</span>
+            </button>
+          </div>
+
+          <div class="import-progress" id="import-progress" hidden>
+            <div class="import-progress-track"><span class="import-progress-bar" id="import-progress-bar"></span></div>
+            <div class="import-progress-line">
+              <span id="import-progress-text"></span>
+              <button class="page-text" id="import-cancel" type="button">取消</button>
+            </div>
+          </div>
+
+          <p class="import-error" id="import-error" hidden role="alert"></p>
+          <p class="import-note" id="import-cache-note" hidden></p>
+
+          <section class="about-section" aria-labelledby="import-source-title">
+            <h3 class="about-section-title" id="import-source-title">文件与来源</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>能导入什么</h4>
+                <p>单个 .glb，或 .gltf；属性表可选，选一个 .json。.gltf 如果还引用外面的 .bin 或贴图，请先在电脑上导出成单文件 .glb。</p>
+              </li>
+              <li class="about-item">
+                <h4>大小上限</h4>
+                <p>60 MB。超过会提示先简化模型；手机上太大的模型会卡。</p>
+              </li>
+              <li class="about-item">
+                <h4>保存在哪里</h4>
+                <p>只存在这台手机的浏览器里，最多一份，不上传。下次打开会自动恢复；回到教学样板时清掉。</p>
+              </li>
+              <li class="about-item">
+                <h4>公开样板</h4>
+                <p>Duplex Apartment，buildingSMART International，CC BY 4.0，不是真实项目。资料里的管径和几何量出来的对不上，界面会同时显示两边。</p>
+              </li>
+              <li class="about-item">
+                <h4>导入后不能做什么</h4>
+                <p>不能漫游，不做精细等级分区；机电构件超过 200 个时跳过疑似碰撞检查。模型来源和许可由导入的人自行确认。</p>
+              </li>
+            </ul>
+          </section>
         </div>
       </section>
     </div>

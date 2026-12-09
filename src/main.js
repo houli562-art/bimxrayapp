@@ -8,6 +8,17 @@ import {
   DEFAULT_LOW_CLEARANCE,
   segmentOverlap,
 } from './model-health.js';
+import {
+  MAX_IMPORT_BYTES,
+  PUBLIC_SAMPLE,
+  clearLastModel,
+  fetchArrayBufferWithProgress,
+  parsePropertySidecar,
+  pickModelFiles,
+  readFileArrayBuffer,
+  readLastModel,
+  saveLastModel,
+} from './model-import.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -69,6 +80,8 @@ const pipeDiameter = document.querySelector('#pipe-diameter');
 const pipeElevation = document.querySelector('#pipe-elevation');
 const pipeClearance = document.querySelector('#pipe-clearance');
 const pipeAlarm = document.querySelector('#pipe-alarm');
+const pipeConflictRow = document.querySelector('#pipe-conflict-row');
+const pipeConflict = document.querySelector('#pipe-conflict');
 const pipeBriefing = document.querySelector('#pipe-briefing');
 
 const briefingLayer = document.querySelector('#briefing-layer');
@@ -81,6 +94,8 @@ const briefingDiameter = document.querySelector('#briefing-diameter');
 const briefingElevation = document.querySelector('#briefing-elevation');
 const briefingClearance = document.querySelector('#briefing-clearance');
 const briefingAlarm = document.querySelector('#briefing-alarm');
+const briefingConflictRow = document.querySelector('#briefing-conflict-row');
+const briefingConflict = document.querySelector('#briefing-conflict');
 const briefingList = document.querySelector('#briefing-list');
 const briefingState = document.querySelector('#briefing-state');
 
@@ -120,6 +135,27 @@ const healthMissingSummary = document.querySelector('#health-missing-summary');
 const healthMissingList = document.querySelector('#health-missing-list');
 const healthExport = document.querySelector('#health-export');
 const healthExportStatus = document.querySelector('#health-export-status');
+const healthIntro = document.querySelector('#health-intro');
+
+const importLayer = document.querySelector('#import-layer');
+const importPage = importLayer?.querySelector('.page');
+const importBack = document.querySelector('#import-back');
+const importEntry = document.querySelector('#import-entry');
+const importSummary = document.querySelector('#import-summary');
+const importCurrentName = document.querySelector('#import-current-name');
+const importCurrentSource = document.querySelector('#import-current-source');
+const importCurrentCount = document.querySelector('#import-current-count');
+const importAttribution = document.querySelector('#import-attribution');
+const importChoose = document.querySelector('#import-choose');
+const importSampleButton = document.querySelector('#import-sample');
+const importRestoreSample = document.querySelector('#import-restore-sample');
+const importInput = document.querySelector('#import-input');
+const importProgress = document.querySelector('#import-progress');
+const importProgressBar = document.querySelector('#import-progress-bar');
+const importProgressText = document.querySelector('#import-progress-text');
+const importCancel = document.querySelector('#import-cancel');
+const importError = document.querySelector('#import-error');
+const importCacheNote = document.querySelector('#import-cache-note');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -139,7 +175,7 @@ const GLASS_DEFAULTS = {
 let glassState = { ...GLASS_DEFAULTS };
 let lowClearanceLimit = DEFAULT_LOW_CLEARANCE;
 let collisionItems = [];
-let collisionState = 'idle'; // idle | busy | ready | error
+let collisionState = 'idle'; // idle | busy | ready | skipped | error
 let collisionRun = 0;
 
 let viewer = null;
@@ -164,12 +200,32 @@ let sectionPeekHold = false;
 let pipeCardHideTimer = 0;
 let selectedPipeDetail = null;
 
-const modeStatus = {
-  透视: '教学样板 · 拖动旋转 · 点管线看信息',
-  漫游: '教学样板 · 摇杆走动 · 拖动转头',
+const MODE_ACTIONS = {
+  透视: '拖动旋转 · 点管线看信息',
+  漫游: '摇杆走动 · 拖动转头',
   扫码: '扫码 · 下一步接入',
   拍照: '拍照 · 下一步接入',
 };
+
+// 当前显示的是哪一份模型。教学样板 / 公开样板 / 本机导入,界面文案跟着换。
+let modelState = {
+  kind: 'sample',
+  name: '教学样板',
+  prefix: '教学样板',
+  source: '自制教学样板,不是真实项目',
+  attribution: null,
+  fileName: null,
+  mepCount: 0,
+  elementCount: 0,
+};
+
+let importBusy = false;
+let restoringModel = false;
+let importRun = 0;
+let importAbort = null;
+let importCloseTimer = 0;
+// 导入成功后的说明(没有属性表、没识别到机电)关掉页面再进来还要看得到
+let importNotice = '';
 
 function getActiveTab() {
   return tabs.find((tab) => tab.classList.contains('is-active')) || tabs[0];
@@ -208,26 +264,26 @@ const ZONE_STATUS = {
 };
 
 function withZoneStatus(text) {
-  if (!text || !zonesData || zoneFilter === 'all') return text;
+  if (!text || modelState.kind !== 'sample' || !zonesData || zoneFilter === 'all') return text;
   const parts = text.split(' · ');
-  if (parts[0] !== '教学样板') return text;
   parts.splice(1, 0, ZONE_STATUS[zoneFilter] || '');
   return parts.filter(Boolean).join(' · ');
 }
 
 function activeStatusText() {
-  const tab = getActiveTab();
-  const mode = tab?.dataset.mode;
-  if (mode === '透视' && xrayOn) {
-    return withZoneStatus('教学样板 · X 光透视 · 点管线看信息');
-  }
-  if (mode === '漫游' && xrayOn) {
-    return withZoneStatus('教学样板 · X 光透视 · 摇杆走动');
-  }
-  return withZoneStatus(modeStatus[mode] ?? '');
+  const mode = getActiveTab()?.dataset.mode;
+  let action = MODE_ACTIONS[mode] ?? '';
+  if (xrayOn && mode === '透视') action = 'X 光透视 · 点管线看信息';
+  if (xrayOn && mode === '漫游') action = 'X 光透视 · 摇杆走动';
+  return withZoneStatus([modelState.prefix, action].filter(Boolean).join(' · '));
 }
 
 function setActiveTab(activeTab) {
+  // 导入模型的楼层和可走范围还没做,先不进漫游
+  if (activeTab?.dataset.mode === '漫游' && viewer && !viewer.canRoam?.()) {
+    if (statusLine) statusLine.textContent = `${modelState.prefix} · 这个模型暂不支持漫游,先用拖动旋转看`;
+    return;
+  }
   deselectPipe();
   tabs.forEach((tab) => {
     const isActive = tab === activeTab;
@@ -449,6 +505,10 @@ function syncZoneFilterButtons() {
 
 function syncZoneFilterSummary() {
   if (!zoneFilterSummary) return;
+  if (modelState.kind !== 'sample') {
+    zoneFilterSummary.textContent = '导入模型不分区';
+    return;
+  }
   zoneFilterSummary.textContent = zonesData
     ? ZONE_LABELS[zoneFilter] || ZONE_LABELS.all
     : '尚未设置区域';
@@ -461,7 +521,7 @@ function setZoneOptionsOpen(open) {
 }
 
 function setZoneFilter(mode) {
-  if (!zonesData) return;
+  if (modelState.kind !== 'sample' || !zonesData) return;
   zoneFilter = mode === 'a' || mode === 'ab' ? mode : 'all';
   syncZoneFilterButtons();
   syncZoneFilterSummary();
@@ -478,7 +538,7 @@ function applyProjectName(name) {
 }
 
 async function loadZones() {
-  if (!viewer) return;
+  if (!viewer || modelState.kind !== 'sample') return;
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}data/zones.json`, {
       cache: 'no-cache',
@@ -487,6 +547,8 @@ async function loadZones() {
     const data = await response.json();
     const zones = Array.isArray(data?.zones) ? data.zones : [];
     if (!zones.length) throw new Error('没有区域数据');
+    // 等待期间用户可能已经导入了别的模型,这时不要再把教学样板的区域套上去
+    if (modelState.kind !== 'sample') return;
 
     zonesData = data;
     viewer.setZoneLevels(zones);
@@ -496,6 +558,8 @@ async function loadZones() {
     setZoneFilter('all');
     if (healthLayer && !healthLayer.hidden) renderHealthPage();
   } catch (error) {
+    // 导入模型时不再套教学样板的区域提示
+    if (modelState.kind !== 'sample') return;
     // 没有区域数据时只提示,不报错,也不影响模型原来的显示
     console.warn('[zones] 尚未设置区域', error);
     zonesData = null;
@@ -532,11 +596,67 @@ function setPipeValue(el, text) {
   el.classList.toggle('is-missing', missing);
 }
 
+function formatMillimeters(value) {
+  return `${Math.round(value * 1000)} mm`;
+}
+
+function formatDiameter(detail) {
+  if (detail.type === '矩形风管') {
+    if (Number.isFinite(detail.width) && Number.isFinite(detail.height)) {
+      return `${formatMillimeters(detail.width)} × ${formatMillimeters(detail.height)}`;
+    }
+    return '';
+  }
+
+  const property = Number.isFinite(detail.diameter) ? detail.diameter : null;
+  const geometry = Number.isFinite(detail.geometryDiameter) ? detail.geometryDiameter : null;
+  if (!detail.imported) return formatMeters(property);
+  if (property !== null && geometry !== null) {
+    return Math.abs(property - geometry) > 0.002
+      ? `资料 ${formatMillimeters(property)} / 几何 ${formatMillimeters(geometry)}`
+      : formatMillimeters(property);
+  }
+  if (property !== null) return formatMillimeters(property);
+  if (geometry !== null) return `资料里没有 / 几何 ${formatMillimeters(geometry)}`;
+  return '';
+}
+
+function formatElevation(detail) {
+  const property = Number.isFinite(detail.elevation) ? detail.elevation : null;
+  const geometry = Number.isFinite(detail.geometryElevation) ? detail.geometryElevation : null;
+  if (!detail.imported) return formatMeters(property);
+  if (property !== null && geometry !== null) {
+    return Math.abs(property - geometry) > 0.03
+      ? `资料 ${property.toFixed(2)} m / 几何 ${geometry.toFixed(2)} m`
+      : formatMeters(property);
+  }
+  if (property !== null) return formatMeters(property);
+  if (geometry !== null) return `资料里没有 / 几何 ${formatMeters(geometry)}`;
+  return '';
+}
+
+function conflictText(detail) {
+  if (!detail.imported || !Array.isArray(detail.conflicts) || detail.conflicts.length === 0) {
+    return '';
+  }
+  return detail.conflicts.join('；');
+}
+
+function renderConflict(row, element, detail) {
+  const text = conflictText(detail);
+  if (row) row.hidden = !text;
+  if (element) {
+    element.hidden = !text;
+    element.textContent = text;
+  }
+}
+
 function renderPipeCard(detail) {
   if (pipeName) pipeName.textContent = detail.name || '未命名管线';
   setPipeValue(pipeSystem, detail.system);
-  setPipeValue(pipeDiameter, formatMeters(detail.diameter));
-  setPipeValue(pipeElevation, formatMeters(detail.elevation));
+  setPipeValue(pipeDiameter, formatDiameter(detail));
+  setPipeValue(pipeElevation, formatElevation(detail));
+  renderConflict(pipeConflictRow, pipeConflict, detail);
 
   const hasClearance = Number.isFinite(detail.clearance);
   setPipeValue(pipeClearance, formatMeters(detail.clearance));
@@ -633,8 +753,9 @@ function renderBriefingRules(system) {
 function renderBriefingPage(detail) {
   if (briefingName) briefingName.textContent = detail.name || '未命名管线';
   setPipeValue(briefingSystem, detail.system);
-  setPipeValue(briefingDiameter, formatMeters(detail.diameter));
-  setPipeValue(briefingElevation, formatMeters(detail.elevation));
+  setPipeValue(briefingDiameter, formatDiameter(detail));
+  setPipeValue(briefingElevation, formatElevation(detail));
+  renderConflict(briefingConflictRow, briefingConflict, detail);
 
   const hasClearance = Number.isFinite(detail.clearance);
   setPipeValue(briefingClearance, formatMeters(detail.clearance));
@@ -670,9 +791,10 @@ function readLowClearance() {
 function refreshSelectedPipeThreshold() {
   if (!selectedPipeDetail) return;
   const clearance = selectedPipeDetail.clearance;
+  const relevant = selectedPipeDetail.clearanceRelevant !== false;
   selectedPipeDetail = {
     ...selectedPipeDetail,
-    low: Number.isFinite(clearance) && clearance < lowClearanceLimit,
+    low: relevant && Number.isFinite(clearance) && clearance >= 0 && clearance < lowClearanceLimit,
     lowLimit: lowClearanceLimit,
   };
   if (pipeCard && !pipeCard.hidden) renderPipeCard(selectedPipeDetail);
@@ -722,12 +844,32 @@ function appendHealthItem(list, { title, meta, issue, value, alarm = false }) {
   list.append(item);
 }
 
+// 导入模型的构件可能上千个,页面只列前 50 条,总数照实写在统计里
+const HEALTH_LIST_LIMIT = 50;
+
+function appendHealthItems(list, items, renderItem) {
+  const shown = items.slice(0, HEALTH_LIST_LIMIT);
+  for (const item of shown) renderItem(item);
+  if (items.length > shown.length) {
+    appendHealthEmpty(list, `只列出前 ${HEALTH_LIST_LIMIT} 条,另有 ${items.length - shown.length} 条没有展开。`);
+  }
+}
+
 function yieldToUi() {
   return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
 async function loadCollisionItems() {
-  if (collisionState === 'busy' || collisionState === 'ready') return;
+  if (collisionState === 'busy' || collisionState === 'ready' || collisionState === 'skipped') return;
+
+  // 导入模型的机电构件可能上千个,两两比较会拖慢手机,这次直接说清楚不做
+  const componentCount = viewer?.getPipeRecords?.().length || 0;
+  if (componentCount > 200) {
+    collisionState = 'skipped';
+    renderCollisionSection(true);
+    return;
+  }
+
   collisionState = 'busy';
   renderCollisionSection(true);
   const run = ++collisionRun;
@@ -784,12 +926,16 @@ function renderCollisionSection(hasViewer) {
   if (healthCollisionCount) {
     if (!hasViewer) healthCollisionCount.textContent = '--';
     else if (collisionState === 'ready') healthCollisionCount.textContent = String(collisionItems.length);
+    else if (collisionState === 'skipped') healthCollisionCount.textContent = '—';
     else healthCollisionCount.textContent = '…';
   }
 
   if (healthCollisionSummary) {
     if (!hasViewer) {
       healthCollisionSummary.textContent = '读不到模型，暂时不能检查碰撞。';
+    } else if (collisionState === 'skipped') {
+      healthCollisionSummary.textContent =
+        '这个模型的机电构件比较多，两两比较会拖慢手机，这次跳过疑似碰撞检查。命名、低净高和缺失属性照常检查。';
     } else if (collisionState === 'busy') {
       healthCollisionSummary.textContent = '正在检查，手机上可能要等几秒。';
     } else if (collisionState === 'error') {
@@ -844,6 +990,9 @@ function renderHealthPage() {
   const records = viewer?.getPipeRecords?.() || [];
   const report = buildModelHealth(records, lowClearanceLimit);
   const hasViewer = Boolean(viewer?.getPipeRecords);
+  const modelInfo = viewer?.getModelInfo?.();
+  // 导入模型没有楼板标高时,净高算不出来;不能写成“没有低净高”
+  const noFloors = modelInfo?.kind === 'imported' && !modelInfo.floors?.length;
 
   if (healthTotal) healthTotal.textContent = hasViewer ? String(report.total) : '--';
   if (healthLowCount) {
@@ -864,13 +1013,13 @@ function renderHealthPage() {
     } else if (report.naming.count === 0) {
       appendHealthEmpty(healthNamingList, '所有构件的名称和系统都能识别。');
     } else {
-      for (const item of report.naming.items) {
+      appendHealthItems(healthNamingList, report.naming.items, (item) => {
         appendHealthItem(healthNamingList, {
           title: item.record.name || '未命名管线',
           meta: `系统：${item.record.system || '资料里没有'} · 类型：${item.record.type || '资料里没有'}`,
           issue: `问题：${item.issues.join('、')}`,
         });
-      }
+      });
     }
   }
 
@@ -878,8 +1027,10 @@ function renderHealthPage() {
     healthLowList.replaceChildren();
     if (!hasViewer) {
       appendHealthEmpty(healthLowList, '读不到模型，暂时不能检查净高。');
+    } else if (noFloors) {
+      appendHealthEmpty(healthLowList, '这个模型里没有可用的楼板标高，算不出净高。');
     } else if (report.lowClearance.count > 0) {
-      for (const item of report.lowClearance.items) {
+      appendHealthItems(healthLowList, report.lowClearance.items, (item) => {
         const zone = zoneName(item.record.zoneId);
         appendHealthItem(healthLowList, {
           title: item.record.name || '未命名管线',
@@ -888,13 +1039,15 @@ function renderHealthPage() {
           value: `${item.clearance.toFixed(2)} m`,
           alarm: true,
         });
-      }
+      });
     }
   }
 
   if (healthLowSummary) {
     if (!hasViewer) healthLowSummary.textContent = '';
-    else if (report.lowClearance.count === 0) {
+    else if (noFloors) {
+      healthLowSummary.textContent = '这个模型里没有可用的楼板标高，算不出净高。';
+    } else if (report.lowClearance.count === 0) {
       healthLowSummary.textContent = `没有低于 ${report.threshold.toFixed(2)} m 的点位。`;
     } else {
       const lowest = report.lowClearance.items[0].clearance;
@@ -908,13 +1061,13 @@ function renderHealthPage() {
     if (!hasViewer) {
       appendHealthEmpty(healthMissingList, '读不到模型，暂时不能检查属性。');
     } else if (report.missing.count > 0) {
-      for (const item of report.missing.items) {
+      appendHealthItems(healthMissingList, report.missing.items, (item) => {
         appendHealthItem(healthMissingList, {
           title: item.record.name || '未命名管线',
           meta: `系统：${item.record.system || '资料里没有'} · 类型：${item.record.type || '资料里没有'}`,
           issue: `缺：${item.fields.join('、')}`,
         });
-      }
+      });
     }
   }
 
@@ -933,6 +1086,11 @@ function syncHealthSummary() {
   if (!healthSummary) return;
   if (!viewer?.getPipeRecords) {
     healthSummary.textContent = '--';
+    return;
+  }
+  const info = viewer.getModelInfo?.();
+  if (info?.kind === 'imported' && !info.floors?.length) {
+    healthSummary.textContent = '低净高 —';
     return;
   }
   const report = buildModelHealth(viewer.getPipeRecords(), lowClearanceLimit);
@@ -960,6 +1118,7 @@ function applyLowClearance(value, persist = true) {
 function openHealthPage() {
   setHealthExportStatus('');
   if (collisionState === 'error') collisionState = 'idle';
+  updateHealthIntro();
   renderHealthPage();
   openPageLayer(healthLayer, healthPage, healthBack);
 }
@@ -967,6 +1126,428 @@ function openHealthPage() {
 function closeHealthPage() {
   closePageLayer(healthLayer, menuButton);
 }
+
+function updateHealthIntro() {
+  if (!healthIntro) return;
+  const tail = '只检查命名、低净高、缺失属性和不同系统管线之间的疑似碰撞；碰撞用包围盒粗算，不做精确判断，结果都要人工复核；不生成管径、标高。净高只看离楼面 0.3 m 以上的水平管，竖向立管、贴地和埋在楼板里的不算。';
+  if (modelState.kind === 'public') {
+    healthIntro.textContent = `当前检查的是公开样板 Duplex Apartment（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
+  } else if (modelState.kind === 'file') {
+    healthIntro.textContent = `当前检查的是本机导入的 ${modelState.fileName || '模型文件'}。模型来源和许可请自行确认。${tail}`;
+  } else {
+    healthIntro.textContent = `当前检查的是教学样板，不是真实项目。${tail}`;
+  }
+}
+
+/* ---------- 模型导入 ---------- */
+
+function setImportError(text) {
+  if (!importError) return;
+  importError.hidden = !text;
+  importError.textContent = text || '';
+}
+
+function setImportNotice(text) {
+  importNotice = text || '';
+  setImportError(importNotice);
+}
+
+function setImportProgress(visible, percent, text) {
+  if (!importProgress) return;
+  importProgress.hidden = !visible;
+  if (!visible) return;
+  const indeterminate = !Number.isFinite(percent);
+  importProgress.classList.toggle('is-indeterminate', indeterminate);
+  if (importProgressBar) {
+    importProgressBar.style.width = indeterminate ? '35%' : `${clamp(percent, 0, 100)}%`;
+  }
+  if (importProgressText) importProgressText.textContent = text || '';
+}
+
+function setImportCacheNote(text) {
+  if (!importCacheNote) return;
+  importCacheNote.hidden = !text;
+  importCacheNote.textContent = text || '';
+}
+
+function setImportBusy(busy) {
+  importBusy = busy;
+  if (importChoose) importChoose.disabled = busy;
+  if (importSampleButton) importSampleButton.disabled = busy;
+  if (importRestoreSample) importRestoreSample.disabled = busy;
+  if (importInput) importInput.disabled = busy;
+  if (importCancel) importCancel.hidden = !busy;
+  updateImportPage();
+}
+
+function updateImportPage() {
+  const sampleNow = modelState.kind === 'sample';
+  const count = sampleNow
+    ? (viewer?.getPipeRecords?.().length || 0)
+    : modelState.elementCount;
+
+  if (importCurrentName) importCurrentName.textContent = modelState.name || '教学样板';
+  if (importCurrentSource) importCurrentSource.textContent = modelState.source || '';
+  if (importCurrentCount) {
+    importCurrentCount.textContent = sampleNow
+      ? `${count} 根管线`
+      : `${count} 个构件，其中机电 ${modelState.mepCount} 个`;
+  }
+  if (importAttribution) {
+    importAttribution.hidden = !modelState.attribution;
+    importAttribution.textContent = modelState.attribution || '';
+  }
+  if (importRestoreSample) importRestoreSample.hidden = sampleNow;
+  if (importSummary) {
+    importSummary.textContent = sampleNow
+      ? '教学样板'
+      : (modelState.kind === 'public' ? '公开样板' : (modelState.fileName || '导入模型'));
+  }
+  const locked = importBusy || restoringModel || !viewer;
+  if (importChoose) importChoose.disabled = locked;
+  // 已经是公开样板时不再重复下载 17 MB
+  if (importSampleButton) importSampleButton.disabled = locked || modelState.kind === 'public';
+  if (importRestoreSample) importRestoreSample.disabled = locked;
+}
+
+function resetSectionForModel() {
+  sectionLimits = viewer?.sectionLimits || sectionLimits;
+  sectionPositions = {};
+  for (const [axis, config] of Object.entries(sectionLimits || {})) {
+    sectionPositions[axis] = config.initial;
+  }
+  syncSectionControls();
+  if (sectionOn) applySection();
+}
+
+function applyImportedResult(result, meta) {
+  modelState = {
+    kind: meta.kind,
+    name: meta.name || meta.fileName || '导入模型',
+    prefix: meta.prefix || '导入模型',
+    source: meta.source || '',
+    attribution: meta.attribution || null,
+    fileName: meta.fileName || result.fileName || null,
+    mepCount: result.mepCount,
+    elementCount: result.elementCount,
+  };
+
+  zonesData = null;
+  zoneFilter = 'all';
+  viewer?.setZoneLevels(null);
+  if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = true;
+  if (zoneFilterNote) {
+    zoneFilterNote.hidden = false;
+    zoneFilterNote.textContent = '导入的模型没有精细等级分区。';
+  }
+  syncZoneFilterButtons();
+  syncZoneFilterSummary();
+  setZoneOptionsOpen(false);
+
+  collisionItems = [];
+  collisionRun += 1;
+  collisionState = result.mepCount > 200 ? 'skipped' : 'idle';
+
+  applyProjectName(modelState.name);
+  resetSectionForModel();
+  updateHealthIntro();
+  syncHealthSummary();
+  updateImportPage();
+
+  const roaming = getActiveTab()?.dataset.mode === '漫游';
+  if (roaming) {
+    const perspectiveTab = tabs.find((tab) => tab.dataset.mode === '透视');
+    if (perspectiveTab) setActiveTab(perspectiveTab);
+  } else {
+    deselectPipe();
+  }
+
+  if (statusLine) statusLine.textContent = activeStatusText();
+  if (healthLayer && !healthLayer.hidden) renderHealthPage();
+}
+
+function friendlyImportError(error) {
+  const message = String(error?.message || '');
+  if (error?.name === 'AbortError' || /aborted/i.test(message)) return '已取消。';
+  if (/DRACOLoader/i.test(message)) {
+    return '这个模型用了 Draco 压缩，当前还不支持。请在电脑上导出未压缩的 GLB，或先解压再导入。';
+  }
+  if (/Failed to load (buffer|texture)|Could ?n[o']t load|fetch for .* failed/i.test(message)) {
+    return '这个 .gltf 还引用了外面的文件（.bin 或贴图）。请在电脑上导出成单文件 .glb 再导入。';
+  }
+  if (/JSON|Unexpected token/i.test(message)) {
+    return '模型文件读不出来，可能不是 GLB，或者文件损坏了。';
+  }
+  if (/没有场景|没有可显示|几何是空|没有读到/.test(message)) return message;
+  return `导入没有完成：${message || '未知原因'}`;
+}
+
+function cancelImport() {
+  importRun += 1;
+  importAbort?.abort();
+  importAbort = null;
+  importNotice = '';
+  setImportProgress(false);
+  setImportError('已取消。');
+  setImportBusy(false);
+}
+
+async function finishImport(run, { buffer, properties, fileName, meta, cache }) {
+  if (run !== importRun) return;
+  setImportProgress(true, 45, '正在生成 3D…');
+  // 先让进度条画出来,再做会占主线程的解析
+  await yieldToUi();
+
+  const result = await viewer.loadImportedModel({ buffer, properties, fileName });
+  if (run !== importRun) return;
+
+  setImportProgress(true, 92, '正在整理构件信息…');
+  applyImportedResult(result, { ...meta, fileName: fileName || result.fileName });
+
+  if (result.mepCount === 0) {
+    setImportNotice('模型已经打开，但没有识别到机电构件。点选只会读到建筑外壳；模型节点需要带 role，或配一份属性表。');
+  } else if (result.hasProperties && result.propertyCount === 0) {
+    setImportNotice('属性表里的构件名和模型节点对不上，系统、管径和标高会写“资料里没有”。');
+  } else if (!result.hasProperties) {
+    setImportNotice('模型已经打开，但没有属性表：只显示几何，系统、管径和标高会写“资料里没有”。');
+  } else {
+    setImportNotice('');
+  }
+
+  if (cache) {
+    setImportProgress(true, 96, '正在存到这台手机…');
+    try {
+      await saveLastModel({ buffer, properties, fileName, savedAt: Date.now() });
+      setImportCacheNote('已存到这台手机，下次打开不用重新选文件。');
+    } catch (error) {
+      console.warn('[import] 缓存失败', error);
+      setImportCacheNote('模型太大，没能存到手机；下次打开要重新选文件。');
+    }
+  } else {
+    // 公开样板不存本机;顺手清掉上一份本机文件,保证“最多一份”
+    await clearLastModel().catch(() => {});
+  }
+
+  if (run !== importRun) return;
+  setImportProgress(true, 100, '完成');
+  setImportBusy(false);
+
+  window.clearTimeout(importCloseTimer);
+  // 有“没有属性表 / 没识别到机电”的说明时留在页面上,让用户看完
+  if (!importNotice) {
+    importCloseTimer = window.setTimeout(() => {
+      if (!importBusy && importLayer && !importLayer.hidden) closeImportPage();
+    }, 700);
+  }
+}
+
+function handleImportFailure(run, error) {
+  if (run !== importRun) return;
+  console.warn('[import] 导入没有完成', error);
+  setImportProgress(false);
+  importNotice = '';
+  setImportError(friendlyImportError(error));
+  setImportBusy(false);
+}
+
+async function importFromFiles(fileList) {
+  if (importBusy || restoringModel) return;
+
+  let picked;
+  try {
+    picked = pickModelFiles(fileList);
+  } catch (error) {
+    importNotice = '';
+    setImportError(error.message);
+    return;
+  }
+
+  const { modelFile, propertiesFile } = picked;
+  if (modelFile.size > MAX_IMPORT_BYTES) {
+    const size = (modelFile.size / 1024 / 1024).toFixed(1);
+    importNotice = '';
+    setImportError(`这个文件 ${size} MB，超过 60 MB 上限。请先在电脑上简化或转成更小的 GLB。`);
+    return;
+  }
+
+  importRun += 1;
+  const run = importRun;
+  importAbort = new AbortController();
+  importNotice = '';
+  setImportError('');
+  setImportCacheNote('');
+  setImportBusy(true);
+  setImportProgress(true, 0, '正在读取文件…');
+
+  try {
+    const buffer = await readFileArrayBuffer(modelFile, (progress) => {
+      if (run !== importRun) return;
+      setImportProgress(true, Math.round(progress * 30), '正在读取文件…');
+    });
+    if (run !== importRun) return;
+
+    let properties = null;
+    if (propertiesFile) {
+      setImportProgress(true, 34, '正在读属性表…');
+      properties = parsePropertySidecar(await propertiesFile.text());
+    }
+    if (run !== importRun) return;
+
+    await finishImport(run, {
+      buffer,
+      properties,
+      fileName: modelFile.name,
+      meta: {
+        kind: 'file',
+        name: modelFile.name,
+        prefix: '导入模型',
+        source: '本机文件 · 来源和许可请自行确认',
+        attribution: null,
+      },
+      cache: true,
+    });
+  } catch (error) {
+    handleImportFailure(run, error);
+  }
+}
+
+async function openPublicSample() {
+  if (importBusy || restoringModel) return;
+  if (modelState.kind === 'public') {
+    closeImportPage();
+    return;
+  }
+
+  importRun += 1;
+  const run = importRun;
+  importAbort = new AbortController();
+  importNotice = '';
+  setImportError('');
+  setImportCacheNote('');
+  setImportBusy(true);
+  setImportProgress(true, 2, '正在下载公开样板…');
+
+  const base = import.meta.env.BASE_URL;
+
+  try {
+    const buffer = await fetchArrayBufferWithProgress(`${base}${PUBLIC_SAMPLE.modelUrl}`, {
+      signal: importAbort.signal,
+      onProgress: (progress) => {
+        if (run !== importRun) return;
+        setImportProgress(
+          true,
+          progress === null ? NaN : 2 + progress * 53,
+          '正在下载公开样板…',
+        );
+      },
+    });
+    if (run !== importRun) return;
+
+    setImportProgress(true, 60, '正在读属性表…');
+    const response = await fetch(`${base}${PUBLIC_SAMPLE.propertiesUrl}`, {
+      signal: importAbort.signal,
+      cache: 'no-cache',
+    });
+    if (!response.ok) throw new Error(`属性表下载失败（HTTP ${response.status}）。`);
+    const properties = parsePropertySidecar(await response.text());
+    if (run !== importRun) return;
+
+    await finishImport(run, {
+      buffer,
+      properties,
+      fileName: 'duplex.glb',
+      meta: {
+        kind: 'public',
+        name: PUBLIC_SAMPLE.name,
+        prefix: PUBLIC_SAMPLE.prefix,
+        source: PUBLIC_SAMPLE.source,
+        attribution: PUBLIC_SAMPLE.attribution,
+      },
+      cache: false,
+    });
+  } catch (error) {
+    handleImportFailure(run, error);
+  }
+}
+
+async function restoreTeachingSample() {
+  if (importBusy || restoringModel) return;
+  try {
+    await clearLastModel();
+  } catch (error) {}
+  window.location.reload();
+}
+
+async function restoreLastModel() {
+  // 只在还显示教学样板时自动恢复,避免覆盖用户刚打开的模型
+  if (!viewer || modelState.kind !== 'sample' || importBusy || restoringModel) return;
+
+  let record;
+  try {
+    record = await readLastModel();
+  } catch (error) {
+    return;
+  }
+  if (!record?.buffer || modelState.kind !== 'sample' || importBusy || restoringModel) return;
+
+  // 恢复期间锁住导入按钮,避免用户再选一个模型和它互相覆盖
+  restoringModel = true;
+  updateImportPage();
+  if (statusLine) statusLine.textContent = '正在打开上次导入的模型…';
+  try {
+    const result = await viewer.loadImportedModel({
+      buffer: record.buffer,
+      properties: record.properties || null,
+      fileName: record.fileName || '',
+    });
+    if (modelState.kind !== 'sample') return;
+    applyImportedResult(result, {
+      kind: 'file',
+      name: record.fileName || '导入模型',
+      prefix: '导入模型',
+      source: '本机文件 · 来源和许可请自行确认',
+      attribution: null,
+      fileName: record.fileName || null,
+    });
+    if (statusLine) statusLine.textContent = activeStatusText();
+  } catch (error) {
+    console.warn('[import] 上次的模型打不开', error);
+    await clearLastModel().catch(() => {});
+    if (statusLine) statusLine.textContent = activeStatusText();
+  } finally {
+    restoringModel = false;
+    updateImportPage();
+    if (statusLine && modelState.kind === 'sample') statusLine.textContent = activeStatusText();
+  }
+}
+
+function openImportPage() {
+  window.clearTimeout(importCloseTimer);
+  setImportError(importNotice);
+  if (!importBusy) setImportProgress(false);
+  updateImportPage();
+  openPageLayer(importLayer, importPage, importBack);
+}
+
+function closeImportPage() {
+  window.clearTimeout(importCloseTimer);
+  closePageLayer(importLayer, importBack);
+}
+
+importEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openImportPage();
+});
+importBack?.addEventListener('click', closeImportPage);
+importChoose?.addEventListener('click', () => importInput?.click());
+importSampleButton?.addEventListener('click', openPublicSample);
+importRestoreSample?.addEventListener('click', restoreTeachingSample);
+importCancel?.addEventListener('click', cancelImport);
+importInput?.addEventListener('change', () => {
+  const files = importInput.files;
+  importInput.value = '';
+  if (files && files.length) importFromFiles(files);
+});
 
 function openBriefingPage() {
   if (!selectedPipeDetail) return;
@@ -1716,6 +2297,10 @@ document.addEventListener('keydown', (event) => {
     closeHealthPage();
     return;
   }
+  if (importLayer && !importLayer.hidden) {
+    closeImportPage();
+    return;
+  }
   if (recordsLayer && !recordsLayer.hidden) {
     closeRecordsPage();
     return;
@@ -1744,8 +2329,9 @@ initLiquidGlass();
 viewer = initViewer(viewerHost);
 
 if (!viewer) {
-  modeStatus['透视'] = '这台设备不支持 3D 预览,换个新一点的浏览器试试';
-  if (statusLine) statusLine.textContent = modeStatus['透视'];
+  MODE_ACTIONS['透视'] = '这台设备不支持 3D 预览,换个新一点的浏览器试试';
+  if (statusLine) statusLine.textContent = MODE_ACTIONS['透视'];
+  updateImportPage();
 } else {
   sectionLimits = viewer.sectionLimits;
   sectionPositions = {};
@@ -1754,7 +2340,8 @@ if (!viewer) {
   }
   syncSectionControls();
   syncRoamViewUI();
-  loadZones();
+  updateImportPage();
+  loadZones().finally(() => restoreLastModel());
 }
 
 applyLowClearance(readLowClearance(), false);
