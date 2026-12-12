@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import Eye from 'lucide/dist/esm/icons/eye.mjs';
@@ -116,6 +117,17 @@ const packageInfo = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
 );
 
+const BUILD_TIME = new Date().toISOString();
+let BUILD_COMMIT = '';
+try {
+  BUILD_COMMIT = execSync('git rev-parse --short HEAD', {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  }).trim();
+} catch (error) {
+  BUILD_COMMIT = '';
+}
+
 /**
  * 构建时生成 version.json,「检查更新」读它。
  * 版本号只认 package.json,不手写第二份,免得对不上。
@@ -123,7 +135,8 @@ const packageInfo = JSON.parse(
 function versionFile() {
   const body = JSON.stringify({
     version: packageInfo.version,
-    builtAt: new Date().toISOString(),
+    builtAt: BUILD_TIME,
+    commit: BUILD_COMMIT,
   });
   return {
     name: 'version-json',
@@ -142,4 +155,8 @@ function versionFile() {
 
 export default defineConfig({
   plugins: [inlineIcons(), versionFile()],
+  define: {
+    __BUILD_TIME__: JSON.stringify(BUILD_TIME),
+    __BUILD_COMMIT__: JSON.stringify(BUILD_COMMIT),
+  },
 });

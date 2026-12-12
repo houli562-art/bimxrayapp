@@ -110,6 +110,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // 数据文件要求重新验证时,先联网,失败再退回缓存
+  if (request.cache === 'no-cache') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        putInCache(request, response.clone());
+        return response;
+      } catch (error) {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        return new Response('', { status: 504, statusText: 'Offline' });
+      }
+    })());
+    return;
+  }
+
   // 同一网站的脚本、样式、字体、数据:缓存优先,没缓存再联网并补进缓存
   event.respondWith((async () => {
     const cached = await caches.match(request);

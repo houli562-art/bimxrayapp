@@ -29,7 +29,7 @@ import {
   saveRecord,
   voidRecord,
 } from './records.js';
-import { APP_VERSION } from './app-meta.js';
+import { APP_VERSION, BUILD_COMMIT, BUILD_TIME } from './app-meta.js';
 import { compressPhotoFile, signatureDataUrl } from './proof-media.js';
 import {
   buildQrPrintSheet,
@@ -230,6 +230,8 @@ const aboutPage = aboutLayer?.querySelector('.page');
 const aboutBack = document.querySelector('#about-back');
 const aboutEntry = document.querySelector('[data-open-about]');
 const appVersion = document.querySelector('#app-version');
+const appBuild = document.querySelector('#app-build');
+const buildStamp = document.querySelector('#build-stamp');
 const aboutUpdate = document.querySelector('#about-update');
 const aboutUpdateStatus = document.querySelector('#about-update-status');
 const aboutChangelog = document.querySelector('#about-changelog');
@@ -3742,6 +3744,25 @@ function setChangelogOpen(open) {
   aboutChangelog.setAttribute('aria-expanded', String(open));
 }
 
+function formatBuildStamp() {
+  const parts = [];
+  if (BUILD_TIME) {
+    const date = new Date(BUILD_TIME);
+    if (!Number.isNaN(date.getTime())) {
+      parts.push(date.toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }));
+    }
+  }
+  if (BUILD_COMMIT) parts.push(BUILD_COMMIT);
+  return parts.join(' · ');
+}
+
 async function checkForUpdates() {
   if (updateChecking || !aboutUpdateStatus) return;
   updateChecking = true;
@@ -3756,9 +3777,12 @@ async function checkForUpdates() {
     const data = await response.json();
     const next = String(data?.version || '').trim();
     if (!next) throw new Error('版本号缺失');
-    aboutUpdateStatus.textContent = next === APP_VERSION
-      ? '已是最新版本'
-      : `新版本 ${next}，刷新页面`;
+    const nextBuiltAt = String(data?.builtAt || '');
+    const newer = next !== APP_VERSION
+      || Boolean(nextBuiltAt && BUILD_TIME && nextBuiltAt !== BUILD_TIME);
+    aboutUpdateStatus.textContent = newer
+      ? `有新版本 ${next}，刷新页面`
+      : '已是最新版本';
   } catch (error) {
     console.warn('[update] 检查失败', error);
     aboutUpdateStatus.textContent = '检查失败，稍后再试';
@@ -4885,6 +4909,13 @@ if ('requestIdleCallback' in window) {
 
 if (appVersion) appVersion.textContent = APP_VERSION;
 if (aboutUpdateStatus) aboutUpdateStatus.textContent = APP_VERSION;
+
+const stampText = formatBuildStamp();
+if (appBuild) appBuild.textContent = stampText ? `构建 ${stampText}` : `版本 ${APP_VERSION}`;
+if (buildStamp) {
+  buildStamp.textContent = stampText ? `v${APP_VERSION} · ${stampText}` : `v${APP_VERSION}`;
+  buildStamp.title = '用于确认手机打开的是哪一次构建';
+}
 
 initLiquidGlass();
 viewer = initViewer(viewerHost);

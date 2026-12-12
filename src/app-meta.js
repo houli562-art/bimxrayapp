@@ -6,6 +6,8 @@ import packageInfo from '../package.json';
  */
 export const APP_NAME = '透视筑检';
 export const APP_VERSION = packageInfo.version;
+export const BUILD_TIME = __BUILD_TIME__;
+export const BUILD_COMMIT = __BUILD_COMMIT__;
 export const APP_REPO = 'https://github.com/houli562-art/bimxrayapp';
 export const APP_SITE = 'https://bim.chenshen.site/';
 export const APP_DEVELOPER = 'houli562-art';

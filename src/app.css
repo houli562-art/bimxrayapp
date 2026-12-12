@@ -211,6 +211,24 @@ button {
   pointer-events: none;
 }
 
+.build-stamp {
+  position: absolute;
+  left: 20px;
+  bottom: calc(var(--safe-bottom) + 100px);
+  z-index: 3;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  opacity: 0.75;
+  pointer-events: none;
+  user-select: none;
+}
+
+.app.is-roaming .build-stamp {
+  display: none;
+}
+
 /* ---------- 顶栏:贴顶铺满,毛玻璃渐变(不做圆角) ---------- */
 
 .top {
@@ -2693,6 +2711,13 @@ body.is-roaming {
   color: var(--text-muted);
   font-size: 13px;
   letter-spacing: 0.5px;
+}
+
+.app-build {
+  margin: 2px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .about-group {
