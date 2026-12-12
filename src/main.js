@@ -323,6 +323,19 @@ const arAnchorPicked = document.querySelector('#ar-anchor-picked');
 const arAnchorSave = document.querySelector('#ar-anchor-save');
 const arAnchorCancel = document.querySelector('#ar-anchor-cancel');
 const arAnchorExport = document.querySelector('#ar-anchor-export');
+
+const cameraLayer = document.querySelector('#camera-layer');
+const cameraVideo = document.querySelector('#camera-video');
+const cameraStage = document.querySelector('#camera-stage');
+const cameraClose = document.querySelector('#camera-close');
+const cameraStatus = document.querySelector('#camera-status');
+const cameraCalibrate = document.querySelector('#camera-calibrate');
+const cameraYaw = document.querySelector('#camera-yaw');
+const cameraPitch = document.querySelector('#camera-pitch');
+const cameraHeight = document.querySelector('#camera-height');
+const cameraGyroToggle = document.querySelector('#camera-gyro-toggle');
+const cameraScanAnchor = document.querySelector('#camera-scan-anchor');
+const cameraHint = document.querySelector('#camera-hint');
 let arDetecting = false;
 let arResults = { xr: null, camera: null, orientation: null };
 const ANCHOR_STORAGE_KEY = 'bimxray-anchors';
@@ -332,6 +345,19 @@ let localAnchors = [];
 let pendingAnchor = null;
 let anchorPickArmed = false;
 let anchorFoundTimer = 0;
+
+let cameraOpen = false;
+let cameraStream = null;
+let cameraStand = { x: 0, z: 0 };
+let cameraBaseYaw = 0.6;
+let cameraEyeFloor = 0;
+let cameraSensorSeen = false;
+let cameraGyroOn = false;
+let cameraGyroCalibration = null;
+let cameraOrientationHandler = null;
+let cameraSensorTimer = 0;
+let cameraSensorDelta = { yaw: 0, pitch: 0 };
+let cameraReturnPending = false;
 
 const healthLayer = document.querySelector('#health-layer');
 const healthPage = healthLayer?.querySelector('.page');
@@ -4396,6 +4422,13 @@ async function focusAnchorFromLink(anchorId) {
     };
   }
 
+  if (cameraReturnPending) {
+    cameraReturnPending = false;
+    closeScanPage(false);
+    openCameraMode(anchor);
+    return { ok: true, anchor };
+  }
+
   closeScanPage(false);
   openArPage();
   renderAnchorList();
@@ -5363,12 +5396,17 @@ function renderAnchorList() {
 
     const actions = document.createElement('div');
     actions.className = 'ar-anchor-actions';
+    const stand = document.createElement('button');
+    stand.type = 'button';
+    stand.className = 'ar-anchor-action';
+    stand.dataset.anchorStand = anchor.id;
+    stand.textContent = '站到这里';
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'ar-anchor-action';
     card.dataset.anchorCard = anchor.id;
     card.textContent = '贴码说明卡';
-    actions.append(card);
+    actions.append(stand, card);
     if (anchor.source !== 'file') {
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -5649,6 +5687,12 @@ arAnchorCancel?.addEventListener('click', () => {
 });
 arAnchorExport?.addEventListener('click', exportAnchorsJson);
 arAnchorList?.addEventListener('click', (event) => {
+  const stand = event.target.closest('[data-anchor-stand]');
+  if (stand) {
+    const anchor = findAnchor(stand.dataset.anchorStand);
+    if (anchor) openCameraMode(anchor);
+    return;
+  }
   const card = event.target.closest('[data-anchor-card]');
   if (card) {
     exportAnchorCard(findAnchor(card.dataset.anchorCard));
@@ -5664,6 +5708,280 @@ arAnchorList?.addEventListener('click', (event) => {
   }
 });
 
+/* ---------- 透视相机:相机画面 + 管线叠加(6.3) ---------- */
+
+const CAMERA_FOV = 62;
+
+function setCameraStatus(text) {
+  if (cameraStatus) cameraStatus.textContent = text || '';
+}
+
+function setCameraHint(text) {
+  if (cameraHint) cameraHint.textContent = text || '';
+}
+
+function cameraErrorMessage(error) {
+  const name = error?.name || '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return '相机权限被拒了，可以在浏览器设置里允许相机后重开。仍可看模型叠加。';
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return '没找到可用的后置相机。仍可看模型叠加，用滑杆转视角。';
+  }
+  if (name === 'NotReadableError') {
+    return '相机被别的应用占用了，先关掉相机应用再重开。仍可看模型叠加。';
+  }
+  return '后置相机没打开。仍可看模型叠加，用滑杆转视角。';
+}
+
+function stopCameraStream() {
+  if (cameraStream) {
+    for (const track of cameraStream.getTracks()) track.stop();
+    cameraStream = null;
+  }
+  if (cameraVideo) {
+    cameraVideo.srcObject = null;
+    cameraVideo.hidden = true;
+  }
+}
+
+async function startCameraStream() {
+  stopCameraStream();
+  if (!cameraOpen) return;
+  setCameraStatus('正在打开后置相机…');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setCameraStatus('这台设备的浏览器不能打开相机。仍可看模型叠加，用滑杆转视角。');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
+    });
+    if (!cameraOpen) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+    cameraStream = stream;
+    if (cameraVideo) {
+      cameraVideo.srcObject = stream;
+      cameraVideo.hidden = false;
+      cameraVideo.play?.().catch(() => {});
+    }
+    setCameraStatus('相机已打开。站定，点「校准朝向」再转身看。');
+  } catch (error) {
+    setCameraStatus(cameraErrorMessage(error));
+  }
+}
+
+function stopCameraGyro() {
+  cameraGyroOn = false;
+  cameraGyroCalibration = null;
+  cameraSensorDelta = { yaw: 0, pitch: 0 };
+  window.clearTimeout(cameraSensorTimer);
+  if (cameraGyroToggle) {
+    cameraGyroToggle.hidden = true;
+    cameraGyroToggle.setAttribute('aria-pressed', 'false');
+    cameraGyroToggle.textContent = '陀螺仪 开';
+  }
+}
+
+async function startCameraGyro() {
+  cameraSensorSeen = false;
+  if (typeof DeviceOrientationEvent === 'undefined') {
+    setCameraHint('这台设备没有方向传感器，用下面的滑杆转视角。');
+    return;
+  }
+
+  let permission = 'granted';
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    try {
+      permission = await DeviceOrientationEvent.requestPermission();
+    } catch (error) {
+      permission = 'denied';
+    }
+  }
+  if (!cameraOpen) return;
+  if (permission !== 'granted') {
+    setCameraHint('方向传感器没有授权，用下面的滑杆转视角。iPhone 可在系统设置里允许「运动与方向」。');
+    return;
+  }
+
+  cameraGyroOn = true;
+  cameraGyroCalibration = null;
+  cameraSensorDelta = { yaw: 0, pitch: 0 };
+  if (!cameraOrientationHandler) {
+    cameraOrientationHandler = handleCameraOrientation;
+    window.addEventListener('deviceorientation', cameraOrientationHandler, true);
+  }
+  if (cameraGyroToggle) {
+    cameraGyroToggle.hidden = false;
+    cameraGyroToggle.setAttribute('aria-pressed', 'true');
+    cameraGyroToggle.textContent = '陀螺仪 开';
+  }
+  window.clearTimeout(cameraSensorTimer);
+  cameraSensorTimer = window.setTimeout(() => {
+    if (!cameraOpen || cameraSensorSeen || !cameraGyroOn) return;
+    cameraGyroOn = false;
+    cameraSensorDelta = { yaw: 0, pitch: 0 };
+    if (cameraGyroToggle) {
+      cameraGyroToggle.setAttribute('aria-pressed', 'false');
+      cameraGyroToggle.textContent = '陀螺仪 关';
+    }
+    setCameraHint('没有读到方向数据，用下面的滑杆转视角。');
+    applyCameraPose();
+  }, 2000);
+}
+
+function handleCameraOrientation(event) {
+  if (!cameraOpen || !cameraGyroOn) return;
+  if (event.alpha == null && event.beta == null) return;
+  cameraSensorSeen = true;
+
+  const alpha = Number(event.alpha) || 0;
+  const beta = Number(event.beta) || 0;
+  if (!cameraGyroCalibration) cameraGyroCalibration = { alpha, beta };
+  const calibration = cameraGyroCalibration;
+  const deltaAlpha = ((alpha - calibration.alpha + 540) % 360) - 180;
+  const deltaBeta = ((beta - calibration.beta + 540) % 360) - 180;
+  cameraSensorDelta = {
+    yaw: (deltaAlpha * Math.PI) / 180,
+    pitch: (deltaBeta * Math.PI) / 180,
+  };
+  applyCameraPose();
+}
+
+function applyCameraPose() {
+  if (!cameraOpen || !viewer?.setCameraPose) return;
+  const yawOffset = ((Number(cameraYaw?.value) || 0) * Math.PI) / 180;
+  const sliderPitch = ((Number(cameraPitch?.value) || 20) * Math.PI) / 180;
+  const height = Number(cameraHeight?.value) || 1.6;
+  const yaw = cameraBaseYaw + yawOffset + (cameraGyroOn ? cameraSensorDelta.yaw : 0);
+  const pitch = clamp(
+    sliderPitch - (cameraGyroOn ? cameraSensorDelta.pitch : 0),
+    -1.25,
+    1.45,
+  );
+  viewer.setCameraPose({
+    x: cameraStand.x,
+    y: clamp(cameraEyeFloor + height, 0.4, 8),
+    z: cameraStand.z,
+    yaw,
+    pitch,
+    fov: CAMERA_FOV,
+  });
+}
+
+function openCameraMode(anchor = null) {
+  if (!viewer?.setCameraOverlay) {
+    if (arModeStatus) arModeStatus.textContent = '这台设备不能做 3D 叠加，换新一点的浏览器试试。';
+    return;
+  }
+  if (cameraOpen) closeCameraMode();
+  cameraOpen = true;
+  cameraReturnPending = false;
+  if (arLayer && !arLayer.hidden) closeArPage();
+
+  const roamPose = viewer.getRoamPose?.() || null;
+  cameraStand = anchor
+    ? { x: Number(anchor.x) || 0, z: Number(anchor.z) || 0 }
+    : { x: Number(roamPose?.x) || 0, z: Number(roamPose?.z) || 0 };
+  cameraEyeFloor = anchor && Number.isFinite(anchor.floor) ? anchor.floor : 0;
+  const facing = anchor?.facing || null;
+  cameraBaseYaw = facing && (facing.x || facing.z)
+    ? Math.atan2(-(Number(facing.x) || 0), -(Number(facing.z) || 0))
+    : 0.6;
+  cameraSensorDelta = { yaw: 0, pitch: 0 };
+  cameraGyroCalibration = null;
+
+  if (cameraYaw) cameraYaw.value = '0';
+  if (cameraPitch) cameraPitch.value = '20';
+  if (cameraHeight) cameraHeight.value = '1.6';
+
+  cameraLayer.hidden = false;
+  const canvas = viewer.getCanvas?.();
+  if (canvas && cameraStage) cameraStage.append(canvas);
+  viewer.setCameraOverlay(true);
+  viewer.setCameraViewport(cameraLayer.clientWidth, cameraLayer.clientHeight);
+  applyCameraPose();
+
+  if (anchor) {
+    setCameraStatus(`站在「${anchor.name || anchor.id}」，朝向按二维码估算。站定后再校准。`);
+  } else {
+    setCameraStatus('还没选定位点，位置按模型默认点估算，只作参考。');
+  }
+  setCameraHint('站定再转身看，不要边走边看。画面转得不准，先点「校准朝向」，或关掉陀螺仪用滑杆。');
+
+  startCameraStream();
+  startCameraGyro();
+}
+
+function closeCameraMode() {
+  if (!cameraOpen) return;
+  cameraOpen = false;
+  stopCameraStream();
+  stopCameraGyro();
+  cameraLayer.hidden = true;
+  const canvas = viewer?.getCanvas?.();
+  if (canvas && viewerHost) viewerHost.append(canvas);
+  viewer?.setCameraOverlay?.(false);
+  setCameraStatus('');
+}
+
+function handleCameraViewportResize() {
+  if (!cameraOpen) return;
+  viewer?.setCameraViewport(cameraLayer.clientWidth, cameraLayer.clientHeight);
+}
+
+window.addEventListener('resize', handleCameraViewportResize);
+window.addEventListener('orientationchange', () => {
+  window.setTimeout(handleCameraViewportResize, 350);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!cameraOpen) return;
+  if (document.hidden) stopCameraStream();
+  else startCameraStream();
+});
+window.addEventListener('pagehide', () => {
+  if (cameraOpen) stopCameraStream();
+});
+
+cameraClose?.addEventListener('click', () => {
+  closeCameraMode();
+  openArPage();
+});
+cameraCalibrate?.addEventListener('click', () => {
+  cameraGyroCalibration = null;
+  cameraSensorDelta = { yaw: 0, pitch: 0 };
+  applyCameraPose();
+  setCameraStatus(cameraGyroOn
+    ? '已校准。当前手机朝向作为起点，再转身看。'
+    : '没有陀螺仪，当前滑杆位置就是朝向。');
+});
+cameraYaw?.addEventListener('input', applyCameraPose);
+cameraPitch?.addEventListener('input', applyCameraPose);
+cameraHeight?.addEventListener('input', applyCameraPose);
+cameraGyroToggle?.addEventListener('click', () => {
+  cameraGyroOn = !cameraGyroOn;
+  cameraGyroCalibration = null;
+  cameraSensorDelta = { yaw: 0, pitch: 0 };
+  if (cameraGyroToggle) {
+    cameraGyroToggle.setAttribute('aria-pressed', String(cameraGyroOn));
+    cameraGyroToggle.textContent = cameraGyroOn ? '陀螺仪 开' : '陀螺仪 关';
+  }
+  applyCameraPose();
+});
+cameraScanAnchor?.addEventListener('click', () => {
+  cameraReturnPending = true;
+  closeCameraMode();
+  openScanPage();
+});
+arCameraOpen?.addEventListener('click', () => openCameraMode());
+
 healthEntry?.addEventListener('click', () => {
   closeSideMenu(false);
   openHealthPage();
@@ -5678,7 +5996,10 @@ scanEntry?.addEventListener('click', () => {
   closeSideMenu(false);
   openScanPage();
 });
-scanBack?.addEventListener('click', () => closeScanPage());
+scanBack?.addEventListener('click', () => {
+  cameraReturnPending = false;
+  closeScanPage();
+});
 scanRetry?.addEventListener('click', startScanCamera);
 scanFileButton?.addEventListener('click', () => scanFileInput?.click());
 scanFileInput?.addEventListener('change', () => {
@@ -6211,6 +6532,11 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (cameraOpen) {
+    closeCameraMode();
+    openArPage();
+    return;
+  }
   if (anchorPickArmed) {
     anchorPickArmed = false;
     viewer?.setAnchorPick?.(null);
@@ -6260,6 +6586,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (scanLayer && !scanLayer.hidden) {
+    cameraReturnPending = false;
     closeScanPage();
     return;
   }

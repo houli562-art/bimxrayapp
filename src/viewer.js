@@ -187,6 +187,7 @@ export function initViewer(container) {
   };
 
   let roamOn = false;
+  let cameraOverlayOn = false;
   let roamView = 'first';
   let roamYaw = ROAM.start.yaw;
   let roamPitch = ROAM.start.pitch;
@@ -1195,6 +1196,7 @@ export function initViewer(container) {
     tapPointer = null;
     if (!event.isPrimary || performance.now() - tapTime > 600) return;
     if (Math.hypot(event.clientX - tapX, event.clientY - tapY) > 6) return;
+    if (cameraOverlayOn) return;
     if (anchorPickHandler && pickAnchorAt(event.clientX, event.clientY)) return;
     pickAt(event.clientX, event.clientY);
   });
@@ -1289,7 +1291,62 @@ export function initViewer(container) {
     framed = true;
   }
 
+  /* ---------- 透视相机:相机画面作背景,只叠管线 ---------- */
+
+  function setCameraOverlay(on) {
+    if (on === cameraOverlayOn) return;
+    cameraOverlayOn = on;
+    const shells = imported
+      ? imported.shellMeshes
+      : [floor, backWall, leftWall, rightCurb, frontCurb];
+    for (const mesh of shells) mesh.visible = !on;
+    player.visible = false;
+
+    if (on) {
+      controls.enabled = false;
+      camera.near = 0.05;
+      camera.far = 60;
+    } else {
+      controls.enabled = !roamOn;
+      camera.near = 0.1;
+      camera.far = 90;
+      framed = false;
+      resize();
+    }
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+
+  function setCameraViewport(width, height) {
+    const w = Math.max(1, Math.round(width));
+    const h = Math.max(1, Math.round(height));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+
+  function setCameraPose({ x = 0, y = 1.6, z = 0, yaw = 0, pitch = 0, fov = 0 } = {}) {
+    if (!cameraOverlayOn) return;
+    camera.position.set(x, y, z);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    if (fov && Math.abs(fov - camera.fov) > 0.01) {
+      camera.fov = THREE.MathUtils.clamp(fov, 40, 100);
+      camera.updateProjectionMatrix();
+    }
+    renderer.render(scene, camera);
+  }
+
+  function getCanvas() {
+    return renderer.domElement;
+  }
+
   function resize() {
+    // 透视相机模式下画布铺满屏幕,尺寸由 setCameraViewport 管
+    if (cameraOverlayOn) {
+      renderer.render(scene, camera);
+      return;
+    }
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
     renderer.setSize(width, height, false);
@@ -1359,7 +1416,9 @@ export function initViewer(container) {
       }
     }
 
-    if (roamOn) updateRoam(dt);
+    if (cameraOverlayOn) {
+      // 相机姿态由透视相机页传入,这里只负责持续渲染
+    } else if (roamOn) updateRoam(dt);
     else {
       controls.update();
       if (focusFlight) {
@@ -1607,6 +1666,10 @@ export function initViewer(container) {
     getRoamPose,
     getNearbyLowPipes,
     setAnchorPick,
+    setCameraOverlay,
+    setCameraPose,
+    setCameraViewport,
+    getCanvas,
     getCollisionPipes,
     focusOnCollision,
     selectPipeByKey,
