@@ -1341,6 +1341,226 @@ export function initViewer(container) {
     return renderer.domElement;
   }
 
+  /* ---------- 实验:WebXR 放置(仅支持沉浸式 AR 的机型) ---------- */
+
+  let xrSession = null;
+  let xrHitSource = null;
+  let xrReticle = null;
+  let xrPlaced = false;
+  let xrPlacePoint = null;
+  let xrCalibration = { x: 0, y: 0, z: 0, rotY: 0 };
+  let xrOriginal = null;
+  let xrCallbacks = {};
+
+  function ensureXrReticle() {
+    if (xrReticle) return xrReticle;
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.24, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x222222,
+        transparent: true,
+        opacity: 0.6,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.03, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: 0x222222,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      }),
+    );
+    group.add(ring, dot);
+    group.visible = false;
+    group.matrixAutoUpdate = false;
+    scene.add(group);
+    xrReticle = group;
+    return group;
+  }
+
+  function applyXrPlacement() {
+    if (!xrPlaced || !xrPlacePoint) return;
+    const group = activeGroup();
+    if (!group) return;
+    const yaw = xrCalibration.rotY;
+    const anchorX = Number(xrCallbacks.anchor?.x) || 0;
+    const anchorZ = Number(xrCallbacks.anchor?.z) || 0;
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    // 让定位点在模型里的位置对齐到放置点(俯视旋转)
+    const rotatedX = anchorX * cos + anchorZ * sin;
+    const rotatedZ = -anchorX * sin + anchorZ * cos;
+    group.rotation.y = yaw;
+    group.position.set(
+      xrPlacePoint.x + xrCalibration.x - rotatedX,
+      xrPlacePoint.y + xrCalibration.y,
+      xrPlacePoint.z + xrCalibration.z - rotatedZ,
+    );
+  }
+
+  function adjustArPlacement({ rotY = 0, forward = 0, x = 0, y = 0, z = 0 } = {}) {
+    if (!xrPlaced) return xrCalibration;
+    xrCalibration.rotY += Number(rotY) || 0;
+    xrCalibration.x += Number(x) || 0;
+    xrCalibration.y += Number(y) || 0;
+    xrCalibration.z += Number(z) || 0;
+    if (forward) {
+      const direction = new THREE.Vector3();
+      if (renderer.xr.isPresenting) renderer.xr.getCamera().getWorldDirection(direction);
+      else camera.getWorldDirection(direction);
+      direction.y = 0;
+      if (direction.lengthSq() > 1e-6) {
+        direction.normalize();
+        xrCalibration.x += direction.x * Number(forward);
+        xrCalibration.z += direction.z * Number(forward);
+      }
+    }
+    applyXrPlacement();
+    renderer.render(scene, camera);
+    return { ...xrCalibration };
+  }
+
+  function getArCalibration() {
+    return { ...xrCalibration, placed: xrPlaced };
+  }
+
+  function onXrFrame(time, frame) {
+    if (!xrSession) return;
+    const referenceSpace = renderer.xr.getReferenceSpace();
+    if (referenceSpace && xrHitSource && !xrPlaced) {
+      const results = frame.getHitTestResults(xrHitSource);
+      const reticle = ensureXrReticle();
+      if (results.length) {
+        const pose = results[0].getPose(referenceSpace);
+        if (pose) {
+          reticle.visible = true;
+          reticle.matrix.fromArray(pose.transform.matrix);
+        }
+      } else {
+        reticle.visible = false;
+      }
+    }
+    renderer.render(scene, camera);
+  }
+
+  function placeXrFromReticle() {
+    if (!xrReticle || !xrReticle.visible || xrPlaced) return false;
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    xrReticle.matrix.decompose(position, quaternion, scale);
+    xrPlacePoint = { x: position.x, y: position.y, z: position.z };
+    xrPlaced = true;
+    xrReticle.visible = false;
+    applyXrPlacement();
+    xrCallbacks.onPlaced?.();
+    return true;
+  }
+
+  function endArSession() {
+    xrSession?.end?.().catch(() => {});
+  }
+
+  async function startArSession({
+    overlayRoot = null,
+    anchor = null,
+    calibration = null,
+    onPlaced = null,
+    onEnd = null,
+    onStatus = null,
+  } = {}) {
+    if (xrSession) return xrSession;
+    if (!navigator.xr?.requestSession) {
+      throw new Error('这台设备不支持网页 AR。');
+    }
+
+    const sessionInit = {
+      requiredFeatures: ['hit-test', 'local-floor'],
+      optionalFeatures: ['dom-overlay'],
+    };
+    if (overlayRoot) sessionInit.domOverlay = { root: overlayRoot };
+
+    const session = await navigator.xr.requestSession('immersive-ar', sessionInit);
+    xrSession = session;
+    xrPlaced = false;
+    xrPlacePoint = null;
+    xrCallbacks = { anchor, onPlaced, onEnd };
+    xrCalibration = {
+      x: Number(calibration?.x) || 0,
+      y: Number(calibration?.y) || 0,
+      z: Number(calibration?.z) || 0,
+      rotY: Number(calibration?.rotY) || 0,
+    };
+
+    const group = activeGroup();
+    xrOriginal = group
+      ? { position: group.position.clone(), rotationY: group.rotation.y }
+      : null;
+
+    // 只留管线:外壳藏起来,画布透明盖在相机画面上
+    setCameraOverlay(true);
+    stop();
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local-floor');
+
+    try {
+      const viewerSpace = await session.requestReferenceSpace('viewer');
+      xrHitSource = await session.requestHitTestSource({ space: viewerSpace });
+      await renderer.xr.setSession(session);
+    } catch (error) {
+      if (xrHitSource) {
+        xrHitSource.cancel?.();
+        xrHitSource = null;
+      }
+      renderer.xr.enabled = false;
+      setCameraOverlay(false);
+      start();
+      session.end().catch(() => {});
+      throw error;
+    }
+
+    ensureXrReticle();
+    renderer.setAnimationLoop(onXrFrame);
+    onStatus?.('在地面点一下放置模型;放好后用下面的按钮微调。');
+
+    session.addEventListener('select', () => {
+      if (!xrPlaced) {
+        placeXrFromReticle();
+        onStatus?.('模型已放下。用「左转 / 右转 / 升高 / 降低」对齐,再点「保存校准」。');
+      }
+    });
+
+    session.addEventListener('end', () => {
+      xrSession = null;
+      renderer.setAnimationLoop(null);
+      renderer.xr.enabled = false;
+      if (xrHitSource) {
+        xrHitSource.cancel?.();
+        xrHitSource = null;
+      }
+      if (xrReticle) xrReticle.visible = false;
+      if (xrOriginal) {
+        const current = activeGroup();
+        if (current) {
+          current.position.copy(xrOriginal.position);
+          current.rotation.y = xrOriginal.rotationY;
+        }
+      }
+      xrOriginal = null;
+      xrPlaced = false;
+      xrPlacePoint = null;
+      setCameraOverlay(false);
+      start();
+      xrCallbacks.onEnd?.();
+    });
+
+    return session;
+  }
+
   function resize() {
     // 透视相机模式下画布铺满屏幕,尺寸由 setCameraViewport 管
     if (cameraOverlayOn) {
@@ -1670,6 +1890,10 @@ export function initViewer(container) {
     setCameraPose,
     setCameraViewport,
     getCanvas,
+    startArSession,
+    endArSession,
+    adjustArPlacement,
+    getArCalibration,
     getCollisionPipes,
     focusOnCollision,
     selectPipeByKey,

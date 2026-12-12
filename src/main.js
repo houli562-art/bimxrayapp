@@ -313,6 +313,9 @@ const arCheckOrientation = document.querySelector('#ar-check-orientation');
 const arModeStatus = document.querySelector('#ar-mode-status');
 const arCameraOpen = document.querySelector('#ar-camera-open');
 const arXrOpen = document.querySelector('#ar-xr-open');
+const arXrAnchorField = document.querySelector('#ar-xr-anchor-field');
+const arXrAnchorSelect = document.querySelector('#ar-xr-anchor');
+const arXrNote = document.querySelector('#ar-xr-note');
 const arAnchorList = document.querySelector('#ar-anchor-list');
 const arAnchorPickButton = document.querySelector('#ar-anchor-pick');
 const arAnchorStatus = document.querySelector('#ar-anchor-status');
@@ -358,6 +361,20 @@ let cameraOrientationHandler = null;
 let cameraSensorTimer = 0;
 let cameraSensorDelta = { yaw: 0, pitch: 0 };
 let cameraReturnPending = false;
+
+const xrLayer = document.querySelector('#xr-layer');
+const xrStatus = document.querySelector('#xr-status');
+const xrRotateLeft = document.querySelector('#xr-rotate-left');
+const xrRotateRight = document.querySelector('#xr-rotate-right');
+const xrForward = document.querySelector('#xr-forward');
+const xrBack = document.querySelector('#xr-back');
+const xrUp = document.querySelector('#xr-up');
+const xrDown = document.querySelector('#xr-down');
+const xrSave = document.querySelector('#xr-save');
+const xrEnd = document.querySelector('#xr-end');
+const XR_CALIBRATION_KEY = 'bimxray-ar-calibration';
+let xrRunning = false;
+let xrAnchorNow = null;
 
 const healthLayer = document.querySelector('#health-layer');
 const healthPage = healthLayer?.querySelector('.page');
@@ -5234,7 +5251,10 @@ function renderArChecks() {
   if (arCheckOrientation) {
     arCheckOrientation.textContent = arResultText(arResults.orientation);
   }
-  if (arXrOpen) arXrOpen.hidden = arResults.xr?.status !== 'supported';
+  const xrSupported = arResults.xr?.status === 'supported';
+  if (arXrOpen) arXrOpen.hidden = !xrSupported;
+  if (arXrAnchorField) arXrAnchorField.hidden = !xrSupported;
+  if (arXrNote) arXrNote.hidden = !xrSupported;
   if (arSummary) {
     arSummary.textContent =
       arResults.xr?.status === 'supported'
@@ -5378,6 +5398,7 @@ function renderAnchorList() {
     empty.className = 'health-note';
     empty.textContent = '还没有定位点。先在下面点一个墙面，保存后可以打印贴码说明卡。';
     arAnchorList.append(empty);
+    renderXrAnchorOptions();
     return;
   }
 
@@ -5418,6 +5439,26 @@ function renderAnchorList() {
 
     row.append(info, actions);
     arAnchorList.append(row);
+  }
+  renderXrAnchorOptions();
+}
+
+function renderXrAnchorOptions() {
+  if (!arXrAnchorSelect) return;
+  const current = arXrAnchorSelect.value;
+  arXrAnchorSelect.replaceChildren();
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = '先不选，进去手动对齐';
+  arXrAnchorSelect.append(none);
+  for (const anchor of allAnchors()) {
+    const option = document.createElement('option');
+    option.value = anchor.id;
+    option.textContent = `${anchor.name || '未命名定位点'}（${anchor.id}）`;
+    arXrAnchorSelect.append(option);
+  }
+  if (Array.from(arXrAnchorSelect.options).some((option) => option.value === current)) {
+    arXrAnchorSelect.value = current;
   }
 }
 
@@ -5981,6 +6022,124 @@ cameraScanAnchor?.addEventListener('click', () => {
   openScanPage();
 });
 arCameraOpen?.addEventListener('click', () => openCameraMode());
+
+/* ---------- AR 实验模式:WebXR 放置和手动校准(6.4) ---------- */
+
+let xrPlacedNow = false;
+
+function setXrStatus(text) {
+  if (xrStatus) xrStatus.textContent = text || '';
+}
+
+function xrCalibrationKey(anchor) {
+  return `${currentModelKey()}:${anchor?.id || 'manual'}`;
+}
+
+function readXrCalibration(anchor) {
+  try {
+    const all = JSON.parse(localStorage.getItem(XR_CALIBRATION_KEY) || '{}');
+    const item = all?.[xrCalibrationKey(anchor)];
+    if (item && typeof item === 'object') return item;
+  } catch (error) {}
+  return null;
+}
+
+function writeXrCalibration(anchor, calibration) {
+  if (!calibration) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(XR_CALIBRATION_KEY) || '{}');
+    all[xrCalibrationKey(anchor)] = {
+      x: Number(calibration.x) || 0,
+      y: Number(calibration.y) || 0,
+      z: Number(calibration.z) || 0,
+      rotY: Number(calibration.rotY) || 0,
+      savedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(XR_CALIBRATION_KEY, JSON.stringify(all));
+  } catch (error) {}
+}
+
+function adjustXr(step, label) {
+  if (!xrRunning) return;
+  if (!xrPlacedNow) {
+    setXrStatus('先在地面点一下放置模型，再微调。');
+    return;
+  }
+  viewer?.adjustArPlacement?.(step);
+  setXrStatus(`${label}了一下。对齐后点「保存校准」。`);
+}
+
+async function startXrMode() {
+  if (xrRunning) return;
+  if (!viewer?.startArSession) {
+    if (arModeStatus) arModeStatus.textContent = '这台设备不能进入 AR 实验模式，可以改用「透视相机」。';
+    return;
+  }
+
+  const anchorId = arXrAnchorSelect?.value || '';
+  const anchor = anchorId ? findAnchor(anchorId) : null;
+  xrAnchorNow = anchor;
+  xrRunning = true;
+  xrPlacedNow = false;
+  xrLayer.hidden = false;
+  setXrStatus('正在进入 AR 实验模式…');
+  if (arModeStatus) arModeStatus.textContent = '正在进入 AR 实验模式…';
+
+  try {
+    await viewer.startArSession({
+      overlayRoot: xrLayer,
+      anchor,
+      calibration: readXrCalibration(anchor),
+      onPlaced: () => {
+        xrPlacedNow = true;
+        setXrStatus('模型已放置。用下面的按钮对齐，然后点「保存校准」。');
+      },
+      onStatus: (text) => setXrStatus(text),
+      onEnd: () => {
+        xrRunning = false;
+        xrPlacedNow = false;
+        xrAnchorNow = null;
+        xrLayer.hidden = true;
+        if (arModeStatus) arModeStatus.textContent = '已退出 AR 实验模式。';
+      },
+    });
+    if (arModeStatus) arModeStatus.textContent = '已进入 AR 实验模式。在地面点一下放置模型。';
+  } catch (error) {
+    xrRunning = false;
+    xrPlacedNow = false;
+    xrLayer.hidden = true;
+    const reason = error?.name === 'NotSupportedError'
+      ? '这台手机没有可用的 AR 服务。可以改用「透视相机」。'
+      : error?.message || 'AR 实验模式没打开。可以改用「透视相机」。';
+    if (arModeStatus) arModeStatus.textContent = reason;
+  }
+}
+
+arXrOpen?.addEventListener('click', startXrMode);
+xrRotateLeft?.addEventListener('click', () => adjustXr({ rotY: Math.PI / 12 }, '左转'));
+xrRotateRight?.addEventListener('click', () => adjustXr({ rotY: -Math.PI / 12 }, '右转'));
+xrForward?.addEventListener('click', () => adjustXr({ forward: 0.2 }, '前移'));
+xrBack?.addEventListener('click', () => adjustXr({ forward: -0.2 }, '后移'));
+xrUp?.addEventListener('click', () => adjustXr({ y: 0.1 }, '升高'));
+xrDown?.addEventListener('click', () => adjustXr({ y: -0.1 }, '降低'));
+xrSave?.addEventListener('click', () => {
+  if (!xrRunning) return;
+  if (!xrPlacedNow) {
+    setXrStatus('先在地面点一下放置模型，再保存。');
+    return;
+  }
+  const calibration = viewer?.getArCalibration?.();
+  if (!calibration) {
+    setXrStatus('还没读到校准数据，再试一次。');
+    return;
+  }
+  writeXrCalibration(xrAnchorNow, calibration);
+  setXrStatus('校准已保存，同一模型和定位点下次进入会带上。');
+});
+xrEnd?.addEventListener('click', () => {
+  setXrStatus('正在退出…');
+  viewer?.endArSession?.();
+});
 
 healthEntry?.addEventListener('click', () => {
   closeSideMenu(false);

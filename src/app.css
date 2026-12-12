@@ -581,7 +581,12 @@ button {
   font-size: 13px;
 }
 
-.ar-field input {
+.ar-field[hidden] {
+  display: none;
+}
+
+.ar-field input,
+.ar-field select {
   width: 100%;
   min-height: 40px;
   padding: 0 10px;
@@ -593,9 +598,94 @@ button {
   font-size: 14px;
 }
 
-.ar-field input:focus {
+.ar-field input:focus,
+.ar-field select:focus {
   outline: none;
   border-color: var(--glass-border);
+}
+
+/* ---------- WebXR 实验模式:DOM 叠层,只有按钮接收点击 ---------- */
+
+.xr-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.xr-layer[hidden] {
+  display: none;
+}
+
+.xr-top {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  right: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background: var(--glass-surface-strong);
+  backdrop-filter: blur(var(--frost-blur));
+  -webkit-backdrop-filter: blur(var(--frost-blur));
+}
+
+.xr-top b {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.xr-top span {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.xr-top .xr-warning {
+  color: var(--text-muted);
+}
+
+.xr-bottom {
+  position: absolute;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 10px;
+  padding: 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-panel);
+  background: var(--glass-surface-strong);
+  backdrop-filter: blur(var(--frost-blur));
+  -webkit-backdrop-filter: blur(var(--frost-blur));
+}
+
+.xr-hint {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.xr-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.xr-actions button {
+  min-height: 38px;
+  padding: 0 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 /* ---------- 透视相机:后置相机 + 管线叠加 ---------- */

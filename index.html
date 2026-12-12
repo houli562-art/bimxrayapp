@@ -936,7 +936,12 @@
             <h3 class="about-section-title" id="ar-mode-title">怎么看叠加</h3>
             <p class="health-note">「透视相机」所有手机都能试：打开后置相机，站定，用方向传感器或滑杆转视角。iPhone 只能这样用；安卓支持网页 AR 时，还会多一个实验入口。</p>
             <button class="glass-reset ar-detect-button" id="ar-camera-open" type="button">打开透视相机</button>
+            <label class="ar-field" id="ar-xr-anchor-field" hidden>
+              <span>AR 实验模式用哪个定位点</span>
+              <select id="ar-xr-anchor"></select>
+            </label>
             <button class="glass-reset ar-detect-button" id="ar-xr-open" type="button" hidden>进入 AR 实验模式</button>
+            <p class="health-note" id="ar-xr-note" hidden>实验功能，没在真机上实测过。网页 AR 读不出二维码在房间里的位置，所以模型要在地面上点一下放置，再用按钮对齐；二维码只用来确认站在哪个房间、朝哪边。</p>
             <p class="health-note" id="ar-mode-status" role="status"></p>
           </section>
         </div>
@@ -1200,6 +1205,27 @@
         <button class="camera-action" id="camera-gyro-toggle" type="button" aria-pressed="true" hidden>陀螺仪 开</button>
       </div>
       <p class="camera-hint" id="camera-hint">站定再转身看，不要边走边看。画面转得不准，先点「校准朝向」，或关掉陀螺仪用滑杆。</p>
+    </div>
+  </div>
+
+  <div class="xr-layer" id="xr-layer" hidden>
+    <div class="xr-top">
+      <b>AR 实验模式</b>
+      <span id="xr-status" role="status">正在进入…</span>
+      <span class="xr-warning">AR 仅为示意，位置有误差，施工以图纸和实测为准。</span>
+    </div>
+    <div class="xr-bottom">
+      <p class="xr-hint" id="xr-hint">在真实地面点一下放置模型，再用按钮对齐。</p>
+      <div class="xr-actions">
+        <button id="xr-rotate-left" type="button">左转</button>
+        <button id="xr-rotate-right" type="button">右转</button>
+        <button id="xr-forward" type="button">前移</button>
+        <button id="xr-back" type="button">后移</button>
+        <button id="xr-up" type="button">升高</button>
+        <button id="xr-down" type="button">降低</button>
+        <button id="xr-save" type="button">保存校准</button>
+        <button id="xr-end" type="button">退出</button>
+      </div>
     </div>
   </div>
 
