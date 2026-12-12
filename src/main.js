@@ -48,6 +48,12 @@ import {
 } from './cost.js';
 import changelog from './changelog.json';
 import { checkCamera, checkOrientation, checkWebXr, recommendMode } from './ar-support.js';
+import {
+  chatCompletion,
+  isAiConfigured,
+  readAiConfig,
+  saveAiConfig,
+} from './chat.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -60,6 +66,23 @@ const sideMenuLayer = document.querySelector('#side-menu-layer');
 const sideMenu = document.querySelector('#side-menu');
 const sideMenuCloseButtons = Array.from(document.querySelectorAll('[data-close-side-menu]'));
 const settingsEntry = document.querySelector('[data-open-settings]');
+const aiEntry = document.querySelector('#ai-entry');
+const chatLayer = document.querySelector('#chat-layer');
+const chatPanel = document.querySelector('#chat-panel');
+const chatBody = document.querySelector('#chat-body');
+const chatMessages = document.querySelector('#chat-messages');
+const chatEmpty = document.querySelector('#chat-empty');
+const chatEmptyActions = document.querySelector('#chat-empty-actions');
+const chatForm = document.querySelector('#chat-form');
+const chatInput = document.querySelector('#chat-input');
+const chatSend = document.querySelector('#chat-send');
+const chatClear = document.querySelector('#chat-clear');
+const chatOpenSettings = document.querySelector('#chat-open-settings');
+const chatOpenFaq = document.querySelector('#chat-open-faq');
+const chatContext = document.querySelector('#chat-context');
+const chatIncludePipe = document.querySelector('#chat-include-pipe');
+const chatContextLabel = document.querySelector('#chat-context-label');
+const chatCloseButtons = Array.from(document.querySelectorAll('[data-close-chat]'));
 const projectName = document.querySelector('#project-name b');
 const xrayToggle = document.querySelector('#xray-toggle');
 const sectionToggle = document.querySelector('#section-toggle');
@@ -99,6 +122,16 @@ const petSettingsView = document.querySelector('[data-settings-view="pet"]');
 const settingsBack = document.querySelector('[data-settings-back]');
 const appearanceEntry = document.querySelector('[data-open-appearance]');
 const healthSettingsEntry = document.querySelector('[data-open-health-settings]');
+const aiSettingsView = document.querySelector('[data-settings-view="ai"]');
+const aiSettingsEntry = document.querySelector('[data-open-ai-settings]');
+const aiEndpoint = document.querySelector('#ai-endpoint');
+const aiModel = document.querySelector('#ai-model');
+const aiKey = document.querySelector('#ai-key');
+const aiSave = document.querySelector('#ai-save');
+const aiDisable = document.querySelector('#ai-disable');
+const aiClear = document.querySelector('#ai-clear');
+const aiStatus = document.querySelector('#ai-status');
+const aiOpenChat = document.querySelector('#ai-open-chat');
 const petSettingsEntry = document.querySelector('[data-open-pet-settings]');
 const petSettingToggle = document.querySelector('#pet-setting-toggle');
 const petSettingToggleValue = document.querySelector('#pet-setting-toggle-value');
@@ -280,8 +313,6 @@ const petBubbleText = document.querySelector('#pet-bubble-text');
 const petBubbleActions = document.querySelector('#pet-bubble-actions');
 const petNext = document.querySelector('#pet-next');
 const petSkip = document.querySelector('#pet-skip');
-const petEntry = document.querySelector('#pet-entry');
-const petEntryValue = document.querySelector('#pet-entry-value');
 const aboutUpdate = document.querySelector('#about-update');
 const aboutUpdateStatus = document.querySelector('#about-update-status');
 const aboutChangelog = document.querySelector('#about-changelog');
@@ -970,6 +1001,7 @@ function openPipeCard(detail) {
   appShell?.classList.add('is-pipe-open');
   void pipeCard.offsetWidth;
   pipeCard.classList.add('is-visible');
+  syncChatContext();
 }
 
 function closePipeCard() {
@@ -987,6 +1019,7 @@ function deselectPipe() {
   closePipeCard();
   closeBriefingPage();
   viewer?.clearSelection?.();
+  syncChatContext();
 }
 
 viewerHost?.addEventListener('pipepick', (event) => {
@@ -1020,23 +1053,16 @@ const PET_ART_CANDIDATES = ['pet/pet.png', 'pet/pet.webp'];
 const PET_ART_STATES = ['idle', 'happy', 'sleeping', 'thinking', 'walk', 'working'];
 const PET_ART_VERSION = '20261217';
 const petMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-const PET_TIPS = [
-  '点顶栏的眼睛按钮，墙和地板会变透明。',
-  '点一根管线，可以看类型、管径和标高。',
-  '底部「漫游」能走进模型里看。',
-  '底栏的「扫码」和「拍照」都能直接打开。',
-  '拖我可以换个位置；双击我，贴到屏幕边休息。',
-];
 const PET_TUTORIAL_STEPS = [
   '先用一根手指转动、两根手指缩放，看看这个房间。',
   '点顶栏的眼睛按钮，墙体和地板变透明，就能看到管线。',
   '点任意一根管线，我会说出类型、管径和标高；没有的会说资料里没有。',
   '底部「漫游」可以走进房间，走到矮管线下面我会提醒你小心头。',
   '侧边面板里有模型体检、交底二维码和扫码定位。',
+  '双击我，可以打开 AI 助手问问题。接口和 Key 在设置 → AI 助手里自己填。',
 ];
 let petEnabled = true;
 let petBubbleTimer = 0;
-let petTipIndex = 0;
 let petTutorialActive = false;
 let petTutorialIndex = 0;
 let petVoiceEnabled = false;
@@ -1048,13 +1074,13 @@ let petLayerVisible = true;
 
 // 桌宠交互按 clawd-on-desk 的思路做:可拖动、双击贴边、闲置会睡、有状态动画。
 // 只借鉴交互,没有拷贝它的 AGPL 代码;图包由用户提供并确认有授权,见 public/pet/来源.md。
-const PET_POSITION_KEY = 'bimxray-pet-position';
+// v2:默认位置改成趴在底栏第四个图标上方,旧版拖过的位置不再沿用
+const PET_POSITION_KEY = 'bimxray-pet-position-v2';
 const PET_SIZE = 56;
 const PET_SLEEP_DELAY = 45000;
 let petSleepTimer = 0;
 let petReactionTimer = 0;
 let petLastTapAt = 0;
-let petEdge = false;
 let petDrag = null;
 let petSuppressClick = false;
 let petArtMode = 'gif';
@@ -1132,23 +1158,6 @@ function wakePet() {
   return wasSleeping;
 }
 
-function setPetEdge(on) {
-  if (!pet) return;
-  if (on) {
-    const rect = appShell?.getBoundingClientRect();
-    if (rect) {
-      const sideLeft = pet.offsetLeft + PET_SIZE / 2 < rect.width / 2;
-      setPetPosition(sideLeft ? 8 : rect.width - PET_SIZE - 8, pet.offsetTop);
-    }
-    hidePetBubble();
-    pet.classList.remove('is-sleeping');
-  }
-  petEdge = Boolean(on);
-  pet.classList.toggle('is-edge', petEdge);
-  syncPetArt();
-  if (!petEdge) schedulePetSleep();
-}
-
 function petReact(kind, duration = 900) {
   if (!petEnabled || !pet || petTutorialActive) return;
   if (!['happy', 'alert', 'thinking'].includes(kind)) return;
@@ -1167,7 +1176,6 @@ function petReact(kind, duration = 900) {
 function handlePetPointerDown(event) {
   if (!petEnabled || !pet || !petBody) return;
   if (event.pointerType === 'mouse' && event.button !== 0) return;
-  if (petEdge) setPetEdge(false);
   pet.classList?.remove('is-sleeping');
   syncPetArt();
   const rect = appShell?.getBoundingClientRect();
@@ -1329,8 +1337,6 @@ function setPetEnabled(on, { persist = true, quiet = false } = {}) {
     } catch (error) {}
   }
   if (pet) pet.hidden = !petEnabled;
-  petEntry?.setAttribute('aria-pressed', petEnabled ? 'true' : 'false');
-  if (petEntryValue) petEntryValue.textContent = petEnabled ? '开' : '关';
   if (!petEnabled) {
     window.clearTimeout(petSleepTimer);
     petSleepTimer = 0;
@@ -1346,7 +1352,7 @@ function setPetEnabled(on, { persist = true, quiet = false } = {}) {
     if (!petTutorialSeen()) {
       window.setTimeout(() => startPetTutorial(), 900);
     } else {
-      petSay('我在右下角。点我可以收起气泡，再点一下换一句。');
+      petSay('双击我，打开 AI 助手。');
     }
   }
 }
@@ -1390,6 +1396,9 @@ function startPetTutorial({ force = false } = {}) {
   petReact('happy');
   petTutorialActive = true;
   petTutorialIndex = 0;
+  // 指引只在第一次打开时自动出现：一开始就记下，关掉页面也不会再来一遍。
+  // 想重看可以在 设置 → 桌宠与指引 里点「重看新手引导」。
+  markPetTutorialSeen();
   syncPetArt();
   renderPetTutorialStep();
 }
@@ -1416,7 +1425,8 @@ function advancePetTutorial() {
 function syncPetLayerVisibility() {
   if (!pet) return;
   const layers = Array.from(document.querySelectorAll('.page-layer')).filter((layer) => !layer.hidden);
-  const blocked = layers.some((layer) => layer !== healthLayer);
+  const chatOpen = Boolean(chatLayer && !chatLayer.hidden);
+  const blocked = chatOpen || layers.some((layer) => layer !== healthLayer);
   const overPage = !blocked && layers.includes(healthLayer);
   pet.classList.toggle('is-under-layer', blocked);
   pet.classList.toggle('is-over-page', overPage);
@@ -1576,14 +1586,10 @@ petBody?.addEventListener('click', () => {
     petSuppressClick = false;
     return;
   }
-  if (petEdge) {
-    setPetEdge(false);
-    petSay('我回来了。点我换一句。');
-    return;
-  }
   if (pet.classList.contains('is-sleeping')) {
     wakePet();
-    petSay('醒了。点我换一句。');
+    petSay('醒了。双击我，打开 AI 助手。');
+    petLastTapAt = Date.now();
     return;
   }
   if (petTutorialActive) {
@@ -1591,27 +1597,17 @@ petBody?.addEventListener('click', () => {
     return;
   }
   const now = Date.now();
-  if (now - petLastTapAt < 360) {
+  if (now - petLastTapAt < 500) {
     petLastTapAt = 0;
-    setPetEdge(true);
+    openChatDrawer(petBody);
     return;
   }
   petLastTapAt = now;
-  if (!petBubble || petBubble.hidden) {
-    petSay(PET_TIPS[petTipIndex % PET_TIPS.length]);
-    petTipIndex += 1;
-    return;
-  }
-  hidePetBubble();
+  wakePet();
 });
 
 petNext?.addEventListener('click', advancePetTutorial);
 petSkip?.addEventListener('click', finishPetTutorial);
-
-petEntry?.addEventListener('click', () => {
-  setPetEnabled(!petEnabled);
-  closeSideMenu(false);
-});
 
 petSettingToggle?.addEventListener('click', () => {
   setPetEnabled(!petEnabled);
@@ -1624,6 +1620,303 @@ petVoiceToggle?.addEventListener('click', () => {
 petTutorialReplay?.addEventListener('click', () => {
   closeSettings();
   window.setTimeout(() => startPetTutorial({ force: true }), 480);
+});
+
+/* ---------- AI 助手:右侧聊天抽屉、接口设置 ---------- */
+
+const CHAT_SYSTEM_PROMPT =
+  '你是《透视筑检》的 AI 助手,面向施工现场和 BIM 交底。只回答 BIM、隐蔽工程、施工交底和本应用使用相关的问题。' +
+  '不得编造模型里没有的管径、标高、走向、造价或现场数据;没有的数据就写「资料里没有」。' +
+  'AR 只是示意,不能当施工放线依据;交底记录只是过程证据,不证明安装合格,也不防篡改。' +
+  '回答用简体中文,先给结论,尽量短;涉及安全或规范时提醒以图纸、规范和现场核对为准。';
+
+let aiConfig = readAiConfig();
+let chatPending = false;
+let chatCloseTimer = 0;
+let chatReturnFocus = null;
+let chatHistory = [];
+
+function syncAiStatus() {
+  if (!aiStatus) return;
+  if (isAiConfigured(aiConfig)) {
+    aiStatus.textContent = `已启用：${aiConfig.model}。`;
+  } else if (aiConfig.endpoint || aiConfig.model || aiConfig.key) {
+    aiStatus.textContent = '还没启用或没填全。填好接口地址、模型名和 Key，点「保存并启用」。';
+  } else {
+    aiStatus.textContent = '未配置。';
+  }
+}
+
+function fillAiSettings() {
+  aiConfig = readAiConfig();
+  if (aiEndpoint) aiEndpoint.value = aiConfig.endpoint || '';
+  if (aiModel) aiModel.value = aiConfig.model || '';
+  if (aiKey) aiKey.value = aiConfig.key || '';
+  syncAiStatus();
+}
+
+function saveAiSettings() {
+  const next = {
+    enabled: true,
+    endpoint: aiEndpoint?.value.trim() || '',
+    model: aiModel?.value.trim() || '',
+    key: aiKey?.value.trim() || '',
+  };
+  if (!next.endpoint || !next.model || !next.key) {
+    if (aiStatus) aiStatus.textContent = '接口地址、模型名和 Key 都要填。';
+    return;
+  }
+  if (!/^https?:\/\//i.test(next.endpoint)) {
+    if (aiStatus) aiStatus.textContent = '接口地址要以 http:// 或 https:// 开头。';
+    return;
+  }
+  try {
+    aiConfig = saveAiConfig(next);
+  } catch (error) {
+    if (aiStatus) aiStatus.textContent = '保存失败：浏览器不允许写本机存储。';
+    return;
+  }
+  syncAiStatus();
+  syncChatEmpty();
+  if (aiStatus) aiStatus.textContent = '已保存并启用。打开 AI 助手就能提问。';
+}
+
+function disableAi() {
+  aiConfig = { ...aiConfig, enabled: false };
+  try {
+    saveAiConfig(aiConfig);
+  } catch (error) {}
+  syncAiStatus();
+  syncChatEmpty();
+  if (aiStatus) aiStatus.textContent = '已关闭。不会发送任何请求；常见问题和桌宠照常可用。';
+}
+
+function clearAiKey() {
+  aiConfig = { ...aiConfig, enabled: false, key: '' };
+  try {
+    saveAiConfig(aiConfig);
+  } catch (error) {}
+  if (aiKey) aiKey.value = '';
+  syncAiStatus();
+  syncChatEmpty();
+  if (aiStatus) aiStatus.textContent = 'Key 已清除，AI 已关闭。';
+}
+
+function syncChatContext() {
+  if (!chatContext) return;
+  const detail = selectedPipeDetail;
+  if (!detail) {
+    chatContext.hidden = true;
+    return;
+  }
+  chatContext.hidden = false;
+  if (chatContextLabel) {
+    const name = detail.name || detail.code || '选中的管线';
+    chatContextLabel.textContent = `带上「${name}」的参数`;
+  }
+}
+
+function buildPipeContext(detail) {
+  const missing = '资料里没有';
+  const lines = [
+    '以下是当前选中的构件资料，只读；没有的字段不要编造，写「资料里没有」。',
+    `名称：${detail.name || missing}`,
+    `系统：${detail.system || missing}`,
+    `类型：${detail.type || missing}`,
+    `管径：${formatDiameter(detail) || missing}`,
+    `标高：${formatElevation(detail) || missing}`,
+    `净高：${Number.isFinite(detail.clearance) ? formatMeters(detail.clearance) : missing}`,
+    `构件编号：${detail.code || missing}`,
+  ];
+  if (detail.imported) {
+    lines.push('注意：导入模型的资料值和几何量得值可能对不上，以页面显示为准。');
+  }
+  return lines.join('\n');
+}
+
+function chatHasMessages() {
+  return Boolean(chatMessages && chatMessages.children.length);
+}
+
+function syncChatEmpty() {
+  const has = chatHasMessages();
+  if (chatEmpty) {
+    chatEmpty.hidden = has;
+    chatEmpty.textContent = isAiConfigured(aiConfig)
+      ? '可以问 BIM、隐蔽工程、交底和本应用怎么用。AI 不会知道模型里没有的数据；缺的会说资料里没有。'
+      : '可以问 BIM、隐蔽工程、交底和本应用怎么用。接口要你自己在设置里填；不填就一直用本地常见问题。';
+  }
+  if (chatEmptyActions) chatEmptyActions.hidden = has;
+}
+
+function scrollChatToBottom() {
+  if (!chatBody) return;
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+
+function appendChatMessage(role, text, { pending = false, error = false } = {}) {
+  if (!chatMessages) return null;
+  const bubble = document.createElement('p');
+  bubble.className = `chat-msg is-${role}`;
+  if (pending) bubble.classList.add('is-pending');
+  if (error) bubble.classList.add('is-error');
+  bubble.textContent = text;
+  chatMessages.append(bubble);
+  syncChatEmpty();
+  scrollChatToBottom();
+  return bubble;
+}
+
+function clearChatMessages() {
+  if (chatMessages) chatMessages.replaceChildren();
+  chatHistory = [];
+  syncChatEmpty();
+  if (chatInput) {
+    chatInput.value = '';
+    chatInput.style.height = '';
+  }
+}
+
+function openChatDrawer(returnFocus = null) {
+  if (!chatLayer) return;
+  window.clearTimeout(chatCloseTimer);
+  chatReturnFocus = returnFocus || document.activeElement;
+  closeSideMenu(false);
+  chatLayer.hidden = false;
+  void chatLayer.offsetWidth;
+  chatLayer.classList.add('is-open');
+  appShell?.classList.add('is-chat-open');
+  hidePetBubble();
+  syncChatContext();
+  syncChatEmpty();
+  syncPetLayerVisibility();
+  window.setTimeout(() => chatInput?.focus({ preventScroll: true }), 320);
+}
+
+function closeChatDrawer(restoreFocus = true) {
+  if (!chatLayer || chatLayer.hidden) return;
+  chatLayer.classList.remove('is-open');
+  appShell?.classList.remove('is-chat-open');
+  window.clearTimeout(chatCloseTimer);
+  chatCloseTimer = window.setTimeout(() => {
+    if (!chatLayer.classList.contains('is-open')) chatLayer.hidden = true;
+    syncPetLayerVisibility();
+  }, 380);
+  if (restoreFocus) {
+    const target = chatReturnFocus || petBody || menuButton;
+    target?.focus?.({ preventScroll: true });
+  }
+}
+
+function buildChatMessages(text) {
+  const messages = [{ role: 'system', content: CHAT_SYSTEM_PROMPT }];
+  if (chatIncludePipe?.checked && selectedPipeDetail) {
+    messages.push({ role: 'system', content: buildPipeContext(selectedPipeDetail) });
+  }
+  const history = chatHistory.slice(-12);
+  messages.push(...history, { role: 'user', content: text });
+  return messages;
+}
+
+async function sendChat() {
+  if (chatPending) return;
+  const text = chatInput?.value.trim() || '';
+  if (!text) return;
+
+  if (!isAiConfigured(aiConfig)) {
+    appendChatMessage(
+      'ai',
+      '还没配置接口。点上面的「接口设置」，填接口地址、模型名和 Key。没有 Key 时可以看「常见问题」里的本地答案。',
+      { error: true },
+    );
+    return;
+  }
+  if (navigator.onLine === false) {
+    appendChatMessage(
+      'ai',
+      '现在没网，AI 用不了。可以看「常见问题」里的本地答案，联网后再试。',
+      { error: true },
+    );
+    return;
+  }
+
+  chatPending = true;
+  if (chatSend) chatSend.disabled = true;
+  if (chatInput) {
+    chatInput.value = '';
+    chatInput.style.height = '';
+  }
+  appendChatMessage('user', text);
+  const pendingBubble = appendChatMessage('ai', '正在想…', { pending: true });
+
+  try {
+    const content = await chatCompletion({
+      config: aiConfig,
+      messages: buildChatMessages(text),
+    });
+    pendingBubble?.remove();
+    appendChatMessage('ai', content);
+    chatHistory.push({ role: 'user', content: text }, { role: 'assistant', content });
+    if (chatHistory.length > 24) chatHistory = chatHistory.slice(-24);
+  } catch (error) {
+    pendingBubble?.remove();
+    const reason = error?.message || '接口没回话。';
+    appendChatMessage('ai', `${reason} 可以再试一次，或先看「常见问题」。`, { error: true });
+    if (chatInput && !chatInput.value) chatInput.value = text;
+  } finally {
+    chatPending = false;
+    if (chatSend) chatSend.disabled = false;
+    chatInput?.focus({ preventScroll: true });
+  }
+}
+
+chatCloseButtons.forEach((button) => {
+  button.addEventListener('click', () => closeChatDrawer());
+});
+
+chatForm?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  sendChat();
+});
+
+chatInput?.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  sendChat();
+});
+
+chatInput?.addEventListener('input', () => {
+  if (!chatInput) return;
+  chatInput.style.height = 'auto';
+  chatInput.style.height = `${Math.min(chatInput.scrollHeight, 120)}px`;
+});
+
+chatClear?.addEventListener('click', () => {
+  if (chatHasMessages() && !window.confirm('清空这次对话？')) return;
+  clearChatMessages();
+});
+
+chatOpenSettings?.addEventListener('click', () => {
+  openSettings();
+  showAiSettings();
+});
+
+chatOpenFaq?.addEventListener('click', () => {
+  openFaqPage();
+});
+
+aiEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openChatDrawer(menuButton);
+});
+
+aiSettingsEntry?.addEventListener('click', showAiSettings);
+aiSave?.addEventListener('click', saveAiSettings);
+aiDisable?.addEventListener('click', disableAi);
+aiClear?.addEventListener('click', clearAiKey);
+aiOpenChat?.addEventListener('click', () => {
+  closeSettings();
+  window.setTimeout(() => openChatDrawer(menuButton), 480);
 });
 
 /* ---------- 造价与返工 ---------- */
@@ -6946,6 +7239,7 @@ let closeTimer = 0;
 function hideSettingsSubviews() {
   if (appearanceView) appearanceView.hidden = true;
   if (healthSettingsView) healthSettingsView.hidden = true;
+  if (aiSettingsView) aiSettingsView.hidden = true;
   if (petSettingsView) petSettingsView.hidden = true;
 }
 
@@ -6980,6 +7274,19 @@ function showHealthSettings() {
   if (sheetTitle) sheetTitle.textContent = '检查设置';
   if (lowClearanceRange) lowClearanceRange.value = String(lowClearanceLimit);
   if (lowClearanceOutput) lowClearanceOutput.textContent = `${lowClearanceLimit.toFixed(2)} m`;
+  const body = sheet?.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+  settingsBack?.focus({ preventScroll: true });
+}
+
+function showAiSettings() {
+  if (!settingsMenuView || !aiSettingsView) return;
+  settingsMenuView.hidden = true;
+  hideSettingsSubviews();
+  aiSettingsView.hidden = false;
+  if (settingsBack) settingsBack.hidden = false;
+  if (sheetTitle) sheetTitle.textContent = 'AI 助手';
+  fillAiSettings();
   const body = sheet?.querySelector('.sheet-body');
   if (body) body.scrollTop = 0;
   settingsBack?.focus({ preventScroll: true });
@@ -7146,6 +7453,10 @@ document.addEventListener('keydown', (event) => {
     closeSettings();
     // 从侧边面板进来的设置关掉后,先回到面板;直接在模型上打开设置的,仍然清掉点选
     if (!(sideMenuLayer && !sideMenuLayer.hidden)) deselectPipe();
+    return;
+  }
+  if (chatLayer && !chatLayer.hidden) {
+    closeChatDrawer();
     return;
   }
   if (sideMenuLayer && !sideMenuLayer.hidden) {

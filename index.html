@@ -160,7 +160,7 @@
           <button class="pet-bubble-button is-quiet" id="pet-skip" type="button">跳过</button>
         </div>
       </div>
-      <button class="pet-body" id="pet-body" type="button" aria-label="桌宠指引">
+      <button class="pet-body" id="pet-body" type="button" aria-label="桌宠，双击打开 AI 助手">
         <img class="pet-image" id="pet-image" src="%BASE_URL%pet/idle.gif?v=20261217" alt="" draggable="false">
       </button>
     </div>
@@ -226,15 +226,15 @@
 
           <section class="side-menu-group" aria-labelledby="side-menu-aux-title">
             <h2 class="side-menu-group-title" id="side-menu-aux-title">辅助</h2>
+            <button class="side-menu-major" id="ai-entry" type="button">
+              <span class="side-menu-major-icon is-large" data-icon="message-circle" aria-hidden="true"></span>
+              <span class="side-menu-major-label">AI 助手</span>
+              <span class="side-menu-major-value">对话</span>
+            </button>
             <button class="side-menu-major" id="ar-entry" type="button">
               <span class="side-menu-major-icon" data-icon="smartphone" aria-hidden="true"></span>
               <span class="side-menu-major-label">AR 透视</span>
               <span class="side-menu-major-value" id="ar-summary">示意</span>
-            </button>
-            <button class="side-menu-major" id="pet-entry" type="button" aria-pressed="true">
-              <span class="side-menu-major-icon" data-icon="sparkles" aria-hidden="true"></span>
-              <span class="side-menu-major-label">桌宠指引</span>
-              <span class="side-menu-major-value" id="pet-entry-value">开</span>
             </button>
             <button class="side-menu-major" id="faq-entry" type="button">
               <span class="side-menu-major-icon" data-icon="circle-help" aria-hidden="true"></span>
@@ -257,6 +257,37 @@
             <span>使用手册</span>
           </button>
         </div>
+      </aside>
+    </div>
+
+    <div class="chat-layer" id="chat-layer" hidden>
+      <button class="chat-backdrop" type="button" aria-label="关闭 AI 助手" data-close-chat></button>
+      <aside class="chat-panel" id="chat-panel" role="dialog" aria-modal="true" aria-labelledby="chat-title" tabindex="-1">
+        <header class="chat-head">
+          <h2 class="chat-title" id="chat-title">AI 助手</h2>
+          <button class="chat-clear" id="chat-clear" type="button">清空</button>
+          <button class="chat-close" type="button" aria-label="关闭 AI 助手" data-close-chat>
+            <span data-icon="close" aria-hidden="true"></span>
+          </button>
+        </header>
+        <div class="chat-body" id="chat-body">
+          <p class="chat-empty" id="chat-empty">可以问 BIM、隐蔽工程、交底和本应用怎么用。接口要你自己在设置里填；不填就一直用本地常见问题。</p>
+          <div class="chat-empty-actions" id="chat-empty-actions">
+            <button class="chat-link" id="chat-open-settings" type="button">接口设置</button>
+            <button class="chat-link" id="chat-open-faq" type="button">常见问题</button>
+          </div>
+          <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
+        </div>
+        <label class="chat-context" id="chat-context" hidden>
+          <input type="checkbox" id="chat-include-pipe" checked>
+          <span id="chat-context-label">带上选中的管线</span>
+        </label>
+        <form class="chat-composer" id="chat-form">
+          <textarea class="chat-input" id="chat-input" rows="1" maxlength="2000" enterkeyhint="send"
+            aria-label="问 AI 助手" placeholder="问一个 BIM、交底或本应用的问题"></textarea>
+          <button class="chat-send" id="chat-send" type="submit">发送</button>
+        </form>
+        <p class="chat-note">AI 回答仅供参考，不能代替图纸、规范和现场核对；不会生成模型里没有的管径、标高。问题和回答会发到你填的接口；勾选管线时这根管线的参数也会发出去，照片、签字和交底记录不发。费用由 Key 的主人承担。</p>
       </aside>
     </div>
 
@@ -284,6 +315,11 @@
             <button class="settings-row" type="button" data-open-health-settings>
               <span class="settings-row-icon" data-icon="scan" aria-hidden="true"></span>
               <span class="settings-row-label">检查设置</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+            <button class="settings-row" type="button" data-open-ai-settings>
+              <span class="settings-row-icon" data-icon="message-circle" aria-hidden="true"></span>
+              <span class="settings-row-label">AI 助手</span>
               <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
             </button>
             <button class="settings-row" type="button" data-open-pet-settings>
@@ -397,6 +433,36 @@
               <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
             </button>
             <p class="sheet-note">语音默认关闭，只在本机朗读，不联网。手机没有中文语音时，到系统设置里下载中文语音包。</p>
+          </section>
+          </div>
+
+          <div class="settings-sub" data-settings-view="ai" hidden>
+          <section class="sheet-group" aria-label="AI 助手接口">
+            <p class="sheet-label">接口</p>
+            <label class="ai-field">
+              <span>接口地址</span>
+              <input id="ai-endpoint" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+                placeholder="https://api.deepseek.com/v1/chat/completions">
+            </label>
+            <label class="ai-field">
+              <span>模型名</span>
+              <input id="ai-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                placeholder="deepseek-chat">
+            </label>
+            <label class="ai-field">
+              <span>API Key</span>
+              <input id="ai-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+                placeholder="只存在这台设备">
+            </label>
+            <div class="ai-settings-actions">
+              <button class="ai-settings-button" id="ai-save" type="button">保存并启用</button>
+              <button class="ai-settings-button is-quiet" id="ai-disable" type="button">关闭 AI</button>
+              <button class="ai-settings-button is-quiet" id="ai-clear" type="button">清除 Key</button>
+            </div>
+            <p class="sheet-note" id="ai-status" role="status">未配置。</p>
+            <p class="sheet-note">Key 只存在这台手机浏览器里，不上传；费用由 Key 的主人承担。公开给别人用需要后端代理，本期不做。</p>
+            <p class="sheet-note">支持 OpenAI 兼容接口。地址可以填到 /v1，也可以直接填完整的 /chat/completions。有些接口不允许网页直接调用，会提示跨域失败。</p>
+            <button class="glass-reset" id="ai-open-chat" type="button">打开 AI 助手</button>
           </section>
           </div>
         </div>

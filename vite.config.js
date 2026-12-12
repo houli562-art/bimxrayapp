@@ -37,6 +37,7 @@ import Volume2 from 'lucide/dist/esm/icons/volume-2.mjs';
 import Share2 from 'lucide/dist/esm/icons/share-2.mjs';
 import Sparkles from 'lucide/dist/esm/icons/sparkles.mjs';
 import CircleHelp from 'lucide/dist/esm/icons/circle-question-mark.mjs';
+import MessageCircle from 'lucide/dist/esm/icons/message-circle.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
 const ICONS = {
@@ -76,6 +77,7 @@ const ICONS = {
   'share-2': Share2,
   sparkles: Sparkles,
   'circle-help': CircleHelp,
+  'message-circle': MessageCircle,
 };
 
 const SVG_ATTRS =

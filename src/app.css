@@ -233,8 +233,9 @@ button {
 
 .pet {
   position: absolute;
-  right: calc(var(--safe-right) + 12px);
-  bottom: calc(var(--safe-bottom) + 78px);
+  /* 默认趴在底栏第四个图标上方:12.5% 是四等份里第四格的中心 */
+  right: max(calc(var(--safe-right) + 12px), calc(12.5% - 14.5px));
+  bottom: calc(var(--safe-bottom) + 74px);
   z-index: 34;
   width: 56px;
   height: 56px;
@@ -255,9 +256,10 @@ button {
   bottom: auto;
 }
 
-/* 面板或整页打开时先让开,免得盖住按钮;体检页例外,播报要看得见 */
+/* 面板、聊天抽屉或整页打开时先让开,免得盖住按钮;体检页例外,播报要看得见 */
 .app.is-menu-open .pet,
 .app.is-settings-open .pet,
+.app.is-chat-open .pet,
 .pet.is-under-layer {
   opacity: 0;
   pointer-events: none;
@@ -283,19 +285,6 @@ button {
 .pet.is-dragging {
   z-index: 36;
   transition: opacity 200ms ease;
-}
-
-/* 双击贴边:只留一小条,点一下回来 */
-.pet.is-edge {
-  transform: translateX(calc(100% - 18px));
-}
-
-.pet.is-edge.is-left {
-  transform: translateX(calc(-100% + 18px));
-}
-
-.pet.is-edge .pet-bubble {
-  display: none;
 }
 
 .pet-body {
@@ -510,6 +499,278 @@ button {
 .pet-bubble-button:active {
   color: var(--text-primary);
   border-color: var(--glass-border);
+}
+
+/* ---------- AI 助手:右侧聊天抽屉 ---------- */
+
+.chat-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+}
+
+.chat-layer[hidden] {
+  display: none;
+}
+
+.chat-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--sheet-backdrop);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 240ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-layer.is-open .chat-backdrop {
+  opacity: 1;
+}
+
+.chat-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: min(88%, 400px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 14px) calc(var(--safe-bottom) + 10px) 16px;
+  border-left: 1px solid var(--line-soft);
+  border-radius: var(--radius-app) 0 0 var(--radius-app);
+  background: var(--side-menu-surface);
+  box-shadow: var(--shadow-glass);
+  transform: translateX(100%);
+  transition: transform 360ms var(--motion-spring);
+  will-change: transform;
+}
+
+.chat-layer.is-open .chat-panel {
+  transform: translateX(0);
+}
+
+.chat-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.chat-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.chat-clear,
+.chat-close {
+  flex: 0 0 auto;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.chat-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.chat-clear:active,
+.chat-close:active {
+  background: var(--line-soft);
+  color: var(--text-primary);
+}
+
+.chat-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.chat-empty {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.chat-empty[hidden],
+.chat-empty-actions[hidden] {
+  display: none;
+}
+
+.chat-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 2px;
+}
+
+.chat-link {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-link:active {
+  color: var(--text-primary);
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.chat-messages:empty {
+  display: none;
+}
+
+.chat-msg {
+  max-width: 90%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-msg.is-ai {
+  align-self: flex-start;
+  border: 1px solid var(--line-soft);
+  background: var(--glass-surface);
+  color: var(--text-primary);
+}
+
+.chat-msg.is-user {
+  align-self: flex-end;
+  border: 1px solid var(--thumb-border);
+  background: var(--thumb-surface);
+  color: var(--text-primary);
+}
+
+.chat-msg.is-pending,
+.chat-msg.is-error {
+  color: var(--text-muted);
+}
+
+.chat-context {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chat-context[hidden] {
+  display: none;
+}
+
+.chat-context input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--text-primary);
+}
+
+.chat-composer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.chat-input {
+  flex: 1 1 auto;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 11px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-input:focus-visible {
+  outline: 2px solid var(--text-faint);
+  outline-offset: 1px;
+}
+
+.chat-send {
+  flex: 0 0 auto;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--thumb-border);
+  border-radius: 14px;
+  background: var(--thumb-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.chat-note {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 /* ---------- 常见问题:本地 JSON,离线可看 ---------- */
@@ -4890,6 +5151,61 @@ body.is-roaming {
   color: var(--text-muted);
 }
 
+.ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.ai-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.ai-field input:focus-visible {
+  outline: 2px solid var(--text-faint);
+  outline-offset: 1px;
+}
+
+.ai-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ai-settings-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--thumb-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ai-settings-button.is-quiet {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.ai-settings-button:active {
+  opacity: 0.8;
+}
+
 .theme-options {
   display: flex;
   gap: 10px;
@@ -5098,7 +5414,13 @@ body.is-roaming {
 .roam-exit:focus-visible,
 .rotate-hint button:focus-visible,
 .sheet-close:focus-visible,
-.sheet-backdrop:focus-visible {
+.sheet-backdrop:focus-visible,
+.chat-backdrop:focus-visible,
+.chat-clear:focus-visible,
+.chat-close:focus-visible,
+.chat-link:focus-visible,
+.chat-send:focus-visible,
+.ai-settings-button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
