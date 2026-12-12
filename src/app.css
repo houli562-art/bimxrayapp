@@ -229,6 +229,130 @@ button {
   display: none;
 }
 
+/* ---------- 桌宠指引:角落小元素,不挡摇杆和底栏 ---------- */
+
+.pet {
+  position: absolute;
+  right: calc(var(--safe-right) + 12px);
+  bottom: calc(var(--safe-bottom) + 78px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  transition: bottom 260ms var(--motion-spring);
+}
+
+.pet[hidden] {
+  display: none;
+}
+
+/* 信息卡打开时把桌宠抬到卡片上方,避免被盖住 */
+.app.is-pipe-open .pet {
+  bottom: calc(var(--safe-bottom) + 330px);
+}
+
+.app.is-roaming .pet {
+  top: calc(var(--safe-top) + 78px);
+  right: calc(var(--safe-right) + 16px);
+  bottom: auto;
+  flex-direction: column-reverse;
+}
+
+.pet-body {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pet-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14));
+  animation: pet-float 5.2s ease-in-out infinite;
+  transition: transform 220ms var(--motion-spring);
+}
+
+.pet-body:active .pet-image {
+  transform: scale(0.92);
+}
+
+@keyframes pet-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pet-image {
+    animation: none;
+  }
+}
+
+.pet-bubble {
+  max-width: 210px;
+  padding: 9px 12px;
+  border-radius: var(--radius-panel);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: left;
+  pointer-events: auto;
+}
+
+.pet-bubble[hidden] {
+  display: none;
+}
+
+.pet-bubble-text {
+  margin: 0;
+}
+
+.pet-bubble-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pet-bubble-actions[hidden] {
+  display: none;
+}
+
+.pet-bubble-button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--thumb-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pet-bubble-button.is-quiet {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.pet-bubble-button:active {
+  color: var(--text-primary);
+  border-color: var(--glass-border);
+}
+
 /* ---------- 顶栏:贴顶铺满,毛玻璃渐变(不做圆角) ---------- */
 
 .top {

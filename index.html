@@ -125,6 +125,19 @@
       </button>
     </div>
 
+    <div class="pet" id="pet" hidden>
+      <div class="pet-bubble glass" id="pet-bubble" hidden>
+        <p class="pet-bubble-text" id="pet-bubble-text"></p>
+        <div class="pet-bubble-actions" id="pet-bubble-actions" hidden>
+          <button class="pet-bubble-button" id="pet-next" type="button">下一步</button>
+          <button class="pet-bubble-button is-quiet" id="pet-skip" type="button">跳过</button>
+        </div>
+      </div>
+      <button class="pet-body" id="pet-body" type="button" aria-label="桌宠指引">
+        <img class="pet-image" id="pet-image" src="%BASE_URL%pet/pet.svg" alt="" draggable="false">
+      </button>
+    </div>
+
     <nav class="tabs glass" data-liquid-glass role="tablist" aria-label="主要功能">
       <span class="tab-thumb" aria-hidden="true"></span>
 
@@ -204,6 +217,11 @@
               <span class="side-menu-major-icon" data-icon="scan" aria-hidden="true"></span>
               <span class="side-menu-major-label">扫码定位</span>
               <span class="side-menu-major-value">摄像头</span>
+            </button>
+            <button class="side-menu-major" id="pet-entry" type="button" aria-pressed="true">
+              <span class="side-menu-major-icon" data-icon="sparkles" aria-hidden="true"></span>
+              <span class="side-menu-major-label">桌宠指引</span>
+              <span class="side-menu-major-value" id="pet-entry-value">开</span>
             </button>
           </section>
         </div>

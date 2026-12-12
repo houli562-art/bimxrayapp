@@ -261,6 +261,17 @@ const aboutEntry = document.querySelector('[data-open-about]');
 const appVersion = document.querySelector('#app-version');
 const appBuild = document.querySelector('#app-build');
 const buildStamp = document.querySelector('#build-stamp');
+
+const pet = document.querySelector('#pet');
+const petBody = document.querySelector('#pet-body');
+const petImage = document.querySelector('#pet-image');
+const petBubble = document.querySelector('#pet-bubble');
+const petBubbleText = document.querySelector('#pet-bubble-text');
+const petBubbleActions = document.querySelector('#pet-bubble-actions');
+const petNext = document.querySelector('#pet-next');
+const petSkip = document.querySelector('#pet-skip');
+const petEntry = document.querySelector('#pet-entry');
+const petEntryValue = document.querySelector('#pet-entry-value');
 const aboutUpdate = document.querySelector('#about-update');
 const aboutUpdateStatus = document.querySelector('#about-update-status');
 const aboutChangelog = document.querySelector('#about-changelog');
@@ -850,6 +861,7 @@ function openPipeCard(detail) {
   // 和剖切条一样:先排一帧“收起”状态,再加类,展开才有缓动
   pipeCard.classList.remove('is-visible');
   pipeCard.hidden = false;
+  appShell?.classList.add('is-pipe-open');
   void pipeCard.offsetWidth;
   pipeCard.classList.add('is-visible');
 }
@@ -857,6 +869,7 @@ function openPipeCard(detail) {
 function closePipeCard() {
   if (!pipeCard || pipeCard.hidden) return;
   pipeCard.classList.remove('is-visible');
+  appShell?.classList.remove('is-pipe-open');
   window.clearTimeout(pipeCardHideTimer);
   pipeCardHideTimer = window.setTimeout(() => {
     if (!pipeCard.classList.contains('is-visible')) pipeCard.hidden = true;
@@ -888,6 +901,101 @@ costBack?.addEventListener('click', closeCostPage);
 costExport?.addEventListener('click', exportCostPdf);
 costDelayDays?.addEventListener('input', renderCostPage);
 costDailyLoss?.addEventListener('input', renderCostPage);
+
+/* ---------- 桌宠:占位形象、开关、一句话气泡 ---------- */
+
+const PET_STORAGE_KEY = 'bimxray-pet';
+// 换图不用改代码:public/pet/ 里放 pet.png 或 pet.webp 会自动优先显示
+const PET_ART_CANDIDATES = ['pet/pet.png', 'pet/pet.webp'];
+const PET_TIPS = [
+  '点顶栏的眼睛按钮，墙和地板会变透明。',
+  '点一根管线，可以看类型、管径和标高。',
+  '底部「漫游」能走进模型里看。',
+  '侧边面板里有扫码定位和模型体检。',
+];
+let petEnabled = true;
+let petBubbleTimer = 0;
+let petTipIndex = 0;
+
+function readPetEnabled() {
+  try {
+    return localStorage.getItem(PET_STORAGE_KEY) !== 'off';
+  } catch (error) {
+    return true;
+  }
+}
+
+function hidePetBubble() {
+  window.clearTimeout(petBubbleTimer);
+  petBubbleTimer = 0;
+  if (petBubble) petBubble.hidden = true;
+  if (petBubbleActions) petBubbleActions.hidden = true;
+}
+
+function petSay(text, { duration = 4800, actions = false } = {}) {
+  if (!petEnabled || !petBubble || !petBubbleText) return;
+  if (!text) {
+    hidePetBubble();
+    return;
+  }
+  window.clearTimeout(petBubbleTimer);
+  petBubbleText.textContent = text;
+  petBubble.hidden = false;
+  if (petBubbleActions) petBubbleActions.hidden = !actions;
+  if (duration > 0 && !actions) {
+    petBubbleTimer = window.setTimeout(() => {
+      if (petBubble) petBubble.hidden = true;
+    }, duration);
+  }
+}
+
+function setPetEnabled(on, { persist = true, quiet = false } = {}) {
+  petEnabled = Boolean(on);
+  if (persist) {
+    try {
+      localStorage.setItem(PET_STORAGE_KEY, petEnabled ? 'on' : 'off');
+    } catch (error) {}
+  }
+  if (pet) pet.hidden = !petEnabled;
+  petEntry?.setAttribute('aria-pressed', petEnabled ? 'true' : 'false');
+  if (petEntryValue) petEntryValue.textContent = petEnabled ? '开' : '关';
+  if (!petEnabled) hidePetBubble();
+  if (petEnabled && !quiet) {
+    petSay('我在右下角。点我可以收起气泡，再点一下换一句。');
+  }
+}
+
+function loadPetArt() {
+  if (!petImage) return;
+  const base = import.meta.env.BASE_URL;
+  let index = 0;
+  const tryNext = () => {
+    if (index >= PET_ART_CANDIDATES.length) return;
+    const source = `${base}${PET_ART_CANDIDATES[index]}`;
+    index += 1;
+    const probe = new Image();
+    probe.onload = () => {
+      petImage.src = source;
+    };
+    probe.onerror = tryNext;
+    probe.src = source;
+  };
+  tryNext();
+}
+
+petBody?.addEventListener('click', () => {
+  if (!petBubble || petBubble.hidden) {
+    petSay(PET_TIPS[petTipIndex % PET_TIPS.length]);
+    petTipIndex += 1;
+    return;
+  }
+  hidePetBubble();
+});
+
+petEntry?.addEventListener('click', () => {
+  setPetEnabled(!petEnabled);
+  closeSideMenu(false);
+});
 
 /* ---------- 造价与返工 ---------- */
 
@@ -5337,6 +5445,8 @@ if (buildStamp) {
 }
 
 initLiquidGlass();
+loadPetArt();
+setPetEnabled(readPetEnabled(), { persist: false, quiet: true });
 loadCostRules();
 viewer = initViewer(viewerHost);
 
