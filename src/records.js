@@ -121,11 +121,75 @@ export async function listRecords({ modelKey = null, pipeKey = null } = {}) {
 }
 
 /**
- * 一根管线当前的状态:取它所有记录里最高的那档。
+ * 作废一条记录:原记录保留,标上作废人、原因和时间;状态计算时不再算它。
+ * 不直接删除,是为了留下过程痕迹。
+ */
+export async function voidRecord(id, { actor, reason }) {
+  const trimmedActor = String(actor || '').trim();
+  const trimmedReason = String(reason || '').trim();
+  if (!id) throw new Error('没有找到要作废的记录。');
+  if (!trimmedActor) throw new Error('请填写作废人姓名。');
+  if (!trimmedReason) throw new Error('请填写作废原因。');
+
+  const db = await openDatabase();
+  try {
+    const record = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const request = tx.objectStore(STORE_NAME).get(id);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error('读不到这条记录。'));
+    });
+    if (!record) throw new Error('这条记录找不到了，刷新后再试。');
+    if (record.voided) return record;
+
+    const now = Date.now();
+    const updated = {
+      ...record,
+      voided: true,
+      voidedBy: trimmedActor,
+      voidReason: trimmedReason,
+      voidedAt: now,
+      voidedAtISO: new Date(now).toISOString(),
+    };
+
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(updated);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('记录没作废。'));
+      tx.onabort = () => reject(tx.error || new Error('记录没作废。'));
+    });
+    return updated;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * 清空这台设备上的全部交底记录,换模型也不保留。
+ */
+export async function clearRecords() {
+  const db = await openDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('记录没清掉。'));
+      tx.onabort = () => reject(tx.error || new Error('记录没清掉。'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * 一根管线当前的状态:取它所有没作废的记录里最高的那档。
  */
 export function pipeStatusFromRecords(records) {
   let status = PIPE_STATUS.none;
   for (const record of Array.isArray(records) ? records : []) {
+    if (record?.voided) continue;
     const rank = STATUS_RANK[record?.status];
     if (rank !== undefined && rank > STATUS_RANK[status]) status = record.status;
   }

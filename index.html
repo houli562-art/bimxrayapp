@@ -392,6 +392,10 @@
           </div>
           <ul class="record-list records-list" id="records-list" hidden></ul>
           <p class="records-footnote" id="records-footnote" hidden>记录只存在本机，是过程记录，不是合格证明。</p>
+          <div class="records-manage" id="records-manage" hidden>
+            <button class="records-clear" id="records-clear" type="button">清空本机记录</button>
+            <p class="records-clear-warn" id="records-clear-warn" hidden>再点一次，清空这台设备上的全部记录，不能恢复。</p>
+          </div>
         </div>
       </section>
     </div>
@@ -449,6 +453,39 @@
           <p class="confirm-error" id="confirm-error" hidden></p>
           <button class="confirm-save" id="confirm-save" type="button">保存记录</button>
           <p class="confirm-note" id="confirm-note-hint">保存后状态会变成已交底。</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="void-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="void-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="void-back" type="button" aria-label="返回记录">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="void-title">作废记录</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <dl class="briefing-rows confirm-facts">
+            <div class="briefing-row"><dt>构件</dt><dd id="void-pipe">资料里没有</dd></div>
+            <div class="briefing-row"><dt>原状态</dt><dd id="void-status">资料里没有</dd></div>
+            <div class="briefing-row"><dt>记录时间</dt><dd id="void-time">资料里没有</dd></div>
+          </dl>
+
+          <label class="confirm-field">
+            <span>作废人</span>
+            <input id="void-actor" type="text" autocomplete="name" maxlength="20" placeholder="填写姓名">
+          </label>
+          <label class="confirm-field">
+            <span>作废原因</span>
+            <textarea id="void-reason" rows="3" maxlength="200" placeholder="例如：点错管线、确认人填错"></textarea>
+          </label>
+
+          <p class="confirm-error" id="void-error" hidden></p>
+          <button class="confirm-save" id="void-save" type="button">确认作废</button>
+          <p class="confirm-note">作废后原记录还会留着，标成「已作废」，这根管线的状态会退回。</p>
         </div>
       </section>
     </div>

@@ -1337,6 +1337,80 @@ body.is-roaming {
   object-fit: contain;
 }
 
+.record-item.is-voided {
+  opacity: 0.62;
+}
+
+.record-void-note {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.record-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.record-void {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.record-void:active {
+  color: var(--text-primary);
+}
+
+.records-manage {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+  text-align: center;
+}
+
+.records-manage[hidden] {
+  display: none;
+}
+
+.records-clear {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.records-clear:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.records-clear-warn {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.records-clear-warn[hidden] {
+  display: none;
+}
+
 .records-list {
   margin-bottom: 0;
 }

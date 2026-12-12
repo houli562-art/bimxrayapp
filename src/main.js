@@ -21,10 +21,12 @@ import {
 } from './model-import.js';
 import {
   PIPE_STATUS,
+  clearRecords,
   formatRecordTime,
   listRecords,
   pipeStatusFromRecords,
   saveRecord,
+  voidRecord,
 } from './records.js';
 import { APP_VERSION } from './app-meta.js';
 import { compressPhotoFile, signatureDataUrl } from './proof-media.js';
@@ -120,6 +122,9 @@ const recordsGo = document.querySelector('#records-go');
 const recordsEmpty = document.querySelector('#records-empty');
 const recordsList = document.querySelector('#records-list');
 const recordsFootnote = document.querySelector('#records-footnote');
+const recordsManage = document.querySelector('#records-manage');
+const recordsClear = document.querySelector('#records-clear');
+const recordsClearWarn = document.querySelector('#records-clear-warn');
 
 const confirmLayer = document.querySelector('#confirm-layer');
 const confirmPage = confirmLayer?.querySelector('.page');
@@ -143,6 +148,17 @@ const proofPhotoRemove = document.querySelector('#proof-photo-remove');
 const signaturePad = document.querySelector('#signature-pad');
 const signaturePlaceholder = document.querySelector('#signature-placeholder');
 const signatureClear = document.querySelector('#signature-clear');
+
+const voidLayer = document.querySelector('#void-layer');
+const voidPage = voidLayer?.querySelector('.page');
+const voidBack = document.querySelector('#void-back');
+const voidPipe = document.querySelector('#void-pipe');
+const voidStatus = document.querySelector('#void-status');
+const voidTime = document.querySelector('#void-time');
+const voidActor = document.querySelector('#void-actor');
+const voidReason = document.querySelector('#void-reason');
+const voidError = document.querySelector('#void-error');
+const voidSave = document.querySelector('#void-save');
 
 const aboutLayer = document.querySelector('#about-layer');
 const aboutPage = aboutLayer?.querySelector('.page');
@@ -825,6 +841,14 @@ let signatureInk = false;
 let signatureDrawing = false;
 let signatureLast = null;
 
+// 作废记录:原记录保留,只加标记
+let voidingRecord = null;
+let voidReturnFocus = null;
+
+// 清空本机记录要点两次
+let recordsClearArmed = false;
+let recordsClearTimer = 0;
+
 // 记录按模型分开存,换模型不会把别的项目的记录混进来
 function currentModelKey() {
   if (modelState.kind === 'sample') return 'sample';
@@ -834,17 +858,19 @@ function currentModelKey() {
 function createRecordItem(record, { showName = true } = {}) {
   const item = document.createElement('li');
   item.className = 'record-item';
+  if (record.voided) item.classList.add('is-voided');
 
+  const statusText = record.voided ? '已作废' : record.status;
   const head = document.createElement('div');
   head.className = 'record-head';
   const name = document.createElement('b');
   name.className = 'record-name';
-  name.textContent = showName ? (record.pipeName || '未命名构件') : record.status;
+  name.textContent = showName ? (record.pipeName || '未命名构件') : statusText;
   head.append(name);
   if (showName) {
     const status = document.createElement('span');
     status.className = 'record-status';
-    status.textContent = record.status;
+    status.textContent = statusText;
     head.append(status);
   }
 
@@ -852,8 +878,13 @@ function createRecordItem(record, { showName = true } = {}) {
   meta.className = 'record-meta';
   const parts = [];
   if (record.pipeCode) parts.push(`构件编号 ${record.pipeCode}`);
+  if (record.voided) parts.push(`原${record.status}`);
   parts.push(formatRecordTime(record.createdAt));
   parts.push(`确认人 ${record.actor || '未填'}`);
+  if (record.voided) {
+    parts.push(`作废人 ${record.voidedBy || '未填'}`);
+    if (record.voidedAt) parts.push(`作废时间 ${formatRecordTime(record.voidedAt)}`);
+  }
   meta.textContent = parts.join(' · ');
 
   item.append(head, meta);
@@ -862,6 +893,12 @@ function createRecordItem(record, { showName = true } = {}) {
     note.className = 'record-note';
     note.textContent = record.note;
     item.append(note);
+  }
+  if (record.voided && record.voidReason) {
+    const reason = document.createElement('p');
+    reason.className = 'record-void-note';
+    reason.textContent = `作废原因：${record.voidReason}`;
+    item.append(reason);
   }
   if (record.photo || record.signature) {
     const media = document.createElement('div');
@@ -881,6 +918,17 @@ function createRecordItem(record, { showName = true } = {}) {
       media.append(signature);
     }
     item.append(media);
+  }
+  if (!record.voided) {
+    const actions = document.createElement('div');
+    actions.className = 'record-actions';
+    const button = document.createElement('button');
+    button.className = 'record-void';
+    button.type = 'button';
+    button.textContent = '作废这条记录';
+    button.addEventListener('click', () => openVoidPage(record, button));
+    actions.append(button);
+    item.append(actions);
   }
   return item;
 }
@@ -1106,6 +1154,118 @@ function closeConfirmPage() {
   closePageLayer(confirmLayer, briefingConfirm);
 }
 
+function openVoidPage(record, focusTarget) {
+  if (!record) return;
+  voidingRecord = record;
+  voidReturnFocus = focusTarget || null;
+
+  if (voidPipe) voidPipe.textContent = record.pipeName || '未命名构件';
+  if (voidStatus) {
+    const code = record.pipeCode ? ` · ${record.pipeCode}` : '';
+    voidStatus.textContent = `${record.status || '未交底'}${code}`;
+  }
+  if (voidTime) voidTime.textContent = formatRecordTime(record.createdAt);
+  if (voidActor) voidActor.value = '';
+  if (voidReason) voidReason.value = '';
+  if (voidError) {
+    voidError.hidden = true;
+    voidError.textContent = '';
+  }
+  if (voidSave) voidSave.disabled = false;
+
+  openPageLayer(voidLayer, voidPage, voidActor);
+}
+
+function closeVoidPage() {
+  closePageLayer(voidLayer, voidReturnFocus);
+  voidingRecord = null;
+}
+
+async function submitVoid() {
+  if (!voidingRecord) return;
+  const actor = voidActor?.value?.trim() || '';
+  const reason = voidReason?.value?.trim() || '';
+
+  if (!actor) {
+    if (voidError) {
+      voidError.textContent = '请填写作废人姓名。';
+      voidError.hidden = false;
+    }
+    voidActor?.focus();
+    return;
+  }
+  if (!reason) {
+    if (voidError) {
+      voidError.textContent = '请填写作废原因。';
+      voidError.hidden = false;
+    }
+    voidReason?.focus();
+    return;
+  }
+
+  if (voidSave) voidSave.disabled = true;
+  if (voidError) {
+    voidError.hidden = true;
+    voidError.textContent = '';
+  }
+
+  try {
+    await voidRecord(voidingRecord.id, { actor, reason });
+  } catch (error) {
+    console.warn('[records] 作废失败', error);
+    if (voidError) {
+      voidError.textContent = error.message || '记录没作废，再试一次。';
+      voidError.hidden = false;
+    }
+    if (voidSave) voidSave.disabled = false;
+    return;
+  }
+
+  if (voidSave) voidSave.disabled = false;
+  closeVoidPage();
+  if (statusLine) statusLine.textContent = '已作废这条记录';
+  await refreshBriefingRecords(selectedPipeDetail);
+  if (recordsLayer && !recordsLayer.hidden) await renderRecordsPage();
+}
+
+function resetRecordsClear() {
+  recordsClearArmed = false;
+  window.clearTimeout(recordsClearTimer);
+  if (recordsClear) recordsClear.textContent = '清空本机记录';
+  if (recordsClearWarn) {
+    recordsClearWarn.hidden = true;
+    recordsClearWarn.textContent = '再点一次，清空这台设备上的全部记录，不能恢复。';
+  }
+}
+
+async function handleRecordsClear() {
+  if (!recordsClearArmed) {
+    recordsClearArmed = true;
+    window.clearTimeout(recordsClearTimer);
+    if (recordsClear) recordsClear.textContent = '确认清空全部记录';
+    if (recordsClearWarn) recordsClearWarn.hidden = false;
+    recordsClearTimer = window.setTimeout(resetRecordsClear, 6000);
+    return;
+  }
+
+  resetRecordsClear();
+  if (recordsClear) recordsClear.disabled = true;
+  try {
+    await clearRecords();
+    if (statusLine) statusLine.textContent = '已清空本机记录';
+    await refreshBriefingRecords(selectedPipeDetail);
+    await renderRecordsPage();
+  } catch (error) {
+    console.warn('[records] 清空失败', error);
+    if (recordsClearWarn) {
+      recordsClearWarn.textContent = error.message || '记录没清掉，再试一次。';
+      recordsClearWarn.hidden = false;
+    }
+  } finally {
+    if (recordsClear) recordsClear.disabled = false;
+  }
+}
+
 async function submitConfirmRecord() {
   if (!selectedPipeDetail) return;
   const actor = confirmActor?.value?.trim() || '';
@@ -1164,6 +1324,7 @@ async function submitConfirmRecord() {
 
 async function renderRecordsPage() {
   if (!recordsEmpty || !recordsList) return;
+  resetRecordsClear();
 
   let records = null;
   try {
@@ -1176,6 +1337,7 @@ async function renderRecordsPage() {
     recordsEmpty.hidden = false;
     recordsList.hidden = true;
     if (recordsFootnote) recordsFootnote.hidden = true;
+    if (recordsManage) recordsManage.hidden = true;
     const title = recordsEmpty.querySelector('h3');
     const text = recordsEmpty.querySelector('p');
     if (title) title.textContent = '记录读不出来';
@@ -1192,6 +1354,7 @@ async function renderRecordsPage() {
     recordsEmpty.hidden = false;
     recordsList.hidden = true;
     if (recordsFootnote) recordsFootnote.hidden = true;
+    if (recordsManage) recordsManage.hidden = true;
     recordsList.replaceChildren();
     return;
   }
@@ -1199,6 +1362,7 @@ async function renderRecordsPage() {
   recordsEmpty.hidden = true;
   recordsList.hidden = false;
   if (recordsFootnote) recordsFootnote.hidden = false;
+  if (recordsManage) recordsManage.hidden = false;
   recordsList.replaceChildren(...records.slice().reverse().map((record) => createRecordItem(record)));
 }
 
@@ -1998,11 +2162,13 @@ function closeBriefingPage() {
 }
 
 function openRecordsPage() {
+  resetRecordsClear();
   openPageLayer(recordsLayer, recordsPage, recordsBack);
   renderRecordsPage();
 }
 
 function closeRecordsPage() {
+  resetRecordsClear();
   closePageLayer(recordsLayer, briefingRecordsButton);
 }
 
@@ -2225,6 +2391,9 @@ briefingConfirm?.addEventListener('click', () => {
 });
 confirmBack?.addEventListener('click', closeConfirmPage);
 confirmSave?.addEventListener('click', submitConfirmRecord);
+voidBack?.addEventListener('click', closeVoidPage);
+voidSave?.addEventListener('click', submitVoid);
+recordsClear?.addEventListener('click', handleRecordsClear);
 proofPhotoPick?.addEventListener('click', () => proofPhotoInput?.click());
 proofPhotoInput?.addEventListener('change', handleProofPhoto);
 proofPhotoRemove?.addEventListener('click', removeProofPhoto);
@@ -2770,6 +2939,10 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (voidLayer && !voidLayer.hidden) {
+    closeVoidPage();
+    return;
+  }
   if (manualLayer && !manualLayer.hidden) {
     closeManualPage();
     return;
