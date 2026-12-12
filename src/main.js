@@ -2342,8 +2342,8 @@ function qrBaseUrl() {
 }
 
 function qrSourceLine() {
-  return [modelState.source, modelState.attribution].filter(Boolean).join(' · ')
-    || '来源请自行确认';
+  // 公开样板的署名已经含许可证,不用再把 source 拼一遍
+  return modelState.attribution || modelState.source || '来源请自行确认';
 }
 
 function setQrStatus(text) {
