@@ -841,6 +841,49 @@ export function initViewer(container) {
     return activePickables().map((mesh) => measurePipe(mesh, mesh.userData.pipeInfo || {}));
   }
 
+  /* ---------- 桌宠提示:漫游位置和附近的低净高管线 ---------- */
+
+  function getRoamPose() {
+    return {
+      on: roamOn,
+      view: roamView,
+      x: roamPosition.x,
+      y: ROAM.eyeHeight,
+      z: roamPosition.z,
+    };
+  }
+
+  // 先用缓存的包围球粗筛,只对附近几根算净高,避免每帧遍历整个模型
+  function getNearbyLowPipes(radius = 1.8) {
+    if (!roamOn) return [];
+    const reach = Math.max(0.5, Number(radius) || 1.8);
+    const near = [];
+
+    for (const candidate of pipePickCandidates) {
+      if (!candidate.mesh.visible) continue;
+      const { sphere } = candidate;
+      // 只提醒头顶的:低于视线的管子不套“小心头”
+      if (sphere.center.y < ROAM.eyeHeight - 0.15) continue;
+      const horizontal =
+        Math.hypot(sphere.center.x - roamPosition.x, sphere.center.z - roamPosition.z)
+        - sphere.radius;
+      if (horizontal > reach) continue;
+      near.push({ mesh: candidate.mesh, distance: Math.max(0, horizontal) });
+    }
+
+    near.sort((left, right) => left.distance - right.distance);
+    const result = [];
+    for (const item of near.slice(0, 8)) {
+      const detail = measurePipe(item.mesh, item.mesh.userData.pipeInfo || {});
+      if (detail.clearanceRelevant === false) continue;
+      if (!Number.isFinite(detail.clearance)) continue;
+      if (detail.clearance >= lowClearanceLimit) continue;
+      result.push({ ...detail, distance: item.distance });
+    }
+    result.sort((left, right) => left.distance - right.distance);
+    return result;
+  }
+
   function setLowClearanceLimit(value) {
     if (Number.isFinite(value)) lowClearanceLimit = value;
   }
@@ -1489,6 +1532,8 @@ export function initViewer(container) {
     clearSelection,
     setLowClearanceLimit,
     getPipeRecords,
+    getRoamPose,
+    getNearbyLowPipes,
     getCollisionPipes,
     focusOnCollision,
     selectPipeByKey,

@@ -125,19 +125,6 @@
       </button>
     </div>
 
-    <div class="pet" id="pet" hidden>
-      <div class="pet-bubble glass" id="pet-bubble" hidden>
-        <p class="pet-bubble-text" id="pet-bubble-text"></p>
-        <div class="pet-bubble-actions" id="pet-bubble-actions" hidden>
-          <button class="pet-bubble-button" id="pet-next" type="button">下一步</button>
-          <button class="pet-bubble-button is-quiet" id="pet-skip" type="button">跳过</button>
-        </div>
-      </div>
-      <button class="pet-body" id="pet-body" type="button" aria-label="桌宠指引">
-        <img class="pet-image" id="pet-image" src="%BASE_URL%pet/pet.svg" alt="" draggable="false">
-      </button>
-    </div>
-
     <nav class="tabs glass" data-liquid-glass role="tablist" aria-label="主要功能">
       <span class="tab-thumb" aria-hidden="true"></span>
 
@@ -163,6 +150,19 @@
       <p>请把手机横过来</p>
       <button type="button" id="roam-portrait-dismiss">就在竖屏用</button>
     </div>
+    </div>
+
+    <div class="pet" id="pet" hidden>
+      <div class="pet-bubble glass" id="pet-bubble" hidden>
+        <p class="pet-bubble-text" id="pet-bubble-text"></p>
+        <div class="pet-bubble-actions" id="pet-bubble-actions" hidden>
+          <button class="pet-bubble-button" id="pet-next" type="button">下一步</button>
+          <button class="pet-bubble-button is-quiet" id="pet-skip" type="button">跳过</button>
+        </div>
+      </div>
+      <button class="pet-body" id="pet-body" type="button" aria-label="桌宠指引">
+        <img class="pet-image" id="pet-image" src="%BASE_URL%pet/pet.svg" alt="" draggable="false">
+      </button>
     </div>
 
     <div class="side-menu-layer" id="side-menu-layer" hidden>
@@ -268,6 +268,11 @@
               <span class="settings-row-label">检查设置</span>
               <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
             </button>
+            <button class="settings-row" type="button" data-open-pet-settings>
+              <span class="settings-row-icon" data-icon="sparkles" aria-hidden="true"></span>
+              <span class="settings-row-label">桌宠与指引</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
           </div>
 
           <div class="settings-sub" data-settings-view="appearance" hidden>
@@ -355,6 +360,25 @@
                 aria-label="低净高报警阈值">
             </label>
             <p class="sheet-note">默认 2.20 m。只用来报警和体检，不是项目规范。</p>
+          </section>
+          </div>
+
+          <div class="settings-sub" data-settings-view="pet" hidden>
+          <section class="sheet-group" aria-label="桌宠与指引">
+            <p class="sheet-label">桌宠</p>
+            <button class="settings-row" id="pet-setting-toggle" type="button" aria-pressed="true">
+              <span class="settings-row-label">显示桌宠</span>
+              <span class="settings-row-value" id="pet-setting-toggle-value">开</span>
+            </button>
+            <button class="settings-row" id="pet-voice-toggle" type="button" aria-pressed="false">
+              <span class="settings-row-label">语音播报提示</span>
+              <span class="settings-row-value" id="pet-voice-toggle-value">关</span>
+            </button>
+            <button class="settings-row" id="pet-tutorial-replay" type="button">
+              <span class="settings-row-label">重看新手教程</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+            <p class="sheet-note">语音默认关闭，只在本机朗读，不联网。手机没有中文语音时，到系统设置里下载中文语音包。</p>
           </section>
           </div>
         </div>

@@ -94,9 +94,16 @@ const sheetTitle = document.querySelector('#sheet-title');
 const settingsMenuView = document.querySelector('[data-settings-view="menu"]');
 const appearanceView = document.querySelector('[data-settings-view="appearance"]');
 const healthSettingsView = document.querySelector('[data-settings-view="health"]');
+const petSettingsView = document.querySelector('[data-settings-view="pet"]');
 const settingsBack = document.querySelector('[data-settings-back]');
 const appearanceEntry = document.querySelector('[data-open-appearance]');
 const healthSettingsEntry = document.querySelector('[data-open-health-settings]');
+const petSettingsEntry = document.querySelector('[data-open-pet-settings]');
+const petSettingToggle = document.querySelector('#pet-setting-toggle');
+const petSettingToggleValue = document.querySelector('#pet-setting-toggle-value');
+const petVoiceToggle = document.querySelector('#pet-voice-toggle');
+const petVoiceToggleValue = document.querySelector('#pet-voice-toggle-value');
+const petTutorialReplay = document.querySelector('#pet-tutorial-replay');
 const lowClearanceRange = document.querySelector('#low-clearance-range');
 const lowClearanceOutput = document.querySelector('#low-clearance-output');
 const viewerHost = document.querySelector('#viewer');
@@ -893,6 +900,7 @@ viewerHost?.addEventListener('pipepick', (event) => {
   // 信息卡和剖切条占同一个位置,选中管线时先把剖切条收起来
   if (sectionOn) setSection(false);
   openPipeCard(detail);
+  petExplainPipe(detail);
 });
 
 pipeClose?.addEventListener('click', deselectPipe);
@@ -905,6 +913,8 @@ costDailyLoss?.addEventListener('input', renderCostPage);
 /* ---------- 桌宠:占位形象、开关、一句话气泡 ---------- */
 
 const PET_STORAGE_KEY = 'bimxray-pet';
+const PET_TUTORIAL_KEY = 'bimxray-pet-tutorial';
+const PET_VOICE_KEY = 'bimxray-pet-voice';
 // 换图不用改代码:public/pet/ 里放 pet.png 或 pet.webp 会自动优先显示
 const PET_ART_CANDIDATES = ['pet/pet.png', 'pet/pet.webp'];
 const PET_TIPS = [
@@ -913,9 +923,24 @@ const PET_TIPS = [
   '底部「漫游」能走进模型里看。',
   '侧边面板里有扫码定位和模型体检。',
 ];
+const PET_TUTORIAL_STEPS = [
+  '先用一根手指转动、两根手指缩放，看看这个房间。',
+  '点顶栏的眼睛按钮，墙体和地板变透明，就能看到管线。',
+  '点任意一根管线，我会说出类型、管径和标高；没有的会说资料里没有。',
+  '底部「漫游」可以走进房间，走到矮管线下面我会提醒你小心头。',
+  '侧边面板里有模型体检、交底二维码和扫码定位。',
+];
 let petEnabled = true;
 let petBubbleTimer = 0;
 let petTipIndex = 0;
+let petTutorialActive = false;
+let petTutorialIndex = 0;
+let petVoiceEnabled = false;
+let petVoiceUtterance = null;
+let petRoamTimer = 0;
+let petRoamKey = '';
+let petHealthKey = '';
+let petLayerVisible = true;
 
 function readPetEnabled() {
   try {
@@ -925,6 +950,28 @@ function readPetEnabled() {
   }
 }
 
+function readPetVoice() {
+  try {
+    return localStorage.getItem(PET_VOICE_KEY) === 'on';
+  } catch (error) {
+    return false;
+  }
+}
+
+function petTutorialSeen() {
+  try {
+    return localStorage.getItem(PET_TUTORIAL_KEY) === 'done';
+  } catch (error) {
+    return false;
+  }
+}
+
+function markPetTutorialSeen() {
+  try {
+    localStorage.setItem(PET_TUTORIAL_KEY, 'done');
+  } catch (error) {}
+}
+
 function hidePetBubble() {
   window.clearTimeout(petBubbleTimer);
   petBubbleTimer = 0;
@@ -932,8 +979,28 @@ function hidePetBubble() {
   if (petBubbleActions) petBubbleActions.hidden = true;
 }
 
-function petSay(text, { duration = 4800, actions = false } = {}) {
+function petSpeak(text) {
+  if (!petVoiceEnabled || !text || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = chineseVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = 'zh-CN';
+    }
+    utterance.rate = 1;
+    petVoiceUtterance = utterance;
+    window.speechSynthesis.speak(utterance);
+  } catch (error) {}
+}
+
+function petSay(text, { duration = 4800, actions = false, tutorial = false } = {}) {
   if (!petEnabled || !petBubble || !petBubbleText) return;
+  // 新手教程优先,别的提示等教程结束再说话
+  if (petTutorialActive && !tutorial) return;
   if (!text) {
     hidePetBubble();
     return;
@@ -947,6 +1014,14 @@ function petSay(text, { duration = 4800, actions = false } = {}) {
       if (petBubble) petBubble.hidden = true;
     }, duration);
   }
+  petSpeak(text);
+}
+
+function syncPetSettingsUI() {
+  if (petSettingToggle) petSettingToggle.setAttribute('aria-pressed', petEnabled ? 'true' : 'false');
+  if (petSettingToggleValue) petSettingToggleValue.textContent = petEnabled ? '开' : '关';
+  if (petVoiceToggle) petVoiceToggle.setAttribute('aria-pressed', petVoiceEnabled ? 'true' : 'false');
+  if (petVoiceToggleValue) petVoiceToggleValue.textContent = petVoiceEnabled ? '开' : '关';
 }
 
 function setPetEnabled(on, { persist = true, quiet = false } = {}) {
@@ -959,10 +1034,154 @@ function setPetEnabled(on, { persist = true, quiet = false } = {}) {
   if (pet) pet.hidden = !petEnabled;
   petEntry?.setAttribute('aria-pressed', petEnabled ? 'true' : 'false');
   if (petEntryValue) petEntryValue.textContent = petEnabled ? '开' : '关';
-  if (!petEnabled) hidePetBubble();
-  if (petEnabled && !quiet) {
-    petSay('我在右下角。点我可以收起气泡，再点一下换一句。');
+  if (!petEnabled) {
+    hidePetBubble();
+    stopPetRoamWatch();
   }
+  syncPetSettingsUI();
+  if (petEnabled && !quiet) {
+    if (!petTutorialSeen()) {
+      window.setTimeout(() => startPetTutorial(), 900);
+    } else {
+      petSay('我在右下角。点我可以收起气泡，再点一下换一句。');
+    }
+  }
+}
+
+function setPetVoiceEnabled(on, { persist = true, test = false } = {}) {
+  petVoiceEnabled = Boolean(on);
+  if (persist) {
+    try {
+      localStorage.setItem(PET_VOICE_KEY, petVoiceEnabled ? 'on' : 'off');
+    } catch (error) {}
+  }
+  if (!petVoiceEnabled && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch (error) {}
+    petVoiceUtterance = null;
+  }
+  syncPetSettingsUI();
+  if (test) {
+    petSay(petVoiceEnabled ? '语音已打开，提示会读出来。' : '语音已关闭。');
+  }
+}
+
+function renderPetTutorialStep() {
+  const step = PET_TUTORIAL_STEPS[petTutorialIndex] || '';
+  const last = petTutorialIndex >= PET_TUTORIAL_STEPS.length - 1;
+  if (petNext) petNext.textContent = last ? '知道了' : '下一步';
+  petSay(step, { duration: 0, actions: true, tutorial: true });
+}
+
+function startPetTutorial({ force = false } = {}) {
+  if (petTutorialActive) {
+    renderPetTutorialStep();
+    return;
+  }
+  if (!force && petTutorialSeen()) return;
+  if (!petEnabled) {
+    if (!force) return;
+    setPetEnabled(true, { quiet: true });
+  }
+  petTutorialActive = true;
+  petTutorialIndex = 0;
+  renderPetTutorialStep();
+}
+
+function finishPetTutorial() {
+  petTutorialActive = false;
+  markPetTutorialSeen();
+  hidePetBubble();
+}
+
+function advancePetTutorial() {
+  if (!petTutorialActive) return;
+  if (petTutorialIndex >= PET_TUTORIAL_STEPS.length - 1) {
+    finishPetTutorial();
+    return;
+  }
+  petTutorialIndex += 1;
+  renderPetTutorialStep();
+}
+
+// 页面层打开时桌宠让位;只有模型体检页留它,用来播报结果
+function syncPetLayerVisibility() {
+  if (!pet) return;
+  const layers = Array.from(document.querySelectorAll('.page-layer')).filter((layer) => !layer.hidden);
+  const blocked = layers.some((layer) => layer !== healthLayer);
+  const overPage = !blocked && layers.includes(healthLayer);
+  pet.classList.toggle('is-under-layer', blocked);
+  pet.classList.toggle('is-over-page', overPage);
+  petLayerVisible = !blocked;
+  if (!petLayerVisible) hidePetBubble();
+}
+
+function petExplainPipe(detail) {
+  if (!detail) return;
+  const missing = '资料里没有';
+  const system = (detail.system || detail.type || '').trim();
+  const diameter = formatDiameter(detail) || missing;
+  const elevation = formatElevation(detail) || missing;
+  const head = system ? `这根是${system}` : `这根管线的类型${missing}`;
+  let text = `${head}，管径 ${diameter}，标高 ${elevation}`;
+  if (Number.isFinite(detail.clearance)) {
+    text += `，净高 ${formatMeters(detail.clearance)}`;
+  }
+  petSay(`${text}。`, { duration: 5600 });
+}
+
+function petReportHealth() {
+  if (!petEnabled || petTutorialActive) return;
+  if (!petLayerVisible || !healthLayer || healthLayer.hidden) return;
+  if (!viewer?.getPipeRecords) {
+    petSay('这台设备读不到模型，暂时不能体检。');
+    return;
+  }
+  const info = viewer.getModelInfo?.();
+  if (info?.kind === 'imported' && !info.floors?.length) {
+    petSay('这个模型没有楼板标高，算不出净高。');
+    return;
+  }
+  const report = buildModelHealth(viewer.getPipeRecords(), lowClearanceLimit);
+  const collisionText =
+    collisionState === 'ready'
+      ? `疑似碰撞 ${collisionItems.length} 处`
+      : '疑似碰撞还在算';
+  const key = `${report.lowClearance.count}|${report.missing.count}|${collisionItems.length}|${collisionState}`;
+  if (key === petHealthKey) return;
+  petHealthKey = key;
+  petSay(
+    `体检完成：低净高 ${report.lowClearance.count} 处，缺失属性 ${report.missing.count} 处，${collisionText}。全部要人工复核。`,
+    { duration: 7600 },
+  );
+}
+
+function stopPetRoamWatch() {
+  window.clearInterval(petRoamTimer);
+  petRoamTimer = 0;
+  petRoamKey = '';
+}
+
+function startPetRoamWatch() {
+  stopPetRoamWatch();
+  petRoamTimer = window.setInterval(() => {
+    if (!petEnabled || !viewer?.getRoamPose?.().on) {
+      stopPetRoamWatch();
+      return;
+    }
+    const nearby = viewer.getNearbyLowPipes?.(1.8) || [];
+    const hit = nearby[0];
+    if (!hit) {
+      petRoamKey = '';
+      return;
+    }
+    if (hit.key === petRoamKey) return;
+    petRoamKey = hit.key;
+    const clearance = Number(hit.clearance);
+    if (!Number.isFinite(clearance)) return;
+    petSay(`这里只有 ${clearance.toFixed(2)} 米，小心头。`);
+  }, 700);
 }
 
 function loadPetArt() {
@@ -984,6 +1203,10 @@ function loadPetArt() {
 }
 
 petBody?.addEventListener('click', () => {
+  if (petTutorialActive) {
+    advancePetTutorial();
+    return;
+  }
   if (!petBubble || petBubble.hidden) {
     petSay(PET_TIPS[petTipIndex % PET_TIPS.length]);
     petTipIndex += 1;
@@ -992,9 +1215,25 @@ petBody?.addEventListener('click', () => {
   hidePetBubble();
 });
 
+petNext?.addEventListener('click', advancePetTutorial);
+petSkip?.addEventListener('click', finishPetTutorial);
+
 petEntry?.addEventListener('click', () => {
   setPetEnabled(!petEnabled);
   closeSideMenu(false);
+});
+
+petSettingToggle?.addEventListener('click', () => {
+  setPetEnabled(!petEnabled);
+});
+
+petVoiceToggle?.addEventListener('click', () => {
+  setPetVoiceEnabled(!petVoiceEnabled, { test: true });
+});
+
+petTutorialReplay?.addEventListener('click', () => {
+  closeSettings();
+  window.setTimeout(() => startPetTutorial({ force: true }), 480);
 });
 
 /* ---------- 造价与返工 ---------- */
@@ -1384,6 +1623,7 @@ function openPageLayer(layer, page, focusTarget) {
   layer.hidden = false;
   void layer.offsetWidth;
   layer.classList.add('is-open');
+  syncPetLayerVisibility();
   (focusTarget || page)?.focus({ preventScroll: true });
 }
 
@@ -1392,6 +1632,7 @@ function closePageLayer(layer, restoreFocus) {
   layer.classList.remove('is-open');
   window.setTimeout(() => {
     if (!layer.classList.contains('is-open')) layer.hidden = true;
+    syncPetLayerVisibility();
   }, 460);
   restoreFocus?.focus?.({ preventScroll: true });
 }
@@ -2973,7 +3214,10 @@ async function loadCollisionItems() {
     collisionState = 'error';
   }
 
-  if (run === collisionRun && healthLayer && !healthLayer.hidden) renderHealthPage();
+  if (run === collisionRun && healthLayer && !healthLayer.hidden) {
+    renderHealthPage();
+    petReportHealth();
+  }
   if (run === collisionRun) refreshIssuesPageIfOpen();
 }
 
@@ -3177,6 +3421,8 @@ function openHealthPage() {
   updateHealthIntro();
   renderHealthPage();
   openPageLayer(healthLayer, healthPage, healthBack);
+  petHealthKey = '';
+  petReportHealth();
 }
 
 function closeHealthPage() {
@@ -4962,6 +5208,7 @@ function setRoamMode(on) {
     viewer?.setRoam(true);
     viewer?.setRoamView(roamView);
     syncRoamViewUI();
+    startPetRoamWatch();
     enterRoamDisplay();
     // 剖切条如果已经开着,进漫游后同样会闲置收起
     startSectionPeekTimer();
@@ -4973,6 +5220,7 @@ function setRoamMode(on) {
       showSectionPanel();
     }
     viewer?.setRoam(false);
+    stopPetRoamWatch();
     exitRoamDisplay();
   }
 }
@@ -5177,6 +5425,7 @@ let closeTimer = 0;
 function hideSettingsSubviews() {
   if (appearanceView) appearanceView.hidden = true;
   if (healthSettingsView) healthSettingsView.hidden = true;
+  if (petSettingsView) petSettingsView.hidden = true;
 }
 
 function showSettingsMenu() {
@@ -5215,8 +5464,22 @@ function showHealthSettings() {
   settingsBack?.focus({ preventScroll: true });
 }
 
+function showPetSettings() {
+  if (!settingsMenuView || !petSettingsView) return;
+  settingsMenuView.hidden = true;
+  hideSettingsSubviews();
+  petSettingsView.hidden = false;
+  if (settingsBack) settingsBack.hidden = false;
+  if (sheetTitle) sheetTitle.textContent = '桌宠与指引';
+  syncPetSettingsUI();
+  const body = sheet?.querySelector('.sheet-body');
+  if (body) body.scrollTop = 0;
+  settingsBack?.focus({ preventScroll: true });
+}
+
 appearanceEntry?.addEventListener('click', showAppearance);
 healthSettingsEntry?.addEventListener('click', showHealthSettings);
+petSettingsEntry?.addEventListener('click', showPetSettings);
 settingsBack?.addEventListener('click', showSettingsMenu);
 
 function openSettings() {
@@ -5447,6 +5710,7 @@ if (buildStamp) {
 initLiquidGlass();
 loadPetArt();
 setPetEnabled(readPetEnabled(), { persist: false, quiet: true });
+setPetVoiceEnabled(readPetVoice(), { persist: false });
 loadCostRules();
 viewer = initViewer(viewerHost);
 
@@ -5485,6 +5749,17 @@ requestAnimationFrame(() => {
   moveThumb(getActiveTab(), false);
   tabsBar?.classList.add('is-ready');
 });
+
+// 第一次打开自动走一遍新手教程;从二维码链接直接进来的先定位构件,不打断
+const petTutorialDelay = window.setTimeout(() => {
+  let hasDeepLink = false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    hasDeepLink = Boolean(params.get('pipe') || params.get('code'));
+  } catch (error) {}
+  if (!hasDeepLink) startPetTutorial();
+}, 1800);
+window.addEventListener('pagehide', () => window.clearTimeout(petTutorialDelay));
 
 if (document.fonts?.ready) {
   document.fonts.ready.then(() => moveThumb(getActiveTab(), false));
