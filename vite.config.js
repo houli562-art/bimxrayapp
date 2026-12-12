@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import Eye from 'lucide/dist/esm/icons/eye.mjs';
 import Section from 'lucide/dist/esm/icons/square-axis-horizontal.mjs';
@@ -20,6 +21,14 @@ import Upload from 'lucide/dist/esm/icons/upload.mjs';
 import FolderOpen from 'lucide/dist/esm/icons/folder-open.mjs';
 import Package from 'lucide/dist/esm/icons/package.mjs';
 import RotateCcw from 'lucide/dist/esm/icons/rotate-ccw.mjs';
+import RefreshCw from 'lucide/dist/esm/icons/refresh-cw.mjs';
+import ScrollText from 'lucide/dist/esm/icons/scroll-text.mjs';
+import Link from 'lucide/dist/esm/icons/link.mjs';
+import Star from 'lucide/dist/esm/icons/star.mjs';
+import Mail from 'lucide/dist/esm/icons/mail.mjs';
+import UserRound from 'lucide/dist/esm/icons/user-round.mjs';
+import Globe from 'lucide/dist/esm/icons/globe.mjs';
+import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
 const ICONS = {
@@ -44,6 +53,14 @@ const ICONS = {
   'folder-open': FolderOpen,
   package: Package,
   'rotate-ccw': RotateCcw,
+  'refresh-cw': RefreshCw,
+  'scroll-text': ScrollText,
+  link: Link,
+  star: Star,
+  mail: Mail,
+  'user-round': UserRound,
+  globe: Globe,
+  'external-link': ExternalLink,
 };
 
 const SVG_ATTRS =
@@ -87,6 +104,34 @@ function inlineIcons() {
   };
 }
 
+const packageInfo = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+);
+
+/**
+ * 构建时生成 version.json,「检查更新」读它。
+ * 版本号只认 package.json,不手写第二份,免得对不上。
+ */
+function versionFile() {
+  const body = JSON.stringify({
+    version: packageInfo.version,
+    builtAt: new Date().toISOString(),
+  });
+  return {
+    name: 'version-json',
+    configureServer(server) {
+      server.middlewares.use('/version.json', (request, response) => {
+        response.setHeader('Content-Type', 'application/json; charset=utf-8');
+        response.setHeader('Cache-Control', 'no-store');
+        response.end(body);
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: body });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [inlineIcons()],
+  plugins: [inlineIcons(), versionFile()],
 });

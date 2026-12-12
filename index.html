@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#EEF1F3">
+  <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml">
   <title>透视筑检 · 隐蔽工程透视</title>
   <script>
     try {
@@ -441,87 +442,63 @@
           <button class="page-back" id="about-back" type="button" aria-label="返回模型">
             <span data-icon="chevron-left" aria-hidden="true"></span>
           </button>
-          <h2 class="page-title" id="about-title">项目说明</h2>
+          <h2 class="page-title" id="about-title">关于</h2>
           <span class="page-head-spacer" aria-hidden="true"></span>
         </header>
 
         <div class="page-body">
-          <p class="about-intro">封吊顶、封管井之前，让现场看清墙里的管线，留下交底证据，减少打错孔和返工。</p>
-
-          <section class="about-section" aria-labelledby="about-who-title">
-            <h3 class="about-section-title" id="about-who-title">精细建模谁来做</h3>
-            <ul class="about-list">
-              <li class="about-item">
-                <h4>设计院</h4>
-                <p>设计阶段就按施工深度建模，适合设计合同里已经包含 BIM 深化的项目。</p>
-              </li>
-              <li class="about-item">
-                <h4>总包深化团队</h4>
-                <p>中标后由总包统一深化，适合总包负责机电综合、现场协调的项目。</p>
-              </li>
-              <li class="about-item">
-                <h4>机电分包</h4>
-                <p>各专业自己深化再合图，适合分包界面清楚、总包协调能力强的项目。</p>
-              </li>
-            </ul>
-            <p class="about-note">具体由谁做，以实际合同约定为准，待老师或同行确认。</p>
-          </section>
-
-          <section class="about-section" aria-labelledby="about-cost-title">
-            <h3 class="about-section-title" id="about-cost-title">成本怎么付</h3>
-            <ul class="about-list">
-              <li class="about-item">
-                <h4>写进合同 BIM 深化费</h4>
-                <p>在合同里单列一笔深化费用，按深化范围或建筑面积计价。</p>
-              </li>
-              <li class="about-item">
-                <h4>业主承担</h4>
-                <p>业主直接委托深化单位，费用进入项目前期成本。</p>
-              </li>
-              <li class="about-item">
-                <h4>按精细等级分担</h4>
-                <p>吊顶、管井等重点区域做精细，一般区域做示意，费用按等级分摊。</p>
-              </li>
-            </ul>
-            <p class="about-note">具体怎么付，以实际合同约定为准，待老师或同行确认。</p>
-          </section>
-
-          <section class="about-section" aria-labelledby="about-rework-title">
-            <h3 class="about-section-title" id="about-rework-title">常见返工场景</h3>
-            <ul class="about-list">
-              <li class="about-item">
-                <h4>吊顶封板后才发现管线打架</h4>
-                <p>发生在吊顶封板后的安装阶段。需要拆板重做，浪费人工、板材和工期。</p>
-              </li>
-              <li class="about-item">
-                <h4>墙上打孔打到暗埋管线</h4>
-                <p>发生在安装打孔阶段。修补管线和墙面，浪费人工、材料，还可能影响使用。</p>
-              </li>
-              <li class="about-item">
-                <h4>预留洞位置偏了</h4>
-                <p>发生在土建预留和机电安装交接时。后期补凿或重新开洞，浪费人工、工期，修补还要材料。</p>
-              </li>
-            </ul>
-          </section>
-
-          <section class="about-section" aria-labelledby="about-questions-title">
-            <h3 class="about-section-title" id="about-questions-title">项目方自己评估时要问的问题</h3>
-            <ol class="about-questions">
-              <li>过去类似项目返工过几次？</li>
-              <li>每次拆改用了多少工日、多少材料、耽误几天？</li>
-              <li>精细深化大概报价多少？</li>
-              <li>这笔费用有没有已经包含在合同里？</li>
-            </ol>
-            <p class="about-note">这些问题用项目方自己的数据回答。本工具不替项目方计算，也不给具体的省钱数字。</p>
-          </section>
-
-          <div class="about-export">
-            <button class="page-action" id="about-export" type="button">
-              <span data-icon="file-down" aria-hidden="true"></span>
-              <span>导出 PDF</span>
-            </button>
-            <p class="about-export-status" id="about-export-status" aria-live="polite"></p>
+          <div class="app-identity">
+            <img class="app-icon" src="%BASE_URL%icon.svg" alt="">
+            <div class="app-identity-text">
+              <h3 class="app-name">透视筑检</h3>
+              <p class="app-version">版本 <span id="app-version">0.1.0</span></p>
+            </div>
           </div>
+
+          <section class="about-group" aria-label="应用">
+            <h3 class="about-group-title">应用</h3>
+            <button class="settings-row" id="about-update" type="button">
+              <span class="settings-row-icon" data-icon="refresh-cw" aria-hidden="true"></span>
+              <span class="settings-row-label">检查更新</span>
+              <span class="settings-row-value" id="about-update-status" aria-live="polite">0.1.0</span>
+            </button>
+            <button class="settings-row" id="about-changelog" type="button" aria-expanded="false" aria-controls="about-changelog-list">
+              <span class="settings-row-icon" data-icon="scroll-text" aria-hidden="true"></span>
+              <span class="settings-row-label">更新日志</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+            <ul class="changelog-list" id="about-changelog-list" hidden></ul>
+          </section>
+
+          <section class="about-group" aria-label="项目">
+            <h3 class="about-group-title">项目</h3>
+            <a class="settings-row" href="https://github.com/houli562-art/bimxrayapp" target="_blank" rel="noopener">
+              <span class="settings-row-icon" data-icon="link" aria-hidden="true"></span>
+              <span class="settings-row-label">项目地址</span>
+              <span class="settings-row-value is-link">github.com/houli562-art/bimxrayapp</span>
+              <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
+            </a>
+            <a class="settings-row" href="https://github.com/houli562-art/bimxrayapp" target="_blank" rel="noopener">
+              <span class="settings-row-icon" data-icon="star" aria-hidden="true"></span>
+              <span class="settings-row-label">去 GitHub 点 Star</span>
+              <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
+            </a>
+          </section>
+
+          <section class="about-group" aria-label="联系">
+            <h3 class="about-group-title">联系</h3>
+            <a class="settings-row" href="mailto:houli562@gmail.com">
+              <span class="settings-row-icon" data-icon="mail" aria-hidden="true"></span>
+              <span class="settings-row-label">联系邮箱</span>
+              <span class="settings-row-value is-link">houli562@gmail.com</span>
+            </a>
+            <a class="settings-row" href="https://github.com/houli562-art" target="_blank" rel="noopener">
+              <span class="settings-row-icon" data-icon="user-round" aria-hidden="true"></span>
+              <span class="settings-row-label">开发者</span>
+              <span class="settings-row-value is-link">houli562-art</span>
+              <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
+            </a>
+          </section>
         </div>
       </section>
     </div>
@@ -537,80 +514,14 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro">当前显示的是教学样板，不是真实项目。顶部标题是当前项目的文件名，现在只有这一份样板。</p>
-
-          <section class="about-section" aria-labelledby="manual-model-title">
-            <h3 class="about-section-title" id="manual-model-title">看模型</h3>
-            <ul class="about-list">
-              <li class="about-item">
-                <h4>旋转和缩放</h4>
-                <p>单指拖动旋转，双指缩放。右侧和前方是半高矮墙，方便看清屋里。</p>
-              </li>
-              <li class="about-item">
-                <h4>X 光</h4>
-                <p>点顶栏「X 光」，墙和地板变透明，管线保持清楚。</p>
-              </li>
-              <li class="about-item">
-                <h4>剖切</h4>
-                <p>点顶栏「剖切」，按上下、左右、前后切开模型，再拖滑杆调位置。</p>
-              </li>
-              <li class="about-item">
-                <h4>点管线</h4>
-                <p>轻点管线看类型、管径、标高和净高。资料里没有的写「资料里没有」。</p>
-              </li>
-            </ul>
-          </section>
-
-          <section class="about-section" aria-labelledby="manual-zone-title">
-            <h3 class="about-section-title" id="manual-zone-title">精细等级</h3>
-            <ul class="about-list">
-              <li class="about-item">
-                <h4>A 级</h4>
-                <p>吊顶和管井等重点区域，显示精细管线。</p>
-              </li>
-              <li class="about-item">
-                <h4>B 级</h4>
-                <p>一般区域的支管，在 A+B 里按半透明示意显示。</p>
-              </li>
-              <li class="about-item">
-                <h4>C 级</h4>
-                <p>只看建筑外壳，不显示管线。</p>
-              </li>
-            </ul>
-            <p class="about-note">点左侧面板里的「精细等级」展开选择。</p>
-          </section>
-
-          <section class="about-section" aria-labelledby="manual-roam-title">
-            <h3 class="about-section-title" id="manual-roam-title">漫游和交底</h3>
-            <ul class="about-list">
-              <li class="about-item">
-                <h4>漫游</h4>
-                <p>底栏点「漫游」，用左下角摇杆走动；右下角切换第一人称和第三人称，点「退出」回到透视。</p>
-              </li>
-              <li class="about-item">
-                <h4>交底卡</h4>
-                <p>点一根管线，再点「看交底卡」，看禁止事项和当前状态。</p>
-              </li>
-            </ul>
-          </section>
-
-          <section class="about-section" aria-labelledby="manual-more-title">
-            <h3 class="about-section-title" id="manual-more-title">关于和设置</h3>
-            <ul class="about-list">
-              <li class="about-item">
-                <h4>关于</h4>
-                <p>说明精细建模谁来做、成本怎么付，以及常见返工场景和评估问题，可导出 PDF。</p>
-              </li>
-              <li class="about-item">
-                <h4>模型体检</h4>
-                <p>左侧面板打开「模型体检」，看命名、低净高、疑似碰撞和缺失属性；点疑似碰撞会在模型里定位；报告可导出 PDF。</p>
-              </li>
-              <li class="about-item">
-                <h4>设置</h4>
-                <p>换主题色、字体和毛玻璃效果。</p>
-              </li>
-            </ul>
-          </section>
+          <p class="about-intro">使用步骤和项目说明都放在介绍网站里，内容更新后不用重新发版。</p>
+          <div class="settings-menu">
+            <a class="settings-row" href="https://github.com/houli562-art/bimxrayapp" target="_blank" rel="noopener">
+              <span class="settings-row-icon" data-icon="globe" aria-hidden="true"></span>
+              <span class="settings-row-label">打开介绍网站</span>
+              <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
+            </a>
+          </div>
         </div>
       </section>
     </div>

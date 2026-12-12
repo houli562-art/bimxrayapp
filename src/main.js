@@ -26,6 +26,8 @@ import {
   pipeStatusFromRecords,
   saveRecord,
 } from './records.js';
+import { APP_VERSION } from './app-meta.js';
+import changelog from './changelog.json';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -135,8 +137,11 @@ const aboutLayer = document.querySelector('#about-layer');
 const aboutPage = aboutLayer?.querySelector('.page');
 const aboutBack = document.querySelector('#about-back');
 const aboutEntry = document.querySelector('[data-open-about]');
-const aboutExport = document.querySelector('#about-export');
-const aboutExportStatus = document.querySelector('#about-export-status');
+const appVersion = document.querySelector('#app-version');
+const aboutUpdate = document.querySelector('#about-update');
+const aboutUpdateStatus = document.querySelector('#about-update-status');
+const aboutChangelog = document.querySelector('#about-changelog');
+const aboutChangelogList = document.querySelector('#about-changelog-list');
 
 const manualLayer = document.querySelector('#manual-layer');
 const manualPage = manualLayer?.querySelector('.page');
@@ -1829,38 +1834,83 @@ function closeRecordsPage() {
   closePageLayer(recordsLayer, briefingRecordsButton);
 }
 
+let updateChecking = false;
+
+function setAboutUpdateStatus(text) {
+  if (aboutUpdateStatus) aboutUpdateStatus.textContent = text || APP_VERSION;
+}
+
+function renderChangelog() {
+  if (!aboutChangelogList || aboutChangelogList.childElementCount) return;
+  for (const entry of changelog) {
+    const item = document.createElement('li');
+    item.className = 'changelog-item';
+
+    const date = document.createElement('span');
+    date.className = 'changelog-date';
+    date.textContent = entry.date || '';
+
+    const title = document.createElement('b');
+    title.className = 'changelog-title';
+    title.textContent = entry.title || '';
+
+    item.append(date, title);
+
+    if (Array.isArray(entry.items) && entry.items.length) {
+      const points = document.createElement('ul');
+      points.className = 'changelog-points';
+      for (const text of entry.items) {
+        const point = document.createElement('li');
+        point.textContent = text;
+        points.append(point);
+      }
+      item.append(points);
+    }
+
+    aboutChangelogList.append(item);
+  }
+}
+
+function setChangelogOpen(open) {
+  if (!aboutChangelog || !aboutChangelogList) return;
+  if (open) renderChangelog();
+  aboutChangelogList.hidden = !open;
+  aboutChangelog.setAttribute('aria-expanded', String(open));
+}
+
+async function checkForUpdates() {
+  if (updateChecking || !aboutUpdateStatus) return;
+  updateChecking = true;
+  if (aboutUpdate) aboutUpdate.disabled = true;
+  aboutUpdateStatus.textContent = '正在检查…';
+
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    const next = String(data?.version || '').trim();
+    if (!next) throw new Error('版本号缺失');
+    aboutUpdateStatus.textContent = next === APP_VERSION
+      ? '已是最新版本'
+      : `新版本 ${next}，刷新页面`;
+  } catch (error) {
+    console.warn('[update] 检查失败', error);
+    aboutUpdateStatus.textContent = '检查失败，稍后再试';
+  } finally {
+    updateChecking = false;
+    if (aboutUpdate) aboutUpdate.disabled = false;
+  }
+}
+
 function openAboutPage() {
-  setAboutExportStatus('');
+  setAboutUpdateStatus(APP_VERSION);
   openPageLayer(aboutLayer, aboutPage, aboutBack);
 }
 
 function closeAboutPage() {
   closePageLayer(aboutLayer, menuButton);
-}
-
-function setAboutExportStatus(text) {
-  if (aboutExportStatus) aboutExportStatus.textContent = text || '';
-}
-
-function buildAboutPrintSheet() {
-  const sheet = document.createElement('div');
-  sheet.className = 'about-print-sheet';
-  sheet.setAttribute('aria-hidden', 'true');
-
-  const heading = document.createElement('h1');
-  heading.textContent = '项目说明';
-  const subtitle = document.createElement('p');
-  subtitle.className = 'about-print-sub';
-  subtitle.textContent = '透视筑检 · 隐蔽工程透视与现场交底工具';
-  sheet.append(heading, subtitle);
-
-  const source = aboutLayer?.querySelector('.page-body');
-  if (source) {
-    const clone = source.cloneNode(true);
-    clone.querySelector('.about-export')?.remove();
-    sheet.append(...clone.childNodes);
-  }
-  return sheet;
 }
 
 async function saveSheetAsPdf(sheet, filename) {
@@ -1930,30 +1980,6 @@ async function saveSheetAsPdf(sheet, filename) {
     pdf.save(filename);
   } finally {
     sheet.remove();
-  }
-}
-
-let aboutExportBusy = false;
-
-async function exportAboutPdf() {
-  if (aboutExportBusy) return;
-  aboutExportBusy = true;
-  if (aboutExport) aboutExport.disabled = true;
-  setAboutExportStatus('正在生成…');
-
-  let sheet;
-  try {
-    sheet = buildAboutPrintSheet();
-    await saveSheetAsPdf(sheet, '透视筑检-项目说明.pdf');
-    setAboutExportStatus('已导出');
-  } catch (error) {
-    console.error('[pdf] 导出失败', error);
-    setAboutExportStatus('导出失败，请再试一次。');
-  } finally {
-    sheet?.remove();
-    aboutExportBusy = false;
-    if (aboutExport) aboutExport.disabled = false;
-    window.setTimeout(() => setAboutExportStatus(''), 2500);
   }
 }
 
@@ -2036,7 +2062,10 @@ aboutEntry?.addEventListener('click', () => {
   openAboutPage();
 });
 aboutBack?.addEventListener('click', closeAboutPage);
-aboutExport?.addEventListener('click', exportAboutPdf);
+aboutUpdate?.addEventListener('click', checkForUpdates);
+aboutChangelog?.addEventListener('click', () => {
+  setChangelogOpen(aboutChangelog.getAttribute('aria-expanded') !== 'true');
+});
 
 function openManualPage() {
   openPageLayer(manualLayer, manualPage, manualBack);
@@ -2599,6 +2628,9 @@ document.addEventListener('keydown', (event) => {
 });
 
 /* ---------- 启动 ---------- */
+
+if (appVersion) appVersion.textContent = APP_VERSION;
+if (aboutUpdateStatus) aboutUpdateStatus.textContent = APP_VERSION;
 
 initLiquidGlass();
 viewer = initViewer(viewerHost);

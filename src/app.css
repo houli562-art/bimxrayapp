@@ -1479,6 +1479,108 @@ body.is-roaming {
   color: var(--text-faint);
 }
 
+/* ---------- 关于页:应用信息、检查更新、更新日志 ---------- */
+
+.app-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0 10px;
+}
+
+.app-icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+}
+
+.app-name {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.app-version {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.about-group {
+  margin-top: 24px;
+}
+
+.about-group-title {
+  margin: 0 0 2px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.about-group .settings-row {
+  min-height: 52px;
+}
+
+.settings-row-value {
+  flex: none;
+  max-width: 58%;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.settings-row-value.is-link {
+  color: var(--text-secondary);
+}
+
+.changelog-list {
+  margin: 0;
+  padding: 0 0 4px 34px;
+  list-style: none;
+}
+
+.changelog-list[hidden] {
+  display: none;
+}
+
+.changelog-item {
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.changelog-item:last-child {
+  border-bottom: 0;
+}
+
+.changelog-date {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-title {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.changelog-points {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 /* ---------- 项目说明页 ---------- */
 
 .about-intro {
@@ -1532,22 +1634,6 @@ body.is-roaming {
   color: var(--text-faint);
   font-size: 11px;
   line-height: 1.65;
-}
-
-.about-questions {
-  margin: 8px 0 0;
-  padding: 0 0 0 18px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.about-questions li {
-  padding: 6px 0;
-}
-
-.about-questions li::marker {
-  color: var(--text-faint);
 }
 
 .about-export {
@@ -1819,8 +1905,7 @@ body.is-roaming {
   color: #111111;
 }
 
-.about-print-sheet .about-item p,
-.about-print-sheet .about-questions {
+.about-print-sheet .about-item p {
   color: #333333;
 }
 
@@ -2293,6 +2378,7 @@ body.is-roaming {
   background: transparent;
   color: var(--text-primary);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2318,6 +2404,11 @@ body.is-roaming {
   width: 18px;
   height: 18px;
   color: var(--text-faint);
+  transition: transform 180ms var(--motion-spring);
+}
+
+.settings-row[aria-expanded="true"] .settings-row-chevron {
+  transform: rotate(90deg);
 }
 
 .sheet-group-title {
