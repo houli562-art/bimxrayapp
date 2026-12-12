@@ -501,7 +501,7 @@ button {
   border-color: var(--glass-border);
 }
 
-/* ---------- AI 助手:右侧聊天抽屉 ---------- */
+/* ---------- AI 助手:全屏聊天 ---------- */
 
 .chat-layer {
   position: absolute;
@@ -513,46 +513,27 @@ button {
   display: none;
 }
 
-.chat-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: var(--sheet-backdrop);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 240ms ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.chat-layer.is-open .chat-backdrop {
-  opacity: 1;
-}
-
 .chat-panel {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 1;
-  width: min(88%, 400px);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 14px) calc(var(--safe-bottom) + 10px) 16px;
-  border-left: 1px solid var(--line-soft);
-  border-radius: var(--radius-app) 0 0 var(--radius-app);
-  background: var(--side-menu-surface);
-  box-shadow: var(--shadow-glass);
-  transform: translateX(100%);
+  padding: calc(var(--safe-top) + 10px) max(16px, var(--safe-right)) calc(var(--safe-bottom) + 10px) max(16px, var(--safe-left));
+  background: var(--bg-app);
+  transform: translateY(100%);
   transition: transform 360ms var(--motion-spring);
   will-change: transform;
 }
 
+.chat-panel:focus,
+.chat-panel:focus-visible {
+  outline: none;
+}
+
 .chat-layer.is-open .chat-panel {
-  transform: translateX(0);
+  transform: translateY(0);
 }
 
 .chat-head {
@@ -625,33 +606,8 @@ button {
   line-height: 1.7;
 }
 
-.chat-empty[hidden],
-.chat-empty-actions[hidden] {
+.chat-empty[hidden] {
   display: none;
-}
-
-.chat-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0 2px;
-}
-
-.chat-link {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--glass-surface);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.chat-link:active {
-  color: var(--text-primary);
 }
 
 .chat-messages {
@@ -763,14 +719,6 @@ button {
 .chat-send:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-.chat-note {
-  flex: 0 0 auto;
-  margin: 0;
-  color: var(--text-faint);
-  font-size: 12px;
-  line-height: 1.6;
 }
 
 /* ---------- 常见问题:本地 JSON,离线可看 ---------- */
@@ -5073,6 +5021,11 @@ body.is-roaming {
   visibility: hidden;
 }
 
+.page-back[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
 .settings-sub[hidden] {
   display: none;
 }
@@ -5204,6 +5157,68 @@ body.is-roaming {
 
 .ai-settings-button:active {
   opacity: 0.8;
+}
+
+.ai-status {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ai-status[hidden] {
+  display: none;
+}
+
+.ai-tabs {
+  margin-bottom: 4px;
+}
+
+.ai-tabs .section-tab {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.ai-panel[hidden] {
+  display: none;
+}
+
+.ai-model-list {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.ai-model-list[hidden] {
+  display: none;
+}
+
+.ai-model-row {
+  min-height: 44px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ai-model-row:active {
+  color: var(--text-muted);
+}
+
+.start-layer {
+  z-index: 40;
+}
+
+.start-body {
+  padding-top: 24px;
 }
 
 .theme-options {
@@ -5415,12 +5430,11 @@ body.is-roaming {
 .rotate-hint button:focus-visible,
 .sheet-close:focus-visible,
 .sheet-backdrop:focus-visible,
-.chat-backdrop:focus-visible,
 .chat-clear:focus-visible,
 .chat-close:focus-visible,
-.chat-link:focus-visible,
 .chat-send:focus-visible,
-.ai-settings-button:focus-visible {
+.ai-settings-button:focus-visible,
+.ai-model-row:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

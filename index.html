@@ -152,6 +152,35 @@
     </div>
     </div>
 
+    <div class="page-layer start-layer" id="start-layer" hidden>
+      <section class="page start-page" role="dialog" aria-modal="true" aria-labelledby="start-title" tabindex="-1">
+        <header class="page-head">
+          <span class="page-head-spacer" aria-hidden="true"></span>
+          <h2 class="page-title" id="start-title">选择模型</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+        <div class="page-body start-body">
+          <div class="settings-menu">
+            <button class="settings-row start-row" id="start-import" type="button">
+              <span class="settings-row-icon" data-icon="upload" aria-hidden="true"></span>
+              <span class="settings-row-label">导入模型</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+            <button class="settings-row start-row" id="start-public" type="button">
+              <span class="settings-row-icon" data-icon="package" aria-hidden="true"></span>
+              <span class="settings-row-label">公开模板</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+            <button class="settings-row start-row" id="start-teaching" type="button">
+              <span class="settings-row-icon" data-icon="book-open" aria-hidden="true"></span>
+              <span class="settings-row-label">教学样板</span>
+              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <div class="pet" id="pet" hidden>
       <div class="pet-bubble glass" id="pet-bubble" hidden>
         <p class="pet-bubble-text" id="pet-bubble-text"></p>
@@ -261,7 +290,6 @@
     </div>
 
     <div class="chat-layer" id="chat-layer" hidden>
-      <button class="chat-backdrop" type="button" aria-label="关闭 AI 助手" data-close-chat></button>
       <aside class="chat-panel" id="chat-panel" role="dialog" aria-modal="true" aria-labelledby="chat-title" tabindex="-1">
         <header class="chat-head">
           <h2 class="chat-title" id="chat-title">AI 助手</h2>
@@ -271,11 +299,7 @@
           </button>
         </header>
         <div class="chat-body" id="chat-body">
-          <p class="chat-empty" id="chat-empty">可以问 BIM、隐蔽工程、交底和本应用怎么用。接口要你自己在设置里填；不填就一直用本地常见问题。</p>
-          <div class="chat-empty-actions" id="chat-empty-actions">
-            <button class="chat-link" id="chat-open-settings" type="button">接口设置</button>
-            <button class="chat-link" id="chat-open-faq" type="button">常见问题</button>
-          </div>
+          <p class="chat-empty" id="chat-empty">问一个 BIM、交底或本应用的问题。</p>
           <div class="chat-messages" id="chat-messages" role="log" aria-live="polite"></div>
         </div>
         <label class="chat-context" id="chat-context" hidden>
@@ -287,25 +311,20 @@
             aria-label="问 AI 助手" placeholder="问一个 BIM、交底或本应用的问题"></textarea>
           <button class="chat-send" id="chat-send" type="submit">发送</button>
         </form>
-        <p class="chat-note">AI 回答仅供参考，不能代替图纸、规范和现场核对；不会生成模型里没有的管径、标高。问题和回答会发到你填的接口；勾选管线时这根管线的参数也会发出去，照片、签字和交底记录不发。费用由 Key 的主人承担。</p>
       </aside>
     </div>
 
-    <div class="sheet-layer" id="settings-layer" hidden>
-      <button class="sheet-backdrop" type="button" aria-label="关闭设置" data-close-settings></button>
-      <section class="sheet glass" data-liquid-glass role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
-        <span class="sheet-handle" aria-hidden="true"></span>
-        <div class="sheet-head">
-          <button class="sheet-back" type="button" data-settings-back aria-label="返回设置" hidden>
+    <div class="page-layer" id="settings-layer" hidden>
+      <section class="page settings-page" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" type="button" data-settings-back aria-label="返回设置" hidden>
             <span data-icon="chevron-left" aria-hidden="true"></span>
           </button>
-          <h2 class="sheet-title" id="sheet-title">设置</h2>
-          <button class="sheet-close" type="button" data-close-settings aria-label="关闭设置">
-            <span data-icon="close" aria-hidden="true"></span>
-          </button>
-        </div>
+          <h2 class="page-title" id="sheet-title">设置</h2>
+          <button class="page-text" type="button" data-close-settings>关闭</button>
+        </header>
 
-        <div class="sheet-body">
+        <div class="page-body">
           <div class="settings-menu" data-settings-view="menu">
             <button class="settings-row" type="button" data-open-appearance>
               <span class="settings-row-icon" data-icon="palette" aria-hidden="true"></span>
@@ -437,7 +456,14 @@
           </div>
 
           <div class="settings-sub" data-settings-view="ai" hidden>
-          <section class="sheet-group" aria-label="AI 助手接口">
+          <div class="section-tabs ai-tabs" role="tablist" aria-label="AI 助手配置">
+            <button class="section-tab is-active" type="button" role="tab" aria-selected="true" data-ai-tab="api">API 配置</button>
+            <button class="section-tab" type="button" role="tab" aria-selected="false" data-ai-tab="voice">语音模型配置</button>
+            <button class="section-tab" type="button" role="tab" aria-selected="false" data-ai-tab="embedding">向量模型配置</button>
+            <button class="section-tab" type="button" role="tab" aria-selected="false" data-ai-tab="mcp">MCP 配置</button>
+          </div>
+
+          <section class="ai-panel" data-ai-panel="api" aria-label="API 配置">
             <p class="sheet-label">接口</p>
             <label class="ai-field">
               <span>接口地址</span>
@@ -456,13 +482,74 @@
             </label>
             <div class="ai-settings-actions">
               <button class="ai-settings-button" id="ai-save" type="button">保存并启用</button>
+              <button class="ai-settings-button is-quiet" id="ai-fetch-models" type="button">拉取模型</button>
               <button class="ai-settings-button is-quiet" id="ai-disable" type="button">关闭 AI</button>
               <button class="ai-settings-button is-quiet" id="ai-clear" type="button">清除 Key</button>
             </div>
-            <p class="sheet-note" id="ai-status" role="status">未配置。</p>
-            <p class="sheet-note">Key 只存在这台手机浏览器里，不上传；费用由 Key 的主人承担。公开给别人用需要后端代理，本期不做。</p>
-            <p class="sheet-note">支持 OpenAI 兼容接口。地址可以填到 /v1，也可以直接填完整的 /chat/completions。有些接口不允许网页直接调用，会提示跨域失败。</p>
+            <p class="ai-status" id="ai-status" role="status">未配置。</p>
+            <p class="ai-status" id="ai-models-status" role="status" hidden></p>
+            <div class="ai-model-list" id="ai-model-list" hidden></div>
             <button class="glass-reset" id="ai-open-chat" type="button">打开 AI 助手</button>
+          </section>
+
+          <section class="ai-panel" data-ai-panel="voice" aria-label="语音模型配置" hidden>
+            <p class="sheet-label">语音模型</p>
+            <label class="ai-field">
+              <span>接口地址</span>
+              <input id="ai-voice-endpoint" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="ai-field">
+              <span>模型名</span>
+              <input id="ai-voice-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="ai-field">
+              <span>API Key</span>
+              <input id="ai-voice-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="ai-field">
+              <span>音色</span>
+              <input id="ai-voice-name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <div class="ai-settings-actions">
+              <button class="ai-settings-button" id="ai-voice-save" type="button">保存</button>
+            </div>
+            <p class="ai-status" id="ai-voice-status" role="status">未配置。</p>
+          </section>
+
+          <section class="ai-panel" data-ai-panel="embedding" aria-label="向量模型配置" hidden>
+            <p class="sheet-label">向量模型</p>
+            <label class="ai-field">
+              <span>接口地址</span>
+              <input id="ai-embedding-endpoint" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="ai-field">
+              <span>模型名</span>
+              <input id="ai-embedding-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="ai-field">
+              <span>API Key</span>
+              <input id="ai-embedding-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <div class="ai-settings-actions">
+              <button class="ai-settings-button" id="ai-embedding-save" type="button">保存</button>
+            </div>
+            <p class="ai-status" id="ai-embedding-status" role="status">未配置。</p>
+          </section>
+
+          <section class="ai-panel" data-ai-panel="mcp" aria-label="MCP 配置" hidden>
+            <p class="sheet-label">MCP 服务</p>
+            <label class="ai-field">
+              <span>服务器地址</span>
+              <input id="ai-mcp-endpoint" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="ai-field">
+              <span>访问令牌</span>
+              <input id="ai-mcp-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <div class="ai-settings-actions">
+              <button class="ai-settings-button" id="ai-mcp-save" type="button">保存</button>
+            </div>
+            <p class="ai-status" id="ai-mcp-status" role="status">未配置。</p>
           </section>
           </div>
         </div>

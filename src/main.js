@@ -50,10 +50,12 @@ import changelog from './changelog.json';
 import { checkCamera, checkOrientation, checkWebXr, recommendMode } from './ar-support.js';
 import {
   chatCompletion,
+  fetchModels,
   isAiConfigured,
   readAiConfig,
   saveAiConfig,
 } from './chat.js';
+import { answerFromFaq } from './local-ai.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -72,13 +74,10 @@ const chatPanel = document.querySelector('#chat-panel');
 const chatBody = document.querySelector('#chat-body');
 const chatMessages = document.querySelector('#chat-messages');
 const chatEmpty = document.querySelector('#chat-empty');
-const chatEmptyActions = document.querySelector('#chat-empty-actions');
 const chatForm = document.querySelector('#chat-form');
 const chatInput = document.querySelector('#chat-input');
 const chatSend = document.querySelector('#chat-send');
 const chatClear = document.querySelector('#chat-clear');
-const chatOpenSettings = document.querySelector('#chat-open-settings');
-const chatOpenFaq = document.querySelector('#chat-open-faq');
 const chatContext = document.querySelector('#chat-context');
 const chatIncludePipe = document.querySelector('#chat-include-pipe');
 const chatContextLabel = document.querySelector('#chat-context-label');
@@ -107,7 +106,7 @@ const roamExit = document.querySelector('#roam-exit');
 const rotateHint = document.querySelector('#rotate-hint');
 const roamPortraitDismiss = document.querySelector('#roam-portrait-dismiss');
 const settingsLayer = document.querySelector('#settings-layer');
-const sheet = settingsLayer?.querySelector('.sheet');
+const sheet = settingsLayer?.querySelector('.settings-page');
 const themeOptions = Array.from(document.querySelectorAll('[data-theme-option]'));
 const fontOptions = Array.from(document.querySelectorAll('[data-font-option]'));
 const glassInputs = Array.from(document.querySelectorAll('[data-glass-setting]'));
@@ -132,6 +131,31 @@ const aiDisable = document.querySelector('#ai-disable');
 const aiClear = document.querySelector('#ai-clear');
 const aiStatus = document.querySelector('#ai-status');
 const aiOpenChat = document.querySelector('#ai-open-chat');
+const aiFetchModelsButton = document.querySelector('#ai-fetch-models');
+const aiModelsStatus = document.querySelector('#ai-models-status');
+const aiModelList = document.querySelector('#ai-model-list');
+const aiTabButtons = Array.from(document.querySelectorAll('[data-ai-tab]'));
+const aiPanels = Array.from(document.querySelectorAll('[data-ai-panel]'));
+const aiVoiceEndpoint = document.querySelector('#ai-voice-endpoint');
+const aiVoiceModel = document.querySelector('#ai-voice-model');
+const aiVoiceKey = document.querySelector('#ai-voice-key');
+const aiVoiceName = document.querySelector('#ai-voice-name');
+const aiVoiceSave = document.querySelector('#ai-voice-save');
+const aiVoiceStatus = document.querySelector('#ai-voice-status');
+const aiEmbeddingEndpoint = document.querySelector('#ai-embedding-endpoint');
+const aiEmbeddingModel = document.querySelector('#ai-embedding-model');
+const aiEmbeddingKey = document.querySelector('#ai-embedding-key');
+const aiEmbeddingSave = document.querySelector('#ai-embedding-save');
+const aiEmbeddingStatus = document.querySelector('#ai-embedding-status');
+const aiMcpEndpoint = document.querySelector('#ai-mcp-endpoint');
+const aiMcpToken = document.querySelector('#ai-mcp-token');
+const aiMcpSave = document.querySelector('#ai-mcp-save');
+const aiMcpStatus = document.querySelector('#ai-mcp-status');
+const startLayer = document.querySelector('#start-layer');
+const startPage = startLayer?.querySelector('.start-page');
+const startImport = document.querySelector('#start-import');
+const startPublic = document.querySelector('#start-public');
+const startTeaching = document.querySelector('#start-teaching');
 const petSettingsEntry = document.querySelector('[data-open-pet-settings]');
 const petSettingToggle = document.querySelector('#pet-setting-toggle');
 const petSettingToggleValue = document.querySelector('#pet-setting-toggle-value');
@@ -330,7 +354,7 @@ const faqEntry = document.querySelector('#faq-entry');
 const faqList = document.querySelector('#faq-list');
 const faqStatus = document.querySelector('#faq-status');
 let faqItems = null;
-let faqLoading = false;
+let faqPromise = null;
 
 const arLayer = document.querySelector('#ar-layer');
 const arPage = arLayer?.querySelector('.page');
@@ -1622,7 +1646,7 @@ petTutorialReplay?.addEventListener('click', () => {
   window.setTimeout(() => startPetTutorial({ force: true }), 480);
 });
 
-/* ---------- AI 助手:右侧聊天抽屉、接口设置 ---------- */
+/* ---------- AI 助手:全屏聊天、接口设置 ---------- */
 
 const CHAT_SYSTEM_PROMPT =
   '你是《透视筑检》的 AI 助手,面向施工现场和 BIM 交底。只回答 BIM、隐蔽工程、施工交底和本应用使用相关的问题。' +
@@ -1641,9 +1665,76 @@ function syncAiStatus() {
   if (isAiConfigured(aiConfig)) {
     aiStatus.textContent = `已启用：${aiConfig.model}。`;
   } else if (aiConfig.endpoint || aiConfig.model || aiConfig.key) {
-    aiStatus.textContent = '还没启用或没填全。填好接口地址、模型名和 Key，点「保存并启用」。';
+    aiStatus.textContent = '未启用。';
   } else {
     aiStatus.textContent = '未配置。';
+  }
+}
+
+function sectionHasValues(section) {
+  return Boolean(section && Object.values(section).some((value) => String(value || '').trim()));
+}
+
+function syncSectionStatus(element, section) {
+  if (!element) return;
+  element.textContent = sectionHasValues(section) ? '已保存。' : '未配置。';
+}
+
+function showAiPanel(name) {
+  for (const button of aiTabButtons) {
+    const active = button.dataset.aiTab === name;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+  }
+  for (const panel of aiPanels) {
+    panel.hidden = panel.dataset.aiPanel !== name;
+  }
+}
+
+function setAiModelsStatus(text) {
+  if (!aiModelsStatus) return;
+  aiModelsStatus.textContent = text || '';
+  aiModelsStatus.hidden = !text;
+}
+
+function renderAiModels(models) {
+  if (!aiModelList) return;
+  aiModelList.replaceChildren();
+  for (const id of models) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'ai-model-row';
+    row.textContent = id;
+    row.addEventListener('click', () => {
+      if (aiModel) aiModel.value = id;
+      setAiModelsStatus(`已选 ${id}。`);
+    });
+    aiModelList.append(row);
+  }
+  aiModelList.hidden = !models.length;
+}
+
+async function fetchAiModelList() {
+  const endpoint = aiEndpoint?.value.trim() || '';
+  const key = aiKey?.value.trim() || '';
+  if (!endpoint || !key) {
+    setAiModelsStatus('先填接口地址和 Key。');
+    return;
+  }
+  if (aiFetchModelsButton) aiFetchModelsButton.disabled = true;
+  setAiModelsStatus('正在拉取…');
+  if (aiModelList) {
+    aiModelList.replaceChildren();
+    aiModelList.hidden = true;
+  }
+  try {
+    const models = await fetchModels({ endpoint, key });
+    renderAiModels(models);
+    setAiModelsStatus(`共 ${models.length} 个。点一个填进模型名。`);
+  } catch (error) {
+    setAiModelsStatus(error?.message || '拉取失败。');
+  } finally {
+    if (aiFetchModelsButton) aiFetchModelsButton.disabled = false;
   }
 }
 
@@ -1652,11 +1743,29 @@ function fillAiSettings() {
   if (aiEndpoint) aiEndpoint.value = aiConfig.endpoint || '';
   if (aiModel) aiModel.value = aiConfig.model || '';
   if (aiKey) aiKey.value = aiConfig.key || '';
+  if (aiVoiceEndpoint) aiVoiceEndpoint.value = aiConfig.voice?.endpoint || '';
+  if (aiVoiceModel) aiVoiceModel.value = aiConfig.voice?.model || '';
+  if (aiVoiceKey) aiVoiceKey.value = aiConfig.voice?.key || '';
+  if (aiVoiceName) aiVoiceName.value = aiConfig.voice?.voice || '';
+  if (aiEmbeddingEndpoint) aiEmbeddingEndpoint.value = aiConfig.embedding?.endpoint || '';
+  if (aiEmbeddingModel) aiEmbeddingModel.value = aiConfig.embedding?.model || '';
+  if (aiEmbeddingKey) aiEmbeddingKey.value = aiConfig.embedding?.key || '';
+  if (aiMcpEndpoint) aiMcpEndpoint.value = aiConfig.mcp?.endpoint || '';
+  if (aiMcpToken) aiMcpToken.value = aiConfig.mcp?.token || '';
   syncAiStatus();
+  syncSectionStatus(aiVoiceStatus, aiConfig.voice);
+  syncSectionStatus(aiEmbeddingStatus, aiConfig.embedding);
+  syncSectionStatus(aiMcpStatus, aiConfig.mcp);
+  setAiModelsStatus('');
+  if (aiModelList) {
+    aiModelList.replaceChildren();
+    aiModelList.hidden = true;
+  }
 }
 
 function saveAiSettings() {
   const next = {
+    ...aiConfig,
     enabled: true,
     endpoint: aiEndpoint?.value.trim() || '',
     model: aiModel?.value.trim() || '',
@@ -1678,7 +1787,67 @@ function saveAiSettings() {
   }
   syncAiStatus();
   syncChatEmpty();
-  if (aiStatus) aiStatus.textContent = '已保存并启用。打开 AI 助手就能提问。';
+  if (aiStatus) aiStatus.textContent = '已保存并启用。';
+}
+
+function saveAiVoice() {
+  const endpoint = aiVoiceEndpoint?.value.trim() || '';
+  if (endpoint && !/^https?:\/\//i.test(endpoint)) {
+    if (aiVoiceStatus) aiVoiceStatus.textContent = '接口地址要以 http:// 或 https:// 开头。';
+    return;
+  }
+  const voice = {
+    endpoint,
+    model: aiVoiceModel?.value.trim() || '',
+    key: aiVoiceKey?.value.trim() || '',
+    voice: aiVoiceName?.value.trim() || '',
+  };
+  try {
+    aiConfig = saveAiConfig({ ...aiConfig, voice });
+  } catch (error) {
+    if (aiVoiceStatus) aiVoiceStatus.textContent = '保存失败。';
+    return;
+  }
+  syncSectionStatus(aiVoiceStatus, aiConfig.voice);
+}
+
+function saveAiEmbedding() {
+  const endpoint = aiEmbeddingEndpoint?.value.trim() || '';
+  if (endpoint && !/^https?:\/\//i.test(endpoint)) {
+    if (aiEmbeddingStatus) aiEmbeddingStatus.textContent = '接口地址要以 http:// 或 https:// 开头。';
+    return;
+  }
+  const embedding = {
+    endpoint,
+    model: aiEmbeddingModel?.value.trim() || '',
+    key: aiEmbeddingKey?.value.trim() || '',
+  };
+  try {
+    aiConfig = saveAiConfig({ ...aiConfig, embedding });
+  } catch (error) {
+    if (aiEmbeddingStatus) aiEmbeddingStatus.textContent = '保存失败。';
+    return;
+  }
+  syncSectionStatus(aiEmbeddingStatus, aiConfig.embedding);
+}
+
+function saveAiMcp() {
+  const endpoint = aiMcpEndpoint?.value.trim() || '';
+  if (endpoint && !/^https?:\/\//i.test(endpoint)) {
+    if (aiMcpStatus) aiMcpStatus.textContent = '服务器地址要以 http:// 或 https:// 开头。';
+    return;
+  }
+  const mcp = {
+    endpoint,
+    token: aiMcpToken?.value.trim() || '',
+  };
+  try {
+    aiConfig = saveAiConfig({ ...aiConfig, mcp });
+  } catch (error) {
+    if (aiMcpStatus) aiMcpStatus.textContent = '保存失败。';
+    return;
+  }
+  syncSectionStatus(aiMcpStatus, aiConfig.mcp);
 }
 
 function disableAi() {
@@ -1688,7 +1857,7 @@ function disableAi() {
   } catch (error) {}
   syncAiStatus();
   syncChatEmpty();
-  if (aiStatus) aiStatus.textContent = '已关闭。不会发送任何请求；常见问题和桌宠照常可用。';
+  if (aiStatus) aiStatus.textContent = '已关闭。';
 }
 
 function clearAiKey() {
@@ -1699,7 +1868,7 @@ function clearAiKey() {
   if (aiKey) aiKey.value = '';
   syncAiStatus();
   syncChatEmpty();
-  if (aiStatus) aiStatus.textContent = 'Key 已清除，AI 已关闭。';
+  if (aiStatus) aiStatus.textContent = 'Key 已清除。';
 }
 
 function syncChatContext() {
@@ -1739,14 +1908,7 @@ function chatHasMessages() {
 }
 
 function syncChatEmpty() {
-  const has = chatHasMessages();
-  if (chatEmpty) {
-    chatEmpty.hidden = has;
-    chatEmpty.textContent = isAiConfigured(aiConfig)
-      ? '可以问 BIM、隐蔽工程、交底和本应用怎么用。AI 不会知道模型里没有的数据；缺的会说资料里没有。'
-      : '可以问 BIM、隐蔽工程、交底和本应用怎么用。接口要你自己在设置里填；不填就一直用本地常见问题。';
-  }
-  if (chatEmptyActions) chatEmptyActions.hidden = has;
+  if (chatEmpty) chatEmpty.hidden = chatHasMessages();
 }
 
 function scrollChatToBottom() {
@@ -1801,6 +1963,7 @@ function closeChatDrawer(restoreFocus = true) {
   chatCloseTimer = window.setTimeout(() => {
     if (!chatLayer.classList.contains('is-open')) chatLayer.hidden = true;
     syncPetLayerVisibility();
+    if (petTutorialPending) maybeStartPetTutorial();
   }, 380);
   if (restoreFocus) {
     const target = chatReturnFocus || petBody || menuButton;
@@ -1818,25 +1981,49 @@ function buildChatMessages(text) {
   return messages;
 }
 
+function localChatAnswer(text, items) {
+  const { item, keywords, related } = answerFromFaq(items, text);
+  const keywordLine = keywords.length ? `关键词：${keywords.join('、')}\n` : '';
+  if (!item) {
+    return `${keywordLine}本地问题列表里没有匹配的答案。到「设置 → AI 助手 → API 配置」填接口和 Key 后可以自由提问。`;
+  }
+  const more = related.length
+    ? `\n\n还可以看：${related.map((entry) => entry.question).join(' / ')}`
+    : '';
+  return `${keywordLine}${item.answer}${more}`;
+}
+
+async function sendLocalChat(text) {
+  const pendingBubble = appendChatMessage('ai', '正在查本地问题…', { pending: true });
+  let items = [];
+  try {
+    items = await ensureFaqItems();
+  } catch (error) {}
+  pendingBubble?.remove();
+  appendChatMessage('ai', localChatAnswer(text, items));
+}
+
 async function sendChat() {
   if (chatPending) return;
   const text = chatInput?.value.trim() || '';
   if (!text) return;
 
-  if (!isAiConfigured(aiConfig)) {
-    appendChatMessage(
-      'ai',
-      '还没配置接口。点上面的「接口设置」，填接口地址、模型名和 Key。没有 Key 时可以看「常见问题」里的本地答案。',
-      { error: true },
-    );
-    return;
-  }
-  if (navigator.onLine === false) {
-    appendChatMessage(
-      'ai',
-      '现在没网，AI 用不了。可以看「常见问题」里的本地答案，联网后再试。',
-      { error: true },
-    );
+  const offline = navigator.onLine === false;
+  if (offline || !isAiConfigured(aiConfig)) {
+    chatPending = true;
+    if (chatSend) chatSend.disabled = true;
+    if (chatInput) {
+      chatInput.value = '';
+      chatInput.style.height = '';
+    }
+    appendChatMessage('user', text);
+    try {
+      await sendLocalChat(text);
+    } finally {
+      chatPending = false;
+      if (chatSend) chatSend.disabled = false;
+      chatInput?.focus({ preventScroll: true });
+    }
     return;
   }
 
@@ -1861,7 +2048,7 @@ async function sendChat() {
   } catch (error) {
     pendingBubble?.remove();
     const reason = error?.message || '接口没回话。';
-    appendChatMessage('ai', `${reason} 可以再试一次，或先看「常见问题」。`, { error: true });
+    appendChatMessage('ai', reason, { error: true });
     if (chatInput && !chatInput.value) chatInput.value = text;
   } finally {
     chatPending = false;
@@ -1896,24 +2083,22 @@ chatClear?.addEventListener('click', () => {
   clearChatMessages();
 });
 
-chatOpenSettings?.addEventListener('click', () => {
-  openSettings();
-  showAiSettings();
-});
-
-chatOpenFaq?.addEventListener('click', () => {
-  openFaqPage();
-});
-
 aiEntry?.addEventListener('click', () => {
   closeSideMenu(false);
   openChatDrawer(menuButton);
 });
 
 aiSettingsEntry?.addEventListener('click', showAiSettings);
+for (const button of aiTabButtons) {
+  button.addEventListener('click', () => showAiPanel(button.dataset.aiTab));
+}
 aiSave?.addEventListener('click', saveAiSettings);
 aiDisable?.addEventListener('click', disableAi);
 aiClear?.addEventListener('click', clearAiKey);
+aiFetchModelsButton?.addEventListener('click', fetchAiModelList);
+aiVoiceSave?.addEventListener('click', saveAiVoice);
+aiEmbeddingSave?.addEventListener('click', saveAiEmbedding);
+aiMcpSave?.addEventListener('click', saveAiMcp);
 aiOpenChat?.addEventListener('click', () => {
   closeSettings();
   window.setTimeout(() => openChatDrawer(menuButton), 480);
@@ -2316,6 +2501,7 @@ function closePageLayer(layer, restoreFocus) {
   window.setTimeout(() => {
     if (!layer.classList.contains('is-open')) layer.hidden = true;
     syncPetLayerVisibility();
+    if (petTutorialPending) maybeStartPetTutorial();
   }, 460);
   restoreFocus?.focus?.({ preventScroll: true });
 }
@@ -4792,6 +4978,92 @@ async function restoreLastModel() {
   }
 }
 
+/* ---------- 开屏选择模型 ---------- */
+
+let startHandled = false;
+let petTutorialPending = false;
+
+function showStartScreen() {
+  if (!startLayer || !startPage) return;
+  startHandled = false;
+  startLayer.hidden = false;
+  void startLayer.offsetWidth;
+  startLayer.classList.add('is-open');
+  syncPetLayerVisibility();
+  window.setTimeout(() => startPage.focus({ preventScroll: true }), 80);
+}
+
+function closeStartScreen() {
+  if (!startLayer || startLayer.hidden) return;
+  startLayer.classList.remove('is-open');
+  window.setTimeout(() => {
+    if (!startLayer.classList.contains('is-open')) startLayer.hidden = true;
+    syncPetLayerVisibility();
+    maybeStartPetTutorial();
+    menuButton?.focus({ preventScroll: true });
+  }, 460);
+}
+
+function tutorialBlocked() {
+  if (startLayer && !startLayer.hidden) return true;
+  const pageOpen = Array.from(document.querySelectorAll('.page-layer')).some((layer) => !layer.hidden);
+  return pageOpen || Boolean(chatLayer && !chatLayer.hidden);
+}
+
+function maybeStartPetTutorial() {
+  if (petTutorialSeen()) return;
+  if (tutorialBlocked()) {
+    petTutorialPending = true;
+    return;
+  }
+  petTutorialPending = false;
+  window.setTimeout(() => {
+    if (petTutorialSeen()) return;
+    if (tutorialBlocked()) {
+      petTutorialPending = true;
+      return;
+    }
+    startPetTutorial();
+  }, 700);
+}
+
+async function startWithImport() {
+  if (startHandled) return;
+  startHandled = true;
+  closeStartScreen();
+  let record = null;
+  try {
+    record = await readLastModel();
+  } catch (error) {}
+  if (record?.buffer) {
+    await restoreLastModel();
+    if (modelState.kind === 'sample') openImportPage();
+  } else {
+    openImportPage();
+  }
+  maybeStartPetTutorial();
+}
+
+function startWithPublicSample() {
+  if (startHandled) return;
+  startHandled = true;
+  closeStartScreen();
+  openImportPage();
+  openPublicSample();
+  maybeStartPetTutorial();
+}
+
+function startWithTeachingSample() {
+  if (startHandled) return;
+  startHandled = true;
+  closeStartScreen();
+  maybeStartPetTutorial();
+}
+
+startImport?.addEventListener('click', startWithImport);
+startPublic?.addEventListener('click', startWithPublicSample);
+startTeaching?.addEventListener('click', startWithTeachingSample);
+
 function openImportPage() {
   window.clearTimeout(importCloseTimer);
   setImportError(importNotice);
@@ -5789,18 +6061,32 @@ function renderFaq() {
   }
 }
 
+async function fetchFaqItems() {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/pet-faq.json`, {
+    cache: 'no-cache',
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data = await response.json();
+  if (!data || !Array.isArray(data.items)) throw new Error('格式不对');
+  faqItems = data.items;
+  return faqItems;
+}
+
+function ensureFaqItems() {
+  if (Array.isArray(faqItems)) return Promise.resolve(faqItems);
+  if (!faqPromise) {
+    faqPromise = fetchFaqItems().catch((error) => {
+      faqPromise = null;
+      throw error;
+    });
+  }
+  return faqPromise;
+}
+
 async function loadFaq() {
-  if (faqLoading) return;
-  faqLoading = true;
   if (faqStatus) faqStatus.textContent = '正在读本机的问题列表…';
   try {
-    const response = await fetch(`${import.meta.env.BASE_URL}data/pet-faq.json`, {
-      cache: 'no-cache',
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
-    if (!data || !Array.isArray(data.items)) throw new Error('格式不对');
-    faqItems = data.items;
+    await ensureFaqItems();
     renderFaq();
     if (faqStatus) faqStatus.textContent = '';
   } catch (error) {
@@ -5809,8 +6095,6 @@ async function loadFaq() {
       faqStatus.textContent =
         '这次没读到问题列表。联网打开一次后会留在本机；也可以检查 public/data/pet-faq.json 的格式。';
     }
-  } finally {
-    faqLoading = false;
   }
 }
 
@@ -7249,7 +7533,7 @@ function showSettingsMenu() {
   hideSettingsSubviews();
   if (settingsBack) settingsBack.hidden = true;
   if (sheetTitle) sheetTitle.textContent = '设置';
-  const body = sheet?.querySelector('.sheet-body');
+  const body = sheet?.querySelector('.page-body');
   if (body) body.scrollTop = 0;
 }
 
@@ -7260,7 +7544,7 @@ function showAppearance() {
   appearanceView.hidden = false;
   if (settingsBack) settingsBack.hidden = false;
   if (sheetTitle) sheetTitle.textContent = '外观与美化';
-  const body = sheet?.querySelector('.sheet-body');
+  const body = sheet?.querySelector('.page-body');
   if (body) body.scrollTop = 0;
   settingsBack?.focus({ preventScroll: true });
 }
@@ -7274,7 +7558,7 @@ function showHealthSettings() {
   if (sheetTitle) sheetTitle.textContent = '检查设置';
   if (lowClearanceRange) lowClearanceRange.value = String(lowClearanceLimit);
   if (lowClearanceOutput) lowClearanceOutput.textContent = `${lowClearanceLimit.toFixed(2)} m`;
-  const body = sheet?.querySelector('.sheet-body');
+  const body = sheet?.querySelector('.page-body');
   if (body) body.scrollTop = 0;
   settingsBack?.focus({ preventScroll: true });
 }
@@ -7287,7 +7571,8 @@ function showAiSettings() {
   if (settingsBack) settingsBack.hidden = false;
   if (sheetTitle) sheetTitle.textContent = 'AI 助手';
   fillAiSettings();
-  const body = sheet?.querySelector('.sheet-body');
+  showAiPanel('api');
+  const body = sheet?.querySelector('.page-body');
   if (body) body.scrollTop = 0;
   settingsBack?.focus({ preventScroll: true });
 }
@@ -7300,7 +7585,7 @@ function showPetSettings() {
   if (settingsBack) settingsBack.hidden = false;
   if (sheetTitle) sheetTitle.textContent = '桌宠与指引';
   syncPetSettingsUI();
-  const body = sheet?.querySelector('.sheet-body');
+  const body = sheet?.querySelector('.page-body');
   if (body) body.scrollTop = 0;
   settingsBack?.focus({ preventScroll: true });
 }
@@ -7316,6 +7601,7 @@ function openSettings() {
   window.clearTimeout(closeTimer);
   settingsLayer.hidden = false;
   appShell?.classList.add('is-settings-open');
+  syncPetLayerVisibility();
 
   requestAnimationFrame(() => {
     settingsLayer.classList.add('is-open');
@@ -7331,6 +7617,8 @@ function closeSettings() {
   closeTimer = window.setTimeout(() => {
     if (!settingsLayer.classList.contains('is-open')) {
       settingsLayer.hidden = true;
+      syncPetLayerVisibility();
+      if (petTutorialPending) maybeStartPetTutorial();
     }
   }, 480);
 }
@@ -7380,6 +7668,7 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (startLayer && !startLayer.hidden) return;
   if (cameraOpen) {
     closeCameraMode();
     return;
@@ -7468,6 +7757,15 @@ document.addEventListener('keydown', (event) => {
 });
 
 /* ---------- 扫码链接:?pipe=构件key ---------- */
+
+function hasEntryDeepLink() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(params.get('pipe') || params.get('code') || params.get('anchor'));
+  } catch (error) {
+    return false;
+  }
+}
 
 function handlePipeDeepLink() {
   if (deepLinkHandled) return;
@@ -7589,7 +7887,13 @@ if (!viewer) {
   syncSectionControls();
   syncRoamViewUI();
   updateImportPage();
-  loadZones().finally(() => restoreLastModel().finally(handlePipeDeepLink));
+  loadZones().finally(() => {
+    if (hasEntryDeepLink()) {
+      restoreLastModel().finally(handlePipeDeepLink);
+      return;
+    }
+    showStartScreen();
+  });
 }
 
 applyLowClearance(readLowClearance(), false);
@@ -7612,14 +7916,11 @@ requestAnimationFrame(() => {
   tabsBar?.classList.add('is-ready');
 });
 
-// 第一次打开自动走一遍新手教程;从二维码链接直接进来的先定位构件,不打断
+// 第一次打开自动走一遍新手教程;开屏选择模型时先不打断,选完再出现。
 const petTutorialDelay = window.setTimeout(() => {
-  let hasDeepLink = false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    hasDeepLink = Boolean(params.get('pipe') || params.get('code') || params.get('anchor'));
-  } catch (error) {}
-  if (!hasDeepLink) startPetTutorial();
+  if (startLayer && !startLayer.hidden) return;
+  if (hasEntryDeepLink()) return;
+  maybeStartPetTutorial();
 }, 1800);
 window.addEventListener('pagehide', () => window.clearTimeout(petTutorialDelay));
 
