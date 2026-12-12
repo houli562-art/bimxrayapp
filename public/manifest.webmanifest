@@ -1,0 +1,26 @@
+{
+  "name": "透视筑检 · 隐蔽工程透视",
+  "short_name": "透视筑检",
+  "description": "BIM 隐蔽工程透视与现场交底工具。模型和记录只在本机，不上传。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#EEF1F3",
+  "theme_color": "#EEF1F3",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

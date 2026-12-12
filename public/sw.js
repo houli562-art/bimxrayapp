@@ -1,0 +1,113 @@
+/**
+ * 离线缓存:第一次联网打开后,把页面、脚本、样式、字体和教学样板数据留在本机。
+ * 更新时让用户点一次「刷新」,避免一直用旧版。
+ */
+
+const CACHE = 'bimxray-shell-2026-12-13';
+const scope = self.registration.scope;
+const core = [
+  scope,
+  new URL('index.html', scope).href,
+  new URL('manifest.webmanifest', scope).href,
+  new URL('icon.svg', scope).href,
+  new URL('data/zones.json', scope).href,
+  new URL('fonts/chiron/chiron.css', scope).href,
+  new URL('fonts/chiron/chiron.woff2', scope).href,
+  new URL('fonts/trw/trw.css', scope).href,
+  new URL('fonts/trw/trw-ud-mincho.woff2', scope).href,
+];
+
+async function cacheIndexAssets(cache) {
+  // index.html 里带哈希的 JS / CSS 名字每次构建都会变,安装时跟着页面抓一遍
+  try {
+    const response = await fetch(new URL('index.html', scope).href, { cache: 'reload' });
+    if (!response.ok) return;
+    const html = await response.text();
+    const urls = new Set();
+    const pattern = /(?:src|href)="([^"]+)"/g;
+    let match = pattern.exec(html);
+    while (match) {
+      try {
+        const url = new URL(match[1], scope);
+        if (url.origin === self.location.origin) urls.add(url.href);
+      } catch (error) {}
+      match = pattern.exec(html);
+    }
+    await Promise.all(
+      Array.from(urls).map((url) => cache.add(url).catch(() => {})),
+    );
+  } catch (error) {}
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(core.map((url) => cache.add(url).catch(() => {})));
+    await cacheIndexAssets(cache);
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+function putInCache(request, response) {
+  if (!response || !response.ok) return;
+  caches.open(CACHE).then((cache) => cache.put(request, response)).catch(() => {});
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  if (request.cache === 'no-store') return;
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch (error) {
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+
+  // 页面本身走网络优先:在线时能拿到新版本,离线时退回缓存
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        putInCache(request, response.clone());
+        return response;
+      } catch (error) {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        const shell = await caches.match(new URL('index.html', scope).href);
+        if (shell) return shell;
+        return new Response('离线了，没有找到缓存页面。', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+    })());
+    return;
+  }
+
+  // 同一网站的脚本、样式、字体、数据:缓存优先,没缓存再联网并补进缓存
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
+      putInCache(request, response.clone());
+      return response;
+    } catch (error) {
+      return new Response('', { status: 504, statusText: 'Offline' });
+    }
+  })());
+});

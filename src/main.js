@@ -4651,6 +4651,59 @@ function handlePipeDeepLink() {
   openBriefingPage();
 }
 
+/* ---------- 离线缓存 ---------- */
+
+const updateBanner = document.querySelector('#update-banner');
+const updateReload = document.querySelector('#update-reload');
+const updateLater = document.querySelector('#update-later');
+let updateReloading = false;
+
+function hideUpdateBanner() {
+  if (updateBanner) updateBanner.hidden = true;
+}
+
+async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const base = import.meta.env.BASE_URL;
+  try {
+    const registration = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+    const showUpdate = () => {
+      // 第一次安装时页面还没有被旧缓存接管,不弹更新
+      if (updateBanner && navigator.serviceWorker.controller) updateBanner.hidden = false;
+    };
+    if (registration.waiting) showUpdate();
+    registration.addEventListener('updatefound', () => {
+      const worker = registration.installing;
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed') showUpdate();
+      });
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      hideUpdateBanner();
+      if (updateReloading) window.location.reload();
+    });
+  } catch (error) {
+    console.warn('[offline] 离线缓存没有开启', error);
+  }
+}
+
+updateLater?.addEventListener('click', hideUpdateBanner);
+updateReload?.addEventListener('click', async () => {
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (registration?.waiting) {
+      updateReloading = true;
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      window.setTimeout(() => window.location.reload(), 600);
+      return;
+    }
+  } catch (error) {}
+  window.location.reload();
+});
+
+if (import.meta.env.PROD) registerServiceWorker();
+
 /* ---------- 启动 ---------- */
 
 if (appVersion) appVersion.textContent = APP_VERSION;
