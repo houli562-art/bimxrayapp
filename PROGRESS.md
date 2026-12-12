@@ -129,4 +129,4 @@
 - 底栏「扫码」「拍照」现在有反应:扫码打开扫码页,拍照打开透视相机;从底栏进的相机关闭后回模型,不再跳回 AR 页。
 - 侧边面板按《界面修改清单》第三包第 3 条重新分组:模型(模型文件、精细等级、模型体检)、记录(交底记录、问题清单、交底二维码)、辅助(AR 透视、桌宠指引、常见问题);底栏的扫码、拍照不在菜单里重复,新增「交底记录」入口。
 - 桌宠按 clawd-on-desk 只借鉴交互:可拖动并记住位置、双击贴边、45 秒闲置睡觉、点醒、答对/报警/思考动画;没有拷它的代码或美术。
-- 形象换成项目自己画的橙色像素螃蟹 `public/pet/pet.svg`:两只大钳、四个短腿、会眨眼;不是 clawd 原图,没有使用它的色板或轮廓。clawd-on-desk 的代码是 AGPL-3.0,`assets/LICENSE` 对美术写的是 All Rights Reserved 并注明 Clawd 角色归 Anthropic,所以没有拷。说明更新到 `docs/桌宠参考.md`、`public/pet/README.md` 和 README。Service Worker 缓存版本升到 `bimxray-shell-2026-12-16`,并把 `pet/pet.svg` 加进预缓存,手机不会继续显示旧的灰圆。
+- 形象换成项目自己画的橙色像素螃蟹 `public/pet/pet.svg`:两只大钳、六条短腿、会眨眼;不是 clawd 原图,没有使用它的色板或轮廓。clawd-on-desk 的代码是 AGPL-3.0,`assets/LICENSE` 对美术写的是 All Rights Reserved 并注明 Clawd 角色归 Anthropic,所以没有拷。说明更新到 `docs/桌宠参考.md`、`public/pet/README.md` 和 README。Service Worker 缓存版本升到 `bimxray-shell-2026-12-16`,并把 `pet/pet.svg` 加进预缓存,手机不会继续显示旧的灰圆。
