@@ -1009,7 +1009,7 @@ costExport?.addEventListener('click', exportCostPdf);
 costDelayDays?.addEventListener('input', renderCostPage);
 costDailyLoss?.addEventListener('input', renderCostPage);
 
-/* ---------- 桌宠:占位形象、开关、一句话气泡 ---------- */
+/* ---------- 桌宠:原创像素螃蟹、开关、一句话气泡 ---------- */
 
 const PET_STORAGE_KEY = 'bimxray-pet';
 const PET_TUTORIAL_KEY = 'bimxray-pet-tutorial';
@@ -1043,7 +1043,7 @@ let petHealthKey = '';
 let petLayerVisible = true;
 
 // 桌宠交互按 clawd-on-desk 的思路做:可拖动、双击贴边、闲置会睡、有状态动画。
-// 只借鉴交互,没有拷贝它的 AGPL 代码或美术。
+// 只借鉴交互,没有拷贝它的 AGPL 代码;美术也另写 All Rights Reserved,没有使用。
 const PET_POSITION_KEY = 'bimxray-pet-position';
 const PET_SIZE = 56;
 const PET_SLEEP_DELAY = 45000;
