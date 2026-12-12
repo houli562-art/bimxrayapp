@@ -236,18 +236,23 @@ button {
   right: calc(var(--safe-right) + 12px);
   bottom: calc(var(--safe-bottom) + 78px);
   z-index: 34;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  width: 56px;
+  height: 56px;
   pointer-events: none;
   transition:
     bottom 260ms var(--motion-spring),
-    opacity 200ms ease;
+    opacity 200ms ease,
+    transform 320ms var(--motion-spring);
 }
 
 .pet[hidden] {
   display: none;
+}
+
+/* 拖动过就按用户放的位置来,不再跟默认的右下角 */
+.pet.is-placed {
+  right: auto;
+  bottom: auto;
 }
 
 /* 面板或整页打开时先让开,免得盖住按钮;体检页例外,播报要看得见 */
@@ -262,7 +267,6 @@ button {
   top: calc(var(--safe-top) + 70px);
   right: calc(var(--safe-right) + 12px);
   bottom: auto;
-  flex-direction: column-reverse;
 }
 
 /* 信息卡打开时把桌宠抬到卡片上方,避免被盖住 */
@@ -274,10 +278,28 @@ button {
   top: calc(var(--safe-top) + 78px);
   right: calc(var(--safe-right) + 16px);
   bottom: auto;
-  flex-direction: column-reverse;
+}
+
+.pet.is-dragging {
+  z-index: 36;
+  transition: opacity 200ms ease;
+}
+
+/* 双击贴边:只留一小条,点一下回来 */
+.pet.is-edge {
+  transform: translateX(calc(100% - 18px));
+}
+
+.pet.is-edge.is-left {
+  transform: translateX(calc(-100% + 18px));
+}
+
+.pet.is-edge .pet-bubble {
+  display: none;
 }
 
 .pet-body {
+  display: block;
   width: 56px;
   height: 56px;
   padding: 0;
@@ -286,6 +308,7 @@ button {
   background: none;
   pointer-events: auto;
   cursor: pointer;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -313,14 +336,102 @@ button {
   }
 }
 
+/* 睡着了:慢呼吸,身体轻轻歪一下 */
+.pet.is-sleeping .pet-image {
+  animation: pet-sleep 4.8s ease-in-out infinite;
+}
+
+@keyframes pet-sleep {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(-7deg) scale(0.96);
+  }
+}
+
+/* 说对了、体检完:弹一下 */
+.pet.is-happy .pet-image {
+  animation: pet-happy 760ms var(--motion-spring);
+}
+
+@keyframes pet-happy {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-10px) scale(1.06);
+  }
+  62% {
+    transform: translateY(2px) scale(0.97);
+  }
+}
+
+/* 低净高提醒:左右晃一下,报警色只用在报警上 */
+.pet.is-alert .pet-image {
+  animation: pet-alert 900ms ease;
+}
+
+.pet.is-alert .pet-body {
+  box-shadow: 0 0 0 3px var(--accent-alarm);
+}
+
+@keyframes pet-alert {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  18%,
+  54% {
+    transform: translateX(-5px);
+  }
+  36%,
+  72% {
+    transform: translateX(5px);
+  }
+}
+
+.pet.is-thinking .pet-image {
+  animation: pet-think 1.2s ease-in-out infinite;
+}
+
+@keyframes pet-think {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.94);
+    opacity: 0.78;
+  }
+}
+
+/* 拖动时不播待机动画,跟手更直接 */
+.pet.is-dragging .pet-image {
+  animation: none;
+  transform: scale(1.05);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pet-image {
+  .pet-image,
+  .pet.is-sleeping .pet-image,
+  .pet.is-happy .pet-image,
+  .pet.is-alert .pet-image,
+  .pet.is-thinking .pet-image {
     animation: none;
   }
 }
 
 .pet-bubble {
-  max-width: 210px;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 1;
+  width: max-content;
+  max-width: min(210px, calc(100vw - 48px));
   padding: 9px 12px;
   border-radius: var(--radius-panel);
   color: var(--text-primary);
@@ -328,6 +439,19 @@ button {
   line-height: 1.55;
   text-align: left;
   pointer-events: auto;
+}
+
+/* 贴在屏幕左边时气泡靠左;靠近顶部时气泡翻到下面,不跑出画面 */
+.pet.is-left .pet-bubble {
+  left: 0;
+  right: auto;
+}
+
+.pet.is-flip .pet-bubble,
+.pet.is-over-page .pet-bubble,
+.app.is-roaming .pet .pet-bubble {
+  top: calc(100% + 8px);
+  bottom: auto;
 }
 
 .pet-bubble[hidden] {
@@ -1201,6 +1325,10 @@ button {
 
 .side-menu-group {
   margin-top: 4px;
+}
+
+.side-menu-group + .side-menu-group {
+  margin-top: 14px;
 }
 
 .side-menu-group-title {

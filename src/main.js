@@ -198,7 +198,9 @@ const qrStatus = document.querySelector('#qr-status');
 const scanLayer = document.querySelector('#scan-layer');
 const scanPage = scanLayer?.querySelector('.page');
 const scanBack = document.querySelector('#scan-back');
+// 扫码入口只在底栏,侧边面板不重复;保留空引用给旧流程兜底
 const scanEntry = document.querySelector('#scan-entry');
+const recordsEntry = document.querySelector('#records-entry');
 const scanVideo = document.querySelector('#scan-video');
 const scanStatus = document.querySelector('#scan-status');
 const scanRetry = document.querySelector('#scan-retry');
@@ -365,6 +367,8 @@ let cameraOrientationHandler = null;
 let cameraSensorTimer = 0;
 let cameraSensorDelta = { yaw: 0, pitch: 0 };
 let cameraReturnPending = false;
+// 从 AR 页进来关闭后回 AR 页;从底栏「拍照」进来关闭后回模型
+let cameraReturnTarget = 'ar';
 
 const xrLayer = document.querySelector('#xr-layer');
 const xrStatus = document.querySelector('#xr-status');
@@ -489,8 +493,8 @@ let selectedPipeDetail = null;
 const MODE_ACTIONS = {
   透视: '拖动旋转 · 点管线看信息',
   漫游: '摇杆走动 · 拖动转头',
-  扫码: '扫码还没开放',
-  拍照: '拍照还没开放',
+  扫码: '扫描交底码或定位点',
+  拍照: '打开透视相机',
 };
 
 // 当前显示的是哪一份模型。教学样板 / 公开样板 / 本机导入,界面文案跟着换。
@@ -1016,7 +1020,8 @@ const PET_TIPS = [
   '点顶栏的眼睛按钮，墙和地板会变透明。',
   '点一根管线，可以看类型、管径和标高。',
   '底部「漫游」能走进模型里看。',
-  '侧边面板里有扫码定位和模型体检。',
+  '底栏的「扫码」和「拍照」都能直接打开。',
+  '拖我可以换个位置；双击我，贴到屏幕边休息。',
 ];
 const PET_TUTORIAL_STEPS = [
   '先用一根手指转动、两根手指缩放，看看这个房间。',
@@ -1036,6 +1041,187 @@ let petRoamTimer = 0;
 let petRoamKey = '';
 let petHealthKey = '';
 let petLayerVisible = true;
+
+// 桌宠交互按 clawd-on-desk 的思路做:可拖动、双击贴边、闲置会睡、有状态动画。
+// 只借鉴交互,没有拷贝它的 AGPL 代码或美术。
+const PET_POSITION_KEY = 'bimxray-pet-position';
+const PET_SIZE = 56;
+const PET_SLEEP_DELAY = 45000;
+let petSleepTimer = 0;
+let petReactionTimer = 0;
+let petLastTapAt = 0;
+let petEdge = false;
+let petDrag = null;
+let petSuppressClick = false;
+
+function readPetPosition() {
+  try {
+    const raw = localStorage.getItem(PET_POSITION_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return null;
+    return { x: data.x, y: data.y };
+  } catch (error) {
+    return null;
+  }
+}
+
+function persistPetPosition(position) {
+  try {
+    if (position) localStorage.setItem(PET_POSITION_KEY, JSON.stringify(position));
+  } catch (error) {}
+}
+
+function petPlacementClasses() {
+  if (!pet || !appShell) return;
+  const rect = appShell.getBoundingClientRect();
+  const center = pet.offsetLeft + PET_SIZE / 2;
+  pet.classList.toggle('is-left', center < rect.width / 2);
+  pet.classList.toggle('is-right', center >= rect.width / 2);
+  pet.classList.toggle('is-flip', pet.offsetTop < 120);
+}
+
+function setPetPosition(x, y, { persist = true } = {}) {
+  if (!pet || !appShell) return null;
+  const rect = appShell.getBoundingClientRect();
+  const maxX = Math.max(8, rect.width - PET_SIZE - 8);
+  const maxY = Math.max(8, rect.height - PET_SIZE - 8);
+  const nextX = Math.min(Math.max(8, x), maxX);
+  const nextY = Math.min(Math.max(8, y), maxY);
+  pet.classList.add('is-placed');
+  pet.style.left = `${nextX}px`;
+  pet.style.top = `${nextY}px`;
+  petPlacementClasses();
+  if (persist) persistPetPosition({ x: nextX, y: nextY });
+  return { x: nextX, y: nextY };
+}
+
+function restorePetPosition() {
+  const position = readPetPosition();
+  if (!position) return;
+  setPetPosition(position.x, position.y, { persist: false });
+}
+
+function schedulePetSleep(delay = PET_SLEEP_DELAY) {
+  window.clearTimeout(petSleepTimer);
+  petSleepTimer = 0;
+  if (!petEnabled || !pet || petTutorialActive || petDrag) return;
+  petSleepTimer = window.setTimeout(() => {
+    if (!petEnabled || !pet || petTutorialActive || petDrag) return;
+    if (petBubble && !petBubble.hidden) {
+      schedulePetSleep(15000);
+      return;
+    }
+    pet.classList.add('is-sleeping');
+  }, delay);
+}
+
+function wakePet() {
+  if (!pet) return false;
+  const wasSleeping = pet.classList.contains('is-sleeping');
+  pet.classList.remove('is-sleeping');
+  if (petEnabled) schedulePetSleep();
+  return wasSleeping;
+}
+
+function setPetEdge(on) {
+  if (!pet) return;
+  if (on) {
+    const rect = appShell?.getBoundingClientRect();
+    if (rect) {
+      const sideLeft = pet.offsetLeft + PET_SIZE / 2 < rect.width / 2;
+      setPetPosition(sideLeft ? 8 : rect.width - PET_SIZE - 8, pet.offsetTop);
+    }
+    hidePetBubble();
+    pet.classList.remove('is-sleeping');
+  }
+  petEdge = Boolean(on);
+  pet.classList.toggle('is-edge', petEdge);
+  if (!petEdge) schedulePetSleep();
+}
+
+function petReact(kind, duration = 900) {
+  if (!petEnabled || !pet || petTutorialActive) return;
+  if (!['happy', 'alert', 'thinking'].includes(kind)) return;
+  wakePet();
+  window.clearTimeout(petReactionTimer);
+  pet.classList.remove('is-happy', 'is-alert', 'is-thinking');
+  void pet.offsetWidth;
+  pet.classList.add(`is-${kind}`);
+  petReactionTimer = window.setTimeout(() => {
+    pet.classList.remove(`is-${kind}`);
+  }, duration);
+}
+
+function handlePetPointerDown(event) {
+  if (!petEnabled || !pet || !petBody) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  if (petEdge) setPetEdge(false);
+  pet.classList?.remove('is-sleeping');
+  const rect = appShell?.getBoundingClientRect();
+  const petRect = pet.getBoundingClientRect();
+  if (!rect) return;
+  const left = petRect.left - rect.left;
+  const top = petRect.top - rect.top;
+  if (!pet.classList.contains('is-placed')) {
+    pet.classList.add('is-placed');
+    pet.style.left = `${left}px`;
+    pet.style.top = `${top}px`;
+    petPlacementClasses();
+  }
+  petDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    left,
+    top,
+    moved: false,
+  };
+  pet.classList.add('is-dragging');
+  window.clearTimeout(petSleepTimer);
+  try {
+    petBody.setPointerCapture(event.pointerId);
+  } catch (error) {}
+}
+
+function handlePetPointerMove(event) {
+  if (!petDrag || event.pointerId !== petDrag.pointerId) return;
+  const dx = event.clientX - petDrag.startX;
+  const dy = event.clientY - petDrag.startY;
+  if (!petDrag.moved && Math.hypot(dx, dy) < 6) return;
+  petDrag.moved = true;
+  setPetPosition(petDrag.left + dx, petDrag.top + dy, { persist: false });
+}
+
+function handlePetPointerUp(event) {
+  if (!petDrag || event.pointerId !== petDrag.pointerId) return;
+  const moved = petDrag.moved;
+  petDrag = null;
+  pet.classList.remove('is-dragging');
+  try {
+    petBody?.releasePointerCapture(event.pointerId);
+  } catch (error) {}
+  if (moved) {
+    petSuppressClick = true;
+    window.setTimeout(() => {
+      petSuppressClick = false;
+    }, 420);
+    persistPetPosition({ x: pet.offsetLeft, y: pet.offsetTop });
+    petPlacementClasses();
+    schedulePetSleep();
+  }
+}
+
+petBody?.addEventListener('pointerdown', handlePetPointerDown);
+petBody?.addEventListener('pointermove', handlePetPointerMove);
+petBody?.addEventListener('pointerup', handlePetPointerUp);
+petBody?.addEventListener('pointercancel', handlePetPointerUp);
+
+window.addEventListener('resize', () => {
+  if (pet?.classList.contains('is-placed')) {
+    setPetPosition(pet.offsetLeft, pet.offsetTop, { persist: false });
+  }
+});
 
 function readPetEnabled() {
   try {
@@ -1072,6 +1258,7 @@ function hidePetBubble() {
   petBubbleTimer = 0;
   if (petBubble) petBubble.hidden = true;
   if (petBubbleActions) petBubbleActions.hidden = true;
+  if (petEnabled) schedulePetSleep();
 }
 
 function petSpeak(text) {
@@ -1100,6 +1287,7 @@ function petSay(text, { duration = 4800, actions = false, tutorial = false } = {
     hidePetBubble();
     return;
   }
+  wakePet();
   window.clearTimeout(petBubbleTimer);
   petBubbleText.textContent = text;
   petBubble.hidden = false;
@@ -1130,8 +1318,13 @@ function setPetEnabled(on, { persist = true, quiet = false } = {}) {
   petEntry?.setAttribute('aria-pressed', petEnabled ? 'true' : 'false');
   if (petEntryValue) petEntryValue.textContent = petEnabled ? '开' : '关';
   if (!petEnabled) {
+    window.clearTimeout(petSleepTimer);
+    petSleepTimer = 0;
+    pet?.classList.remove('is-sleeping', 'is-happy', 'is-alert', 'is-thinking');
     hidePetBubble();
     stopPetRoamWatch();
+  } else {
+    schedulePetSleep();
   }
   syncPetSettingsUI();
   if (petEnabled && !quiet) {
@@ -1179,6 +1372,7 @@ function startPetTutorial({ force = false } = {}) {
     if (!force) return;
     setPetEnabled(true, { quiet: true });
   }
+  petReact('happy');
   petTutorialActive = true;
   petTutorialIndex = 0;
   renderPetTutorialStep();
@@ -1188,6 +1382,7 @@ function finishPetTutorial() {
   petTutorialActive = false;
   markPetTutorialSeen();
   hidePetBubble();
+  schedulePetSleep();
 }
 
 function advancePetTutorial() {
@@ -1223,6 +1418,7 @@ function petExplainPipe(detail) {
   if (Number.isFinite(detail.clearance)) {
     text += `，净高 ${formatMeters(detail.clearance)}`;
   }
+  petReact('happy');
   petSay(`${text}。`, { duration: 5600 });
 }
 
@@ -1246,6 +1442,7 @@ function petReportHealth() {
   const key = `${report.lowClearance.count}|${report.missing.count}|${collisionItems.length}|${collisionState}`;
   if (key === petHealthKey) return;
   petHealthKey = key;
+  petReact('happy', 1100);
   petSay(
     `体检完成：低净高 ${report.lowClearance.count} 处，缺失属性 ${report.missing.count} 处，${collisionText}。全部要人工复核。`,
     { duration: 7600 },
@@ -1275,6 +1472,7 @@ function startPetRoamWatch() {
     petRoamKey = hit.key;
     const clearance = Number(hit.clearance);
     if (!Number.isFinite(clearance)) return;
+    petReact('alert', 1200);
     petSay(`这里只有 ${clearance.toFixed(2)} 米，小心头。`);
   }, 700);
 }
@@ -1298,10 +1496,31 @@ function loadPetArt() {
 }
 
 petBody?.addEventListener('click', () => {
+  if (petSuppressClick) {
+    petSuppressClick = false;
+    return;
+  }
+  if (petEdge) {
+    setPetEdge(false);
+    petSay('我回来了。点我换一句。');
+    return;
+  }
+  if (pet.classList.contains('is-sleeping')) {
+    wakePet();
+    petSay('醒了。点我换一句。');
+    return;
+  }
   if (petTutorialActive) {
     advancePetTutorial();
     return;
   }
+  const now = Date.now();
+  if (now - petLastTapAt < 360) {
+    petLastTapAt = 0;
+    setPetEdge(true);
+    return;
+  }
+  petLastTapAt = now;
   if (!petBubble || petBubble.hidden) {
     petSay(PET_TIPS[petTipIndex % PET_TIPS.length]);
     petTipIndex += 1;
@@ -4256,7 +4475,10 @@ function closeBriefingPage() {
   closePageLayer(recordsLayer);
 }
 
-function openRecordsPage() {
+let recordsReturnFocus = null;
+
+function openRecordsPage(returnFocus = briefingRecordsButton) {
+  recordsReturnFocus = returnFocus || briefingRecordsButton;
   resetRecordsClear();
   // 每次进来先看全部记录,免得上次的筛选把新记录藏起来
   resetRecordsFilters();
@@ -4266,7 +4488,8 @@ function openRecordsPage() {
 
 function closeRecordsPage() {
   resetRecordsClear();
-  closePageLayer(recordsLayer, briefingRecordsButton);
+  closePageLayer(recordsLayer, recordsReturnFocus || briefingRecordsButton);
+  recordsReturnFocus = null;
 }
 
 /* ---------- 交底二维码 ---------- */
@@ -4589,7 +4812,7 @@ function closeScanPage(restoreFocus = true) {
   setScanStatus('');
   if (scanRetry) scanRetry.hidden = true;
   if (scanFileInput) scanFileInput.value = '';
-  closePageLayer(scanLayer, restoreFocus ? scanEntry : null);
+  closePageLayer(scanLayer, restoreFocus ? (scanEntry || getActiveTab()) : null);
 }
 
 window.addEventListener('pagehide', stopScanCamera);
@@ -5967,12 +6190,15 @@ function fillXrPipe(detail) {
   xrPipe.hidden = false;
 }
 
-function openCameraMode(anchor = null) {
+function openCameraMode(anchor = null, { returnTo = null } = {}) {
   if (!viewer?.setCameraOverlay) {
     if (arModeStatus) arModeStatus.textContent = '这台设备不能做 3D 叠加，换新一点的浏览器试试。';
+    if (statusLine) statusLine.textContent = '这台设备不能做 3D 叠加，换新一点的浏览器试试。';
     return;
   }
-  if (cameraOpen) closeCameraMode();
+  // 先定好关闭后去哪,再关旧会话,避免从底栏打开时被带回 AR 页
+  if (returnTo === 'viewer' || returnTo === 'ar') cameraReturnTarget = returnTo;
+  if (cameraOpen) closeCameraMode({ navigate: false });
   cameraOpen = true;
   cameraReturnPending = false;
   if (arLayer && !arLayer.hidden) closeArPage();
@@ -6012,8 +6238,10 @@ function openCameraMode(anchor = null) {
   startCameraGyro();
 }
 
-function closeCameraMode() {
+function closeCameraMode({ navigate = true } = {}) {
   if (!cameraOpen) return;
+  const returnTarget = cameraReturnTarget;
+  cameraReturnTarget = 'ar';
   cameraOpen = false;
   stopCameraStream();
   stopCameraGyro();
@@ -6023,6 +6251,7 @@ function closeCameraMode() {
   if (canvas && viewerHost) viewerHost.append(canvas);
   viewer?.setCameraOverlay?.(false);
   setCameraStatus('');
+  if (navigate && returnTarget === 'ar') openArPage();
 }
 
 function handleCameraViewportResize() {
@@ -6045,7 +6274,6 @@ window.addEventListener('pagehide', () => {
 
 cameraClose?.addEventListener('click', () => {
   closeCameraMode();
-  openArPage();
 });
 cameraCalibrate?.addEventListener('click', () => {
   cameraGyroCalibration = null;
@@ -6080,7 +6308,7 @@ xrPipeClose?.addEventListener('click', () => {
   if (xrPipe) xrPipe.hidden = true;
 });
 viewerHost?.addEventListener('camerapick', (event) => fillCameraPipe(event.detail));
-arCameraOpen?.addEventListener('click', () => openCameraMode());
+arCameraOpen?.addEventListener('click', () => openCameraMode(null, { returnTo: 'ar' }));
 
 /* ---------- AR 实验模式:WebXR 放置和手动校准(6.4) ---------- */
 
@@ -6207,6 +6435,10 @@ healthEntry?.addEventListener('click', () => {
   openHealthPage();
 });
 healthBack?.addEventListener('click', closeHealthPage);
+recordsEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openRecordsPage(menuButton);
+});
 qrEntry?.addEventListener('click', () => {
   closeSideMenu(false);
   openQrPage();
@@ -6426,7 +6658,19 @@ function setRoamMode(on) {
 }
 
 tabs.forEach((tab) => {
-  tab.addEventListener('click', () => setActiveTab(tab));
+  tab.addEventListener('click', () => {
+    const mode = tab.dataset.mode;
+    // 扫码、拍照是动作,不是常驻模式:打开页面后底栏仍停在当前模式
+    if (mode === '扫码') {
+      openScanPage();
+      return;
+    }
+    if (mode === '拍照') {
+      openCameraMode(null, { returnTo: 'viewer' });
+      return;
+    }
+    setActiveTab(tab);
+  });
 });
 
 if (tabsBar) {
@@ -6754,7 +6998,6 @@ document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (cameraOpen) {
     closeCameraMode();
-    openArPage();
     return;
   }
   if (anchorPickArmed) {
@@ -6938,6 +7181,7 @@ if (buildStamp) {
 initLiquidGlass();
 loadPetArt();
 setPetEnabled(readPetEnabled(), { persist: false, quiet: true });
+restorePetPosition();
 setPetVoiceEnabled(readPetVoice(), { persist: false });
 loadCostRules();
 localAnchors = readLocalAnchors();
