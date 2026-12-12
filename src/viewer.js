@@ -212,7 +212,7 @@ export function initViewer(container) {
   const roamRight = new THREE.Vector3();
   const thirdTarget = new THREE.Vector3();
   const thirdRay = new THREE.Vector3();
-  const thirdDesired = new THREE.Vector3();
+  let roamThirdDistance = ROAM.thirdDistance;
 
   function setRoamInput(forward, strafe) {
     roamInputForward = THREE.MathUtils.clamp(Number(forward) || 0, -1, 1);
@@ -221,12 +221,19 @@ export function initViewer(container) {
 
   function clampPlayerToRoom() {
     const { minX, maxX, minZ, maxZ } = ROAM.bounds;
-    roamPosition.x = THREE.MathUtils.clamp(roamPosition.x, minX, maxX);
-    roamPosition.z = THREE.MathUtils.clamp(roamPosition.z, minZ, maxZ);
+    const nextX = THREE.MathUtils.clamp(roamPosition.x, minX, maxX);
+    const nextZ = THREE.MathUtils.clamp(roamPosition.z, minZ, maxZ);
+    // 顶到边界就把撞墙方向的速度清掉,松手后不会还“粘”在墙上
+    if (nextX <= minX + 1e-6 && roamVelocity.x < 0) roamVelocity.x = 0;
+    if (nextX >= maxX - 1e-6 && roamVelocity.x > 0) roamVelocity.x = 0;
+    if (nextZ <= minZ + 1e-6 && roamVelocity.z < 0) roamVelocity.z = 0;
+    if (nextZ >= maxZ - 1e-6 && roamVelocity.z > 0) roamVelocity.z = 0;
+    roamPosition.x = nextX;
+    roamPosition.z = nextZ;
   }
 
   // 第三人称:相机沿“目标 → 后退方向”这条线找房间边界,避免穿墙
-  function computeThirdCamera(out) {
+  function computeThirdCamera() {
     thirdTarget.set(roamPosition.x, ROAM.thirdLookHeight, roamPosition.z);
 
     const cosPitch = Math.cos(roamThirdPitch);
@@ -252,19 +259,24 @@ export function initViewer(container) {
     if (thirdRay.z < -1e-4) t = Math.min(t, (minZ - thirdTarget.z) / thirdRay.z);
 
     // 贴墙时相机可以很近,但别退到墙外面
-    t = Math.max(t, 0.02);
-    out.copy(thirdTarget).addScaledVector(thirdRay, t);
-    return t;
+    return Math.max(t, 0.02);
   }
 
-  function applyThirdCamera() {
-    const distance = computeThirdCamera(thirdDesired);
-    camera.position.copy(thirdDesired);
+  function applyThirdCamera(dt = 0) {
+    const limit = computeThirdCamera();
+    // 快贴墙时立刻拉近,避免穿墙;离开墙时慢慢退回原距离
+    if (!dt || limit <= roamThirdDistance) {
+      roamThirdDistance = limit;
+    } else {
+      roamThirdDistance += (limit - roamThirdDistance) * (1 - Math.exp(-8 * dt));
+    }
+
+    camera.position.copy(thirdTarget).addScaledVector(thirdRay, roamThirdDistance);
     camera.lookAt(thirdTarget);
     player.position.set(roamPosition.x, 0, roamPosition.z);
     player.rotation.y = playerYaw;
     // 相机贴太近时把小人藏起来,免得看见模型内部
-    player.visible = roamOn && roamView === 'third' && distance > 1.15;
+    player.visible = roamOn && roamView === 'third' && roamThirdDistance > 1.15;
   }
 
   function updateRoam(dt) {
@@ -303,7 +315,7 @@ export function initViewer(container) {
       );
       playerYaw += turnToFace * (1 - Math.exp(-10 * dt));
 
-      applyThirdCamera();
+      applyThirdCamera(dt);
     } else {
       const turn = 1 - Math.exp(-ROAM.lookDamping * dt);
       roamYaw += (roamTargetYaw - roamYaw) * turn;
