@@ -421,6 +421,87 @@ button {
   line-height: 1.7;
 }
 
+/* ---------- AR 透视:检测、定位点和相机模式 ---------- */
+
+.ar-warning {
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-panel);
+  background: var(--thumb-surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.ar-check-list {
+  margin: 10px 0 4px;
+}
+
+.ar-check-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.ar-check-row dt {
+  flex: none;
+  max-width: 42%;
+  color: var(--text-secondary);
+}
+
+.ar-check-row dd {
+  margin: 0;
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.ar-detect-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-panel);
+  background: var(--thumb-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ar-detect-button:active {
+  border-color: var(--glass-border);
+}
+
+.ar-detect-button[disabled] {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.ar-text-button {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ar-text-button:active {
+  color: var(--text-primary);
+}
+
 /* ---------- 顶栏:贴顶铺满,毛玻璃渐变(不做圆角) ---------- */
 
 .top {

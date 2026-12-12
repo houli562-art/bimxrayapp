@@ -228,6 +228,11 @@
               <span class="side-menu-major-label">常见问题</span>
               <span class="side-menu-major-value">离线可看</span>
             </button>
+            <button class="side-menu-major" id="ar-entry" type="button">
+              <span class="side-menu-major-icon" data-icon="smartphone" aria-hidden="true"></span>
+              <span class="side-menu-major-label">AR 透视</span>
+              <span class="side-menu-major-value" id="ar-summary">示意</span>
+            </button>
           </section>
         </div>
         <div class="side-menu-foot">
@@ -867,6 +872,73 @@
               <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
             </a>
           </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="ar-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="ar-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="ar-back" type="button" aria-label="返回模型">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="ar-title">AR 透视</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <p class="ar-warning">AR 仅为示意，位置有误差，施工以图纸和实测为准。</p>
+
+          <section class="about-section" aria-labelledby="ar-detect-title">
+            <h3 class="about-section-title" id="ar-detect-title">本机能不能用</h3>
+            <p class="health-note" id="ar-detect-summary">先点「开始检测」，看看这台手机能不能开相机、读方向、跑网页 AR。</p>
+            <dl class="ar-check-list">
+              <div class="ar-check-row">
+                <dt>网页 AR（WebXR）</dt>
+                <dd id="ar-check-xr">未检测</dd>
+              </div>
+              <div class="ar-check-row">
+                <dt>后置相机</dt>
+                <dd id="ar-check-camera">未检测</dd>
+              </div>
+              <div class="ar-check-row">
+                <dt>方向传感器</dt>
+                <dd id="ar-check-orientation">未检测</dd>
+              </div>
+            </dl>
+            <button class="glass-reset ar-detect-button" id="ar-detect-run" type="button">开始检测</button>
+            <p class="health-note" id="ar-detect-recommend" role="status"></p>
+          </section>
+
+          <section class="about-section" aria-labelledby="ar-anchor-title">
+            <h3 class="about-section-title" id="ar-anchor-title">定位点与贴码</h3>
+            <p class="health-note" id="ar-anchor-intro">定位点是贴在墙上的二维码，用来把模型和现实对齐。位置要量准，贴歪了 AR 会整体偏。</p>
+            <div class="ar-anchor-list" id="ar-anchor-list"></div>
+            <button class="glass-reset ar-detect-button" id="ar-anchor-pick" type="button">在模型里点一个墙面</button>
+            <p class="health-note" id="ar-anchor-status" role="status"></p>
+            <div class="ar-anchor-form" id="ar-anchor-form" hidden>
+              <label class="ar-field">
+                <span>位置名称</span>
+                <input id="ar-anchor-name" type="text" maxlength="24" placeholder="例如：客厅北墙">
+              </label>
+              <label class="ar-field">
+                <span>离地高度（m）</span>
+                <input id="ar-anchor-height" type="number" min="0.4" max="2.6" step="0.05" value="1.4" inputmode="decimal">
+              </label>
+              <p class="health-note" id="ar-anchor-picked"></p>
+              <button class="glass-reset ar-detect-button" id="ar-anchor-save" type="button">保存定位点</button>
+              <button class="ar-text-button" id="ar-anchor-cancel" type="button">取消</button>
+            </div>
+            <button class="ar-text-button" id="ar-anchor-export" type="button">导出定位点 JSON</button>
+          </section>
+
+          <section class="about-section" aria-labelledby="ar-mode-title">
+            <h3 class="about-section-title" id="ar-mode-title">怎么看叠加</h3>
+            <p class="health-note">「透视相机」所有手机都能试：打开后置相机，站定，用方向传感器或滑杆转视角。iPhone 只能这样用；安卓支持网页 AR 时，还会多一个实验入口。</p>
+            <button class="glass-reset ar-detect-button" id="ar-camera-open" type="button">打开透视相机</button>
+            <button class="glass-reset ar-detect-button" id="ar-xr-open" type="button" hidden>进入 AR 实验模式</button>
+            <p class="health-note" id="ar-mode-status" role="status"></p>
+          </section>
         </div>
       </section>
     </div>

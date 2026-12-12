@@ -47,6 +47,7 @@ import {
   lookupCostRule,
 } from './cost.js';
 import changelog from './changelog.json';
+import { checkCamera, checkOrientation, checkWebXr, recommendMode } from './ar-support.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -297,6 +298,23 @@ const faqList = document.querySelector('#faq-list');
 const faqStatus = document.querySelector('#faq-status');
 let faqItems = null;
 let faqLoading = false;
+
+const arLayer = document.querySelector('#ar-layer');
+const arPage = arLayer?.querySelector('.page');
+const arBack = document.querySelector('#ar-back');
+const arEntry = document.querySelector('#ar-entry');
+const arSummary = document.querySelector('#ar-summary');
+const arDetectRun = document.querySelector('#ar-detect-run');
+const arDetectSummary = document.querySelector('#ar-detect-summary');
+const arDetectRecommend = document.querySelector('#ar-detect-recommend');
+const arCheckXr = document.querySelector('#ar-check-xr');
+const arCheckCamera = document.querySelector('#ar-check-camera');
+const arCheckOrientation = document.querySelector('#ar-check-orientation');
+const arModeStatus = document.querySelector('#ar-mode-status');
+const arCameraOpen = document.querySelector('#ar-camera-open');
+const arXrOpen = document.querySelector('#ar-xr-open');
+let arDetecting = false;
+let arResults = { xr: null, camera: null, orientation: null };
 
 const healthLayer = document.querySelector('#health-layer');
 const healthPage = healthLayer?.querySelector('.page');
@@ -5080,6 +5098,98 @@ faqEntry?.addEventListener('click', () => {
 });
 faqBack?.addEventListener('click', closeFaqPage);
 
+/* ---------- AR 透视:能力检测(6.1) ---------- */
+
+const AR_STATUS_LABELS = {
+  supported: '可用',
+  unsupported: '不可用',
+  denied: '权限被拒',
+  timeout: '超时',
+};
+
+function arResultText(result) {
+  if (!result) return '未检测';
+  const label = AR_STATUS_LABELS[result.status] || '未检测';
+  return `${label}。${result.text || ''}`.trim();
+}
+
+function renderArChecks() {
+  if (arCheckXr) arCheckXr.textContent = arResultText(arResults.xr);
+  if (arCheckCamera) arCheckCamera.textContent = arResultText(arResults.camera);
+  if (arCheckOrientation) {
+    arCheckOrientation.textContent = arResultText(arResults.orientation);
+  }
+  if (arXrOpen) arXrOpen.hidden = arResults.xr?.status !== 'supported';
+  if (arSummary) {
+    arSummary.textContent =
+      arResults.xr?.status === 'supported'
+        ? '可试实验'
+        : arResults.camera?.status === 'supported'
+          ? '透视相机'
+          : '仅 3D';
+  }
+  if (arDetectRecommend) {
+    arDetectRecommend.textContent = arResults.xr || arResults.camera
+      ? recommendMode(arResults)
+      : '';
+  }
+}
+
+async function runArDetection({ full = true } = {}) {
+  if (arDetecting) return;
+  arDetecting = true;
+  if (arDetectRun) {
+    arDetectRun.disabled = true;
+    arDetectRun.textContent = full ? '正在检测…' : '正在检测 AR…';
+  }
+  if (arDetectSummary) {
+    arDetectSummary.textContent = full
+      ? '会请求摄像头和方向传感器权限，只在本机检测，不录像、不上传。'
+      : '先查网页 AR 支持情况；摄像头和方向传感器点「开始检测」时再请求权限。';
+  }
+  try {
+    const xr = await checkWebXr();
+    arResults = {
+      xr,
+      camera: full ? await checkCamera() : arResults.camera,
+      orientation: full ? await checkOrientation() : arResults.orientation,
+    };
+    if (arDetectSummary) arDetectSummary.textContent = full ? '检测完成。' : 'AR 检测完成。';
+  } catch (error) {
+    if (arDetectSummary) arDetectSummary.textContent = '检测没有完成，可以直接试「透视相机」。';
+  } finally {
+    arDetecting = false;
+    if (arDetectRun) {
+      arDetectRun.disabled = false;
+      arDetectRun.textContent = '开始检测';
+    }
+    renderArChecks();
+    if (arModeStatus && full) {
+      arModeStatus.textContent =
+        arResults.camera?.status === 'supported'
+          ? '相机可用。打开「透视相机」后站定，先校准朝向。'
+          : '相机不可用。仍可回到模型用 3D 透视和扫码。';
+    }
+  }
+}
+
+function openArPage() {
+  openPageLayer(arLayer, arPage, arBack);
+  if (arResults.xr || arResults.camera) renderArChecks();
+  else runArDetection({ full: false });
+}
+
+function closeArPage() {
+  closePageLayer(arLayer, menuButton);
+}
+
+arEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openArPage();
+});
+arBack?.addEventListener('click', closeArPage);
+arDetectRun?.addEventListener('click', () => runArDetection({ full: true }));
+
 healthEntry?.addEventListener('click', () => {
   closeSideMenu(false);
   openHealthPage();
@@ -5637,6 +5747,10 @@ document.addEventListener('keydown', (event) => {
   }
   if (faqLayer && !faqLayer.hidden) {
     closeFaqPage();
+    return;
+  }
+  if (arLayer && !arLayer.hidden) {
+    closeArPage();
     return;
   }
   if (aboutLayer && !aboutLayer.hidden) {
