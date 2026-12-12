@@ -289,6 +289,15 @@ const manualPage = manualLayer?.querySelector('.page');
 const manualBack = document.querySelector('#manual-back');
 const manualEntry = document.querySelector('[data-open-manual]');
 
+const faqLayer = document.querySelector('#faq-layer');
+const faqPage = faqLayer?.querySelector('.page');
+const faqBack = document.querySelector('#faq-back');
+const faqEntry = document.querySelector('#faq-entry');
+const faqList = document.querySelector('#faq-list');
+const faqStatus = document.querySelector('#faq-status');
+let faqItems = null;
+let faqLoading = false;
+
 const healthLayer = document.querySelector('#health-layer');
 const healthPage = healthLayer?.querySelector('.page');
 const healthBack = document.querySelector('#health-back');
@@ -5005,6 +5014,72 @@ manualEntry?.addEventListener('click', () => {
 });
 manualBack?.addEventListener('click', closeManualPage);
 
+function renderFaq() {
+  if (!faqList) return;
+  faqList.replaceChildren();
+  const items = Array.isArray(faqItems) ? faqItems : [];
+  if (!items.length) {
+    const empty = document.createElement('p');
+    empty.className = 'health-note';
+    empty.textContent = '问题列表是空的，可以在 public/data/pet-faq.json 里添加。';
+    faqList.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const details = document.createElement('details');
+    details.className = 'faq-item';
+    const question = document.createElement('summary');
+    question.className = 'faq-question';
+    question.textContent = item?.question || '未命名问题';
+    const answer = document.createElement('p');
+    answer.className = 'faq-answer';
+    answer.textContent = item?.answer || '这个问题的答案还没写，请在 public/data/pet-faq.json 里补上。';
+    details.append(question, answer);
+    faqList.append(details);
+  }
+}
+
+async function loadFaq() {
+  if (faqLoading) return;
+  faqLoading = true;
+  if (faqStatus) faqStatus.textContent = '正在读本机的问题列表…';
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/pet-faq.json`, {
+      cache: 'no-cache',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (!data || !Array.isArray(data.items)) throw new Error('格式不对');
+    faqItems = data.items;
+    renderFaq();
+    if (faqStatus) faqStatus.textContent = '';
+  } catch (error) {
+    if (faqItems) renderFaq();
+    if (faqStatus) {
+      faqStatus.textContent =
+        '这次没读到问题列表。联网打开一次后会留在本机；也可以检查 public/data/pet-faq.json 的格式。';
+    }
+  } finally {
+    faqLoading = false;
+  }
+}
+
+function openFaqPage() {
+  openPageLayer(faqLayer, faqPage, faqBack);
+  if (faqItems) renderFaq();
+  else loadFaq();
+}
+
+function closeFaqPage() {
+  closePageLayer(faqLayer, menuButton);
+}
+
+faqEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openFaqPage();
+});
+faqBack?.addEventListener('click', closeFaqPage);
+
 healthEntry?.addEventListener('click', () => {
   closeSideMenu(false);
   openHealthPage();
@@ -5558,6 +5633,10 @@ document.addEventListener('keydown', (event) => {
   }
   if (manualLayer && !manualLayer.hidden) {
     closeManualPage();
+    return;
+  }
+  if (faqLayer && !faqLayer.hidden) {
+    closeFaqPage();
     return;
   }
   if (aboutLayer && !aboutLayer.hidden) {

@@ -223,6 +223,11 @@
               <span class="side-menu-major-label">桌宠指引</span>
               <span class="side-menu-major-value" id="pet-entry-value">开</span>
             </button>
+            <button class="side-menu-major" id="faq-entry" type="button">
+              <span class="side-menu-major-icon" data-icon="circle-help" aria-hidden="true"></span>
+              <span class="side-menu-major-label">常见问题</span>
+              <span class="side-menu-major-value">离线可看</span>
+            </button>
           </section>
         </div>
         <div class="side-menu-foot">
@@ -862,6 +867,24 @@
               <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
             </a>
           </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="faq-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="faq-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="faq-back" type="button" aria-label="返回模型">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="faq-title">常见问题</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <p class="about-intro">问题列表存在本机，离线也能看，不联网、不调用 AI。内容在 public/data/pet-faq.json，可以自己增删。</p>
+          <div class="faq-list" id="faq-list"></div>
+          <p class="health-note" id="faq-status" role="status"></p>
         </div>
       </section>
     </div>

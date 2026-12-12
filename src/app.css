@@ -370,6 +370,57 @@ button {
   border-color: var(--glass-border);
 }
 
+/* ---------- 常见问题:本地 JSON,离线可看 ---------- */
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.faq-item {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.faq-question {
+  position: relative;
+  padding: 14px 26px 14px 2px;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq-question::-webkit-details-marker {
+  display: none;
+}
+
+.faq-question::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--text-faint);
+  border-bottom: 1.5px solid var(--text-faint);
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 180ms ease;
+}
+
+.faq-item[open] .faq-question::after {
+  transform: translateY(-30%) rotate(225deg);
+}
+
+.faq-answer {
+  margin: 0;
+  padding: 0 2px 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 /* ---------- 顶栏:贴顶铺满,毛玻璃渐变(不做圆角) ---------- */
 
 .top {
