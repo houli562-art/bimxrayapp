@@ -1350,12 +1350,14 @@ body.is-roaming {
 
 .record-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 16px;
   margin-top: 8px;
 }
 
 .record-void {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1371,6 +1373,132 @@ body.is-roaming {
   color: var(--text-primary);
 }
 
+.records-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
+}
+
+.records-filters {
+  margin-top: 16px;
+}
+
+.records-filters[hidden] {
+  display: none;
+}
+
+.records-search,
+.records-date {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.records-search::placeholder {
+  color: var(--text-faint);
+}
+
+.records-status-tabs {
+  display: flex;
+  gap: 18px;
+  margin-top: 12px;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.records-status-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.records-status-tab {
+  flex: none;
+  min-height: 40px;
+  padding: 0 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.records-status-tab.is-active {
+  border-bottom-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+.records-date-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.records-date {
+  flex: 1 1 auto;
+}
+
+.records-date-clear,
+.records-filter-reset {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.records-filter-empty {
+  padding: 36px 0;
+  text-align: center;
+}
+
+.records-filter-empty[hidden] {
+  display: none;
+}
+
+.records-filter-empty p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.records-filter-reset {
+  margin-top: 6px;
+}
+
+.records-export {
+  margin-top: 22px;
+}
+
+.records-export[hidden] {
+  display: none;
+}
+
+.records-export-status,
+.records-backup-status {
+  min-height: 18px;
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .records-manage {
   margin-top: 26px;
   padding-top: 18px;
@@ -1379,6 +1507,42 @@ body.is-roaming {
 }
 
 .records-manage[hidden] {
+  display: none;
+}
+
+.records-manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.records-manage-button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.records-manage-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.records-backup-note {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.records-backup-status[hidden] {
   display: none;
 }
 
@@ -2136,6 +2300,55 @@ body.is-roaming {
   color: inherit;
   font: inherit;
   text-align: left;
+}
+
+.about-print-sheet .record-print {
+  padding: 14px 0 16px;
+  border-bottom: 1px solid #dddddd;
+}
+
+.about-print-sheet .record-print:last-child {
+  border-bottom: 0;
+}
+
+.about-print-sheet .record-print-name {
+  margin: 0;
+  color: #111111;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.about-print-sheet .record-print-meta,
+.about-print-sheet .record-print-note,
+.about-print-sheet .record-print-void {
+  margin: 4px 0 0;
+  color: #444444;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.about-print-sheet .record-print-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.about-print-sheet .record-print-photo,
+.about-print-sheet .record-print-signature {
+  width: 150px;
+  border: 1px solid #dddddd;
+}
+
+.about-print-sheet .record-print-photo {
+  max-height: 120px;
+  object-fit: cover;
+}
+
+.about-print-sheet .record-print-signature {
+  height: 90px;
+  background: #ffffff;
+  object-fit: contain;
 }
 
 /* 教学样板的标注放在视角按钮上方,不占中间视野 */

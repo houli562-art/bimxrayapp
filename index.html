@@ -381,6 +381,35 @@
         </header>
 
         <div class="page-body" id="records-body">
+          <dl class="health-summary records-summary" id="records-summary">
+            <div class="health-stat">
+              <dt>未交底</dt>
+              <dd id="records-none-count">--</dd>
+            </div>
+            <div class="health-stat">
+              <dt>已交底</dt>
+              <dd id="records-briefed-count">--</dd>
+            </div>
+            <div class="health-stat">
+              <dt>已确认</dt>
+              <dd id="records-confirmed-count">--</dd>
+            </div>
+          </dl>
+
+          <div class="records-filters" id="records-filters" hidden>
+            <input class="records-search" id="records-search" type="search" placeholder="搜构件名或编号" autocomplete="off">
+            <div class="records-status-tabs" role="group" aria-label="按记录状态筛选">
+              <button class="records-status-tab is-active" type="button" data-record-status="all" aria-pressed="true">全部</button>
+              <button class="records-status-tab" type="button" data-record-status="已交底" aria-pressed="false">已交底</button>
+              <button class="records-status-tab" type="button" data-record-status="已确认" aria-pressed="false">已确认</button>
+              <button class="records-status-tab" type="button" data-record-status="已作废" aria-pressed="false">已作废</button>
+            </div>
+            <div class="records-date-row">
+              <input class="records-date" id="records-date" type="date" aria-label="按日期筛选">
+              <button class="records-date-clear" id="records-date-clear" type="button">清除日期</button>
+            </div>
+          </div>
+
           <div class="records-empty" id="records-empty">
             <span class="records-empty-icon" data-icon="clipboard" aria-hidden="true"></span>
             <h3>还没有交底记录</h3>
@@ -390,9 +419,31 @@
               <span data-icon="chevron-right" aria-hidden="true"></span>
             </button>
           </div>
+
+          <div class="records-filter-empty" id="records-filter-empty" hidden>
+            <p>没有符合条件的记录。</p>
+            <button class="records-filter-reset" id="records-filter-reset" type="button">清除筛选</button>
+          </div>
+
           <ul class="record-list records-list" id="records-list" hidden></ul>
           <p class="records-footnote" id="records-footnote" hidden>记录只存在本机，是过程记录，不是合格证明。</p>
+
+          <div class="records-export" id="records-export-block" hidden>
+            <button class="page-action" id="records-export" type="button">
+              <span data-icon="file-down" aria-hidden="true"></span>
+              <span>导出这个模型的全部记录 PDF</span>
+            </button>
+            <p class="records-export-status" id="records-export-status" aria-live="polite"></p>
+          </div>
+
           <div class="records-manage" id="records-manage" hidden>
+            <div class="records-manage-actions">
+              <button class="records-manage-button" id="records-backup" type="button">导出备份</button>
+              <button class="records-manage-button" id="records-restore" type="button">导入恢复</button>
+              <input id="records-restore-input" type="file" accept=".json,application/json" hidden>
+            </div>
+            <p class="records-backup-note">备份文件里有照片和签字，自己保存好，应用不会上传。</p>
+            <p class="records-backup-status" id="records-backup-status" aria-live="polite"></p>
             <button class="records-clear" id="records-clear" type="button">清空本机记录</button>
             <p class="records-clear-warn" id="records-clear-warn" hidden>再点一次，清空这台设备上的全部记录，不能恢复。</p>
           </div>

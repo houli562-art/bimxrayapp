@@ -23,6 +23,7 @@ import {
   PIPE_STATUS,
   clearRecords,
   formatRecordTime,
+  importRecords,
   listRecords,
   pipeStatusFromRecords,
   saveRecord,
@@ -125,6 +126,23 @@ const recordsFootnote = document.querySelector('#records-footnote');
 const recordsManage = document.querySelector('#records-manage');
 const recordsClear = document.querySelector('#records-clear');
 const recordsClearWarn = document.querySelector('#records-clear-warn');
+const recordsNoneCount = document.querySelector('#records-none-count');
+const recordsBriefedCount = document.querySelector('#records-briefed-count');
+const recordsConfirmedCount = document.querySelector('#records-confirmed-count');
+const recordsFilters = document.querySelector('#records-filters');
+const recordsSearch = document.querySelector('#records-search');
+const recordsStatusButtons = Array.from(document.querySelectorAll('[data-record-status]'));
+const recordsDate = document.querySelector('#records-date');
+const recordsDateClear = document.querySelector('#records-date-clear');
+const recordsFilterEmpty = document.querySelector('#records-filter-empty');
+const recordsFilterReset = document.querySelector('#records-filter-reset');
+const recordsExportBlock = document.querySelector('#records-export-block');
+const recordsExportButton = document.querySelector('#records-export');
+const recordsExportStatus = document.querySelector('#records-export-status');
+const recordsBackup = document.querySelector('#records-backup');
+const recordsRestore = document.querySelector('#records-restore');
+const recordsRestoreInput = document.querySelector('#records-restore-input');
+const recordsBackupStatus = document.querySelector('#records-backup-status');
 
 const confirmLayer = document.querySelector('#confirm-layer');
 const confirmPage = confirmLayer?.querySelector('.page');
@@ -849,6 +867,12 @@ let voidReturnFocus = null;
 let recordsClearArmed = false;
 let recordsClearTimer = 0;
 
+// 记录页:一次读出当前模型的全部记录,筛选只在这份缓存上做
+let recordsCache = [];
+let recordsStatusFilter = 'all';
+let recordsExportBusy = false;
+let recordsBackupBusy = false;
+
 // 记录按模型分开存,换模型不会把别的项目的记录混进来
 function currentModelKey() {
   if (modelState.kind === 'sample') return 'sample';
@@ -919,17 +943,33 @@ function createRecordItem(record, { showName = true } = {}) {
     }
     item.append(media);
   }
+  const actions = document.createElement('div');
+  actions.className = 'record-actions';
+
+  const exportButton = document.createElement('button');
+  exportButton.className = 'record-void';
+  exportButton.type = 'button';
+  exportButton.textContent = '导出这条';
+  exportButton.addEventListener('click', () => {
+    const name = record.pipeCode || record.pipeName || recordDateKey(record.createdAt);
+    exportRecordsPdf(
+      [record],
+      '交底记录',
+      `透视筑检-交底记录-${safeFilePart(name)}.pdf`,
+    );
+  });
+  actions.append(exportButton);
+
   if (!record.voided) {
-    const actions = document.createElement('div');
-    actions.className = 'record-actions';
-    const button = document.createElement('button');
-    button.className = 'record-void';
-    button.type = 'button';
-    button.textContent = '作废这条记录';
-    button.addEventListener('click', () => openVoidPage(record, button));
-    actions.append(button);
-    item.append(actions);
+    const voidButton = document.createElement('button');
+    voidButton.className = 'record-void';
+    voidButton.type = 'button';
+    voidButton.textContent = '作废这条记录';
+    voidButton.addEventListener('click', () => openVoidPage(record, voidButton));
+    actions.append(voidButton);
   }
+
+  item.append(actions);
   return item;
 }
 
@@ -1322,6 +1362,108 @@ async function submitConfirmRecord() {
   await refreshBriefingRecords(selectedPipeDetail);
 }
 
+function recordDateKey(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+function renderRecordsSummary(records) {
+  if (!recordsNoneCount || !recordsBriefedCount || !recordsConfirmedCount) return;
+
+  if (!viewer?.getPipeRecords) {
+    recordsNoneCount.textContent = '--';
+    recordsBriefedCount.textContent = '--';
+    recordsConfirmedCount.textContent = '--';
+    return;
+  }
+
+  const byPipe = new Map();
+  for (const record of records) {
+    if (record.voided) continue;
+    const list = byPipe.get(record.pipeKey) || [];
+    list.push(record);
+    byPipe.set(record.pipeKey, list);
+  }
+
+  const counts = { none: 0, briefed: 0, confirmed: 0 };
+  for (const pipe of viewer.getPipeRecords()) {
+    const status = pipeStatusFromRecords(byPipe.get(pipe.key) || []);
+    if (status === PIPE_STATUS.confirmed) counts.confirmed += 1;
+    else if (status === PIPE_STATUS.briefed) counts.briefed += 1;
+    else counts.none += 1;
+  }
+
+  recordsNoneCount.textContent = String(counts.none);
+  recordsBriefedCount.textContent = String(counts.briefed);
+  recordsConfirmedCount.textContent = String(counts.confirmed);
+}
+
+function recordsMatchingFilters(records) {
+  const query = String(recordsSearch?.value || '').trim().toLowerCase();
+  const date = recordsDate?.value || '';
+
+  return records.filter((record) => {
+    if (recordsStatusFilter === '已作废') {
+      if (!record.voided) return false;
+    } else if (recordsStatusFilter !== 'all') {
+      if (record.voided || record.status !== recordsStatusFilter) return false;
+    }
+    if (query) {
+      const text = `${record.pipeName || ''} ${record.pipeCode || ''} ${record.actor || ''}`.toLowerCase();
+      if (!text.includes(query)) return false;
+    }
+    if (date && recordDateKey(record.createdAt) !== date) return false;
+    return true;
+  });
+}
+
+function applyRecordsView() {
+  if (!recordsEmpty || !recordsList) return;
+
+  const hasRecords = recordsCache.length > 0;
+  recordsEmpty.hidden = hasRecords;
+  if (recordsFilters) recordsFilters.hidden = !hasRecords;
+  if (recordsExportBlock) recordsExportBlock.hidden = !hasRecords;
+  if (recordsFootnote) recordsFootnote.hidden = !hasRecords;
+  if (recordsManage) recordsManage.hidden = false;
+  if (recordsClear) recordsClear.hidden = !hasRecords;
+  if (!hasRecords) {
+    recordsList.hidden = true;
+    if (recordsFilterEmpty) recordsFilterEmpty.hidden = true;
+    recordsList.replaceChildren();
+    return;
+  }
+
+  const filtered = recordsMatchingFilters(recordsCache);
+  if (!filtered.length) {
+    recordsList.hidden = true;
+    if (recordsFilterEmpty) recordsFilterEmpty.hidden = false;
+    recordsList.replaceChildren();
+    return;
+  }
+
+  if (recordsFilterEmpty) recordsFilterEmpty.hidden = true;
+  recordsList.hidden = false;
+  recordsList.replaceChildren(...filtered.slice().reverse().map((record) => createRecordItem(record)));
+}
+
+function resetRecordsFilters() {
+  if (recordsSearch) recordsSearch.value = '';
+  if (recordsDate) recordsDate.value = '';
+  recordsStatusFilter = 'all';
+  recordsStatusButtons.forEach((button) => {
+    const active = button.dataset.recordStatus === 'all';
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  applyRecordsView();
+}
+
 async function renderRecordsPage() {
   if (!recordsEmpty || !recordsList) return;
   resetRecordsClear();
@@ -1334,10 +1476,16 @@ async function renderRecordsPage() {
   }
 
   if (records === null) {
+    recordsCache = [];
     recordsEmpty.hidden = false;
     recordsList.hidden = true;
     if (recordsFootnote) recordsFootnote.hidden = true;
     if (recordsManage) recordsManage.hidden = true;
+    if (recordsFilters) recordsFilters.hidden = true;
+    if (recordsExportBlock) recordsExportBlock.hidden = true;
+    if (recordsNoneCount) recordsNoneCount.textContent = '--';
+    if (recordsBriefedCount) recordsBriefedCount.textContent = '--';
+    if (recordsConfirmedCount) recordsConfirmedCount.textContent = '--';
     const title = recordsEmpty.querySelector('h3');
     const text = recordsEmpty.querySelector('p');
     if (title) title.textContent = '记录读不出来';
@@ -1345,25 +1493,14 @@ async function renderRecordsPage() {
     return;
   }
 
+  recordsCache = records;
   const title = recordsEmpty.querySelector('h3');
   const text = recordsEmpty.querySelector('p');
   if (title) title.textContent = '还没有交底记录';
   if (text) text.textContent = '在交底卡上点「我已看懂」或「确认已安装」，记录会出现在这里。';
 
-  if (!records.length) {
-    recordsEmpty.hidden = false;
-    recordsList.hidden = true;
-    if (recordsFootnote) recordsFootnote.hidden = true;
-    if (recordsManage) recordsManage.hidden = true;
-    recordsList.replaceChildren();
-    return;
-  }
-
-  recordsEmpty.hidden = true;
-  recordsList.hidden = false;
-  if (recordsFootnote) recordsFootnote.hidden = false;
-  if (recordsManage) recordsManage.hidden = false;
-  recordsList.replaceChildren(...records.slice().reverse().map((record) => createRecordItem(record)));
+  renderRecordsSummary(records);
+  applyRecordsView();
 }
 
 function normalizeLowClearance(value) {
@@ -2163,6 +2300,8 @@ function closeBriefingPage() {
 
 function openRecordsPage() {
   resetRecordsClear();
+  // 每次进来先看全部记录,免得上次的筛选把新记录藏起来
+  resetRecordsFilters();
   openPageLayer(recordsLayer, recordsPage, recordsBack);
   renderRecordsPage();
 }
@@ -2251,6 +2390,213 @@ function closeAboutPage() {
   closePageLayer(aboutLayer, menuButton);
 }
 
+function setRecordsExportStatus(text) {
+  if (recordsExportStatus) recordsExportStatus.textContent = text || '';
+}
+
+function setRecordsBackupStatus(text) {
+  if (recordsBackupStatus) recordsBackupStatus.textContent = text || '';
+}
+
+function buildRecordsPrintSheet(records, title) {
+  const sheet = document.createElement('div');
+  sheet.className = 'about-print-sheet';
+  sheet.setAttribute('aria-hidden', 'true');
+
+  const heading = document.createElement('h1');
+  heading.textContent = title;
+  const subtitle = document.createElement('p');
+  subtitle.className = 'about-print-sub';
+  const date = new Date().toLocaleDateString('zh-CN');
+  subtitle.textContent = `透视筑检 · ${date} · 共 ${records.length} 条 · 过程记录，不是合格证明`;
+  sheet.append(heading, subtitle);
+
+  for (const record of records) {
+    const section = document.createElement('section');
+    section.className = 'about-section record-print';
+
+    const name = document.createElement('h2');
+    name.className = 'record-print-name';
+    name.textContent = record.pipeName || '未命名构件';
+
+    const meta = document.createElement('p');
+    meta.className = 'record-print-meta';
+    const parts = [
+      record.voided ? '已作废' : record.status,
+      formatRecordTime(record.createdAt),
+      `确认人 ${record.actor || '未填'}`,
+    ];
+    if (record.pipeCode) parts.push(`构件编号 ${record.pipeCode}`);
+    meta.textContent = parts.join(' · ');
+
+    section.append(name, meta);
+
+    if (record.note) {
+      const note = document.createElement('p');
+      note.className = 'record-print-note';
+      note.textContent = `备注：${record.note}`;
+      section.append(note);
+    }
+    if (record.voided) {
+      const voidLine = document.createElement('p');
+      voidLine.className = 'record-print-void';
+      const voidParts = [`原${record.status}`, `作废人 ${record.voidedBy || '未填'}`];
+      if (record.voidedAt) voidParts.push(`作废时间 ${formatRecordTime(record.voidedAt)}`);
+      voidLine.textContent = voidParts.join(' · ');
+      section.append(voidLine);
+      if (record.voidReason) {
+        const reason = document.createElement('p');
+        reason.className = 'record-print-void';
+        reason.textContent = `作废原因：${record.voidReason}`;
+        section.append(reason);
+      }
+    }
+    if (record.photo || record.signature) {
+      const media = document.createElement('div');
+      media.className = 'record-print-media';
+      if (record.photo) {
+        const photo = document.createElement('img');
+        photo.className = 'record-print-photo';
+        photo.src = record.photo;
+        photo.alt = '现场照片';
+        media.append(photo);
+      }
+      if (record.signature) {
+        const signature = document.createElement('img');
+        signature.className = 'record-print-signature';
+        signature.src = record.signature;
+        signature.alt = '手写签字';
+        media.append(signature);
+      }
+      section.append(media);
+    }
+    sheet.append(section);
+  }
+
+  return sheet;
+}
+
+function safeFilePart(text) {
+  return String(text || '').replace(/[\\/:*?"<>|]/g, '-').slice(0, 40);
+}
+
+async function exportRecordsPdf(records, title, filename) {
+  if (recordsExportBusy || recordsBackupBusy) return;
+  if (!records.length) {
+    setRecordsExportStatus('没有记录可以导出。');
+    return;
+  }
+
+  recordsExportBusy = true;
+  if (recordsExportButton) recordsExportButton.disabled = true;
+  setRecordsExportStatus('正在生成…');
+
+  let sheet;
+  try {
+    sheet = buildRecordsPrintSheet(records, title);
+    await saveSheetAsPdf(sheet, filename);
+    setRecordsExportStatus('已导出');
+  } catch (error) {
+    console.error('[pdf] 交底记录导出失败', error);
+    setRecordsExportStatus('导出失败，请再试一次。');
+  } finally {
+    sheet?.remove();
+    recordsExportBusy = false;
+    if (recordsExportButton) recordsExportButton.disabled = false;
+    window.setTimeout(() => setRecordsExportStatus(''), 2500);
+  }
+}
+
+function downloadTextFile(text, filename, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportRecordsBackup() {
+  if (recordsBackupBusy || recordsExportBusy) return;
+  recordsBackupBusy = true;
+  if (recordsBackup) recordsBackup.disabled = true;
+  if (recordsRestore) recordsRestore.disabled = true;
+  setRecordsBackupStatus('正在导出…');
+
+  try {
+    const all = await listRecords();
+    if (!all.length) {
+      setRecordsBackupStatus('还没有记录，不用备份。');
+      return;
+    }
+    const payload = {
+      app: '透视筑检',
+      schema: 1,
+      exportedAt: new Date().toISOString(),
+      records: all,
+    };
+    downloadTextFile(
+      JSON.stringify(payload, null, 2),
+      `透视筑检-备份-${recordDateKey(Date.now())}.json`,
+      'application/json;charset=utf-8',
+    );
+    setRecordsBackupStatus(`已导出 ${all.length} 条记录`);
+  } catch (error) {
+    console.error('[records] 备份导出失败', error);
+    setRecordsBackupStatus('备份没导出，再试一次。');
+  } finally {
+    recordsBackupBusy = false;
+    if (recordsBackup) recordsBackup.disabled = false;
+    if (recordsRestore) recordsRestore.disabled = false;
+    window.setTimeout(() => setRecordsBackupStatus(''), 2500);
+  }
+}
+
+async function handleRecordsRestore() {
+  const file = recordsRestoreInput?.files?.[0];
+  if (!file) return;
+  if (recordsBackupBusy || recordsExportBusy) return;
+
+  if (file.size > 80 * 1024 * 1024) {
+    setRecordsBackupStatus('这个备份超过 80 MB，先在电脑上分一分。');
+    if (recordsRestoreInput) recordsRestoreInput.value = '';
+    return;
+  }
+
+  recordsBackupBusy = true;
+  if (recordsBackup) recordsBackup.disabled = true;
+  if (recordsRestore) recordsRestore.disabled = true;
+  setRecordsBackupStatus('正在恢复…');
+
+  try {
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch (error) {
+      throw new Error('这个文件不是备份 JSON。');
+    }
+    const list = Array.isArray(data) ? data : data?.records;
+    if (!Array.isArray(list)) throw new Error('备份文件里没有记录列表。');
+
+    const added = await importRecords(list);
+    setRecordsBackupStatus(added ? `已恢复 ${added} 条记录` : '这些记录已经在本机了');
+    await renderRecordsPage();
+    await refreshBriefingRecords(selectedPipeDetail);
+  } catch (error) {
+    console.warn('[records] 恢复失败', error);
+    setRecordsBackupStatus(error.message || '备份没恢复，再试一次。');
+  } finally {
+    if (recordsRestoreInput) recordsRestoreInput.value = '';
+    recordsBackupBusy = false;
+    if (recordsBackup) recordsBackup.disabled = false;
+    if (recordsRestore) recordsRestore.disabled = false;
+    window.setTimeout(() => setRecordsBackupStatus(''), 3500);
+  }
+}
+
 async function saveSheetAsPdf(sheet, filename) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import('html2canvas'),
@@ -2261,6 +2607,11 @@ async function saveSheetAsPdf(sheet, filename) {
   document.body.append(sheet);
 
   try {
+    await Promise.all(
+      Array.from(sheet.querySelectorAll('img')).map((image) => (
+        image.decode ? image.decode().catch(() => {}) : Promise.resolve()
+      )),
+    );
     const scale = 2;
     const sheetRect = sheet.getBoundingClientRect();
     // 记下每一节的起始位置,分页时尽量从节的缝隙切开,不把一段话拦腰截断。
@@ -2394,6 +2745,34 @@ confirmSave?.addEventListener('click', submitConfirmRecord);
 voidBack?.addEventListener('click', closeVoidPage);
 voidSave?.addEventListener('click', submitVoid);
 recordsClear?.addEventListener('click', handleRecordsClear);
+recordsStatusButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    recordsStatusFilter = button.dataset.recordStatus || 'all';
+    recordsStatusButtons.forEach((other) => {
+      const active = other === button;
+      other.classList.toggle('is-active', active);
+      other.setAttribute('aria-pressed', String(active));
+    });
+    applyRecordsView();
+  });
+});
+recordsSearch?.addEventListener('input', applyRecordsView);
+recordsDate?.addEventListener('change', applyRecordsView);
+recordsDateClear?.addEventListener('click', () => {
+  if (recordsDate) recordsDate.value = '';
+  applyRecordsView();
+});
+recordsFilterReset?.addEventListener('click', resetRecordsFilters);
+recordsExportButton?.addEventListener('click', () => {
+  exportRecordsPdf(
+    recordsCache,
+    '交底记录',
+    `透视筑检-交底记录-${recordDateKey(Date.now())}.pdf`,
+  );
+});
+recordsBackup?.addEventListener('click', exportRecordsBackup);
+recordsRestore?.addEventListener('click', () => recordsRestoreInput?.click());
+recordsRestoreInput?.addEventListener('change', handleRecordsRestore);
 proofPhotoPick?.addEventListener('click', () => proofPhotoInput?.click());
 proofPhotoInput?.addEventListener('change', handleProofPhoto);
 proofPhotoRemove?.addEventListener('click', removeProofPhoto);

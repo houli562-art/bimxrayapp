@@ -165,6 +165,81 @@ export async function voidRecord(id, { actor, reason }) {
   }
 }
 
+function normalizeImportedRecord(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = String(raw.id || '').trim();
+  const pipeKey = String(raw.pipeKey || '').trim();
+  const status = String(raw.status || '');
+  const createdAt = Number(raw.createdAt);
+  if (!id || !pipeKey || !STATUS_RANK.hasOwnProperty(status) || status === PIPE_STATUS.none) {
+    return null;
+  }
+  if (!Number.isFinite(createdAt)) return null;
+
+  // 只收常见位图的 data URL,避免把别的东西当照片塞进来
+  const isImageData = (value) => typeof value === 'string'
+    && /^data:image\/(jpeg|png|webp);base64,/i.test(value);
+  const photo = isImageData(raw.photo) ? raw.photo : '';
+  const signature = isImageData(raw.signature) ? raw.signature : '';
+
+  return {
+    id,
+    modelKey: String(raw.modelKey || 'unknown'),
+    pipeKey,
+    pipeCode: String(raw.pipeCode || ''),
+    pipeName: String(raw.pipeName || ''),
+    pipeSystem: String(raw.pipeSystem || ''),
+    status,
+    actor: String(raw.actor || '').trim(),
+    note: String(raw.note || '').trim(),
+    photo,
+    signature,
+    voided: Boolean(raw.voided),
+    voidedBy: String(raw.voidedBy || '').trim(),
+    voidReason: String(raw.voidReason || '').trim(),
+    voidedAt: Number.isFinite(Number(raw.voidedAt)) ? Number(raw.voidedAt) : 0,
+    voidedAtISO: String(raw.voidedAtISO || ''),
+    createdAt,
+    createdAtISO: String(raw.createdAtISO || new Date(createdAt).toISOString()),
+  };
+}
+
+/**
+ * 从备份文件恢复记录。只加本机没有的 id,不会把作废状态覆盖回去。
+ * 返回新增的条数。
+ */
+export async function importRecords(records) {
+  const cleaned = (Array.isArray(records) ? records : [])
+    .map(normalizeImportedRecord)
+    .filter(Boolean);
+  if (!cleaned.length) throw new Error('备份文件里没有能用的记录。');
+
+  const db = await openDatabase();
+  try {
+    const existing = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const request = tx.objectStore(STORE_NAME).getAllKeys();
+      request.onsuccess = () => resolve(new Set(request.result || []));
+      request.onerror = () => reject(request.error || new Error('读不到本机记录。'));
+    });
+
+    const fresh = cleaned.filter((record) => !existing.has(record.id));
+    if (!fresh.length) return 0;
+
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      fresh.forEach((record) => store.put(record));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('备份没恢复进去。'));
+      tx.onabort = () => reject(tx.error || new Error('备份没恢复进去。'));
+    });
+    return fresh.length;
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * 清空这台设备上的全部交底记录,换模型也不保留。
  */
