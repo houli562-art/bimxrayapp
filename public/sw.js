@@ -10,7 +10,7 @@ const core = [
   new URL('index.html', scope).href,
   new URL('manifest.webmanifest', scope).href,
   new URL('icon.svg', scope).href,
-  new URL('pet/pet.svg', scope).href,
+  new URL('pet/pet.svg?v=20261216', scope).href,
   new URL('data/zones.json', scope).href,
   new URL('data/cost-rules.json', scope).href,
   new URL('data/pet-faq.json', scope).href,
