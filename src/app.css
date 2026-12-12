@@ -2256,6 +2256,16 @@ body.is-roaming {
   border-bottom: 1px solid var(--line-soft);
 }
 
+.issues-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.issues-disclaimer {
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
 .health-stat {
   min-width: 0;
   padding: 12px 0 13px;

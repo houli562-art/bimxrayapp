@@ -178,6 +178,11 @@
               <span class="side-menu-major-label">模型体检</span>
               <span class="side-menu-major-value" id="health-summary">--</span>
             </button>
+            <button class="side-menu-major" id="issues-entry" type="button">
+              <span class="side-menu-major-icon" data-icon="list-checks" aria-hidden="true"></span>
+              <span class="side-menu-major-label">问题清单</span>
+              <span class="side-menu-major-value">查看</span>
+            </button>
             <button class="side-menu-major" id="qr-entry" type="button">
               <span class="side-menu-major-icon" data-icon="qr-code" aria-hidden="true"></span>
               <span class="side-menu-major-label">交底二维码</span>
@@ -751,6 +756,67 @@
               <span>导出 PDF</span>
             </button>
             <p class="about-export-status" id="health-export-status" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="issues-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="issues-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="issues-back" type="button" aria-label="返回模型">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="issues-title">问题清单</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <p class="about-intro" id="issues-intro">教学样板，不是真实项目。只列低净高、疑似碰撞和缺失属性，点条目回模型定位；结果要人工复核。</p>
+
+          <dl class="health-summary issues-summary">
+            <div class="health-stat">
+              <dt>低净高</dt>
+              <dd id="issues-low-count">--</dd>
+            </div>
+            <div class="health-stat">
+              <dt>疑似碰撞</dt>
+              <dd id="issues-collision-count">--</dd>
+            </div>
+            <div class="health-stat">
+              <dt>缺失属性</dt>
+              <dd id="issues-missing-count">--</dd>
+            </div>
+          </dl>
+
+          <p class="health-threshold">低净高报警线 <b id="issues-threshold">2.20 m</b>，可在设置 → 检查设置里改。</p>
+
+          <section class="about-section" aria-labelledby="issues-low-title">
+            <h3 class="about-section-title" id="issues-low-title">低净高</h3>
+            <p class="health-note" id="issues-low-note"></p>
+            <ul class="about-list health-list" id="issues-low-list"></ul>
+          </section>
+
+          <section class="about-section" aria-labelledby="issues-collision-title">
+            <h3 class="about-section-title" id="issues-collision-title">疑似碰撞</h3>
+            <p class="health-note" id="issues-collision-note"></p>
+            <ul class="about-list health-list" id="issues-collision-list"></ul>
+          </section>
+
+          <section class="about-section" aria-labelledby="issues-missing-title">
+            <h3 class="about-section-title" id="issues-missing-title">缺失属性</h3>
+            <p class="health-note" id="issues-missing-note"></p>
+            <ul class="about-list health-list" id="issues-missing-list"></ul>
+          </section>
+
+          <p class="health-note issues-disclaimer">只检查这三类，全部要人工复核；不生成管径、标高，也不是安全鉴定。</p>
+
+          <div class="about-export">
+            <button class="page-action" id="issues-export" type="button">
+              <span data-icon="file-down" aria-hidden="true"></span>
+              <span>导出问题清单 PDF</span>
+            </button>
+            <p class="about-export-status" id="issues-export-status" aria-live="polite"></p>
           </div>
         </div>
       </section>

@@ -227,6 +227,24 @@ const healthExport = document.querySelector('#health-export');
 const healthExportStatus = document.querySelector('#health-export-status');
 const healthIntro = document.querySelector('#health-intro');
 
+const issuesLayer = document.querySelector('#issues-layer');
+const issuesPage = issuesLayer?.querySelector('.page');
+const issuesBack = document.querySelector('#issues-back');
+const issuesEntry = document.querySelector('#issues-entry');
+const issuesIntro = document.querySelector('#issues-intro');
+const issuesLowCount = document.querySelector('#issues-low-count');
+const issuesCollisionCount = document.querySelector('#issues-collision-count');
+const issuesMissingCount = document.querySelector('#issues-missing-count');
+const issuesThreshold = document.querySelector('#issues-threshold');
+const issuesLowNote = document.querySelector('#issues-low-note');
+const issuesLowList = document.querySelector('#issues-low-list');
+const issuesCollisionNote = document.querySelector('#issues-collision-note');
+const issuesCollisionList = document.querySelector('#issues-collision-list');
+const issuesMissingNote = document.querySelector('#issues-missing-note');
+const issuesMissingList = document.querySelector('#issues-missing-list');
+const issuesExport = document.querySelector('#issues-export');
+const issuesExportStatus = document.querySelector('#issues-export-status');
+
 const importLayer = document.querySelector('#import-layer');
 const importPage = importLayer?.querySelector('.page');
 const importBack = document.querySelector('#import-back');
@@ -1619,11 +1637,13 @@ async function loadCollisionItems() {
   if (componentCount > 200) {
     collisionState = 'skipped';
     renderCollisionSection(true);
+    refreshIssuesPageIfOpen();
     return;
   }
 
   collisionState = 'busy';
   renderCollisionSection(true);
+  refreshIssuesPageIfOpen();
   const run = ++collisionRun;
   // 先让画面把“正在检查”画出来,再开始切段和比较
   await yieldToUi();
@@ -1672,6 +1692,7 @@ async function loadCollisionItems() {
   }
 
   if (run === collisionRun && healthLayer && !healthLayer.hidden) renderHealthPage();
+  if (run === collisionRun) refreshIssuesPageIfOpen();
 }
 
 function renderCollisionSection(hasViewer) {
@@ -1865,6 +1886,7 @@ function applyLowClearance(value, persist = true) {
   refreshSelectedPipeThreshold();
   syncHealthSummary();
   if (healthLayer && !healthLayer.hidden) renderHealthPage();
+  refreshIssuesPageIfOpen();
 }
 
 function openHealthPage() {
@@ -1888,6 +1910,292 @@ function updateHealthIntro() {
     healthIntro.textContent = `本机导入的 ${modelState.fileName || '模型文件'}。模型来源和许可请自行确认。${tail}`;
   } else {
     healthIntro.textContent = `教学样板，不是真实项目。${tail}`;
+  }
+}
+
+/* ---------- 问题清单 ---------- */
+
+function updateIssuesIntro() {
+  if (!issuesIntro) return;
+  const tail = '只列低净高、疑似碰撞和缺失属性，点条目回模型定位；结果要人工复核。';
+  if (modelState.kind === 'public') {
+    issuesIntro.textContent = `公开样板 Duplex Apartment（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
+  } else if (modelState.kind === 'file') {
+    issuesIntro.textContent = `本机导入的 ${modelState.fileName || '模型文件'}。模型来源和许可请自行确认。${tail}`;
+  } else {
+    issuesIntro.textContent = `教学样板，不是真实项目。${tail}`;
+  }
+}
+
+function refreshIssuesPageIfOpen() {
+  if (issuesLayer && !issuesLayer.hidden) renderIssuesPage();
+}
+
+function appendIssueItem(list, { title, meta, issue, value, alarm = false, onLocate }) {
+  if (!list) return;
+  const listItem = document.createElement('li');
+  listItem.className = 'about-item health-item health-collision-item';
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'health-collision';
+
+  const heading = document.createElement('h4');
+  const name = document.createElement('span');
+  name.textContent = title;
+  heading.append(name);
+  if (value) {
+    const amount = document.createElement('span');
+    amount.className = alarm ? 'health-value is-alarm' : 'health-value';
+    amount.textContent = value;
+    heading.append(amount);
+  }
+  button.append(heading);
+
+  if (meta) {
+    const detail = document.createElement('p');
+    detail.textContent = meta;
+    button.append(detail);
+  }
+  if (issue) {
+    const note = document.createElement('p');
+    note.className = 'health-issue';
+    note.textContent = issue;
+    button.append(note);
+  }
+
+  const hint = document.createElement('p');
+  hint.className = 'health-action-hint';
+  hint.textContent = '点一下在模型里定位';
+  button.append(hint);
+
+  button.addEventListener('click', onLocate);
+  listItem.append(button);
+  list.append(listItem);
+}
+
+function enterPerspectiveForLocate() {
+  const perspectiveTab = tabs.find((tab) => tab.dataset.mode === '透视');
+  if (perspectiveTab && getActiveTab() !== perspectiveTab) setActiveTab(perspectiveTab);
+  setZoneFilter('all');
+}
+
+function locateIssueRecord(record) {
+  closeIssuesPage();
+  enterPerspectiveForLocate();
+  const code = record.code && record.code !== '资料里没有' ? record.code : '';
+  viewer?.selectPipeByKey?.(record.key, code);
+}
+
+function locateIssueCollision(item) {
+  closeIssuesPage();
+  enterPerspectiveForLocate();
+  viewer?.focusOnCollision?.(item.a.id, item.point);
+}
+
+function renderIssuesPage() {
+  if (!issuesLayer) return;
+
+  const hasViewer = Boolean(viewer?.getPipeRecords);
+  const records = viewer?.getPipeRecords?.() || [];
+  const report = buildModelHealth(records, lowClearanceLimit);
+  const modelInfo = viewer?.getModelInfo?.();
+  const noFloors = modelInfo?.kind === 'imported' && !modelInfo.floors?.length;
+
+  if (issuesLowCount) {
+    issuesLowCount.textContent = hasViewer && !noFloors
+      ? String(report.lowClearance.count)
+      : '—';
+    issuesLowCount.classList.toggle(
+      'is-alarm',
+      hasViewer && !noFloors && report.lowClearance.count > 0,
+    );
+  }
+  if (issuesCollisionCount) {
+    if (!hasViewer) issuesCollisionCount.textContent = '--';
+    else if (collisionState === 'ready') issuesCollisionCount.textContent = String(collisionItems.length);
+    else if (collisionState === 'skipped') issuesCollisionCount.textContent = '—';
+    else if (collisionState === 'busy') issuesCollisionCount.textContent = '…';
+    else issuesCollisionCount.textContent = '--';
+  }
+  if (issuesMissingCount) {
+    issuesMissingCount.textContent = hasViewer ? String(report.missing.count) : '--';
+  }
+  if (issuesThreshold) issuesThreshold.textContent = `${report.threshold.toFixed(2)} m`;
+
+  if (issuesLowList) {
+    issuesLowList.replaceChildren();
+    if (!hasViewer) {
+      appendHealthEmpty(issuesLowList, '读不到模型，暂时不能检查净高。');
+    } else if (noFloors) {
+      appendHealthEmpty(issuesLowList, '这个模型里没有可用的楼板标高，算不出净高。');
+    } else if (report.lowClearance.count === 0) {
+      appendHealthEmpty(issuesLowList, `没有低于 ${report.threshold.toFixed(2)} m 的点位。`);
+    } else {
+      appendHealthItems(issuesLowList, report.lowClearance.items, (item) => {
+        const zone = zoneName(item.record.zoneId);
+        appendIssueItem(issuesLowList, {
+          title: item.record.name || '未命名管线',
+          meta: [item.record.system || '资料里没有', zone].filter(Boolean).join(' · '),
+          issue: `低于 ${report.threshold.toFixed(2)} m`,
+          value: `${item.clearance.toFixed(2)} m`,
+          alarm: true,
+          onLocate: () => locateIssueRecord(item.record),
+        });
+      });
+    }
+  }
+  if (issuesLowNote) {
+    if (!hasViewer) issuesLowNote.textContent = '';
+    else if (noFloors) issuesLowNote.textContent = '这个模型里没有可用的楼板标高，算不出净高。';
+    else if (report.lowClearance.count === 0) {
+      issuesLowNote.textContent = `没有低于 ${report.threshold.toFixed(2)} m 的点位。`;
+    } else {
+      issuesLowNote.textContent = `共 ${report.lowClearance.count} 处，最低 ${report.lowClearance.items[0].clearance.toFixed(2)} m。`;
+    }
+  }
+
+  if (issuesCollisionList) {
+    issuesCollisionList.replaceChildren();
+    if (!hasViewer) {
+      appendHealthEmpty(issuesCollisionList, '读不到模型，暂时不能检查碰撞。');
+    } else if (collisionState === 'skipped') {
+      appendHealthEmpty(issuesCollisionList, '机电构件太多，这次跳过疑似碰撞检查。');
+    } else if (collisionState === 'busy') {
+      appendHealthEmpty(issuesCollisionList, '正在检查，手机上可能要等几秒。');
+    } else if (collisionState === 'error') {
+      appendHealthEmpty(issuesCollisionList, '这次没有检查完，重新打开问题清单再试一次。');
+    } else if (collisionState === 'ready' && collisionItems.length === 0) {
+      appendHealthEmpty(issuesCollisionList, '没有发现不同系统管线之间的疑似碰撞。');
+    } else if (collisionState === 'ready') {
+      appendHealthItems(issuesCollisionList, collisionItems, (item) => {
+        appendIssueItem(issuesCollisionList, {
+          title: `${item.a.name || '未命名管线'} × ${item.b.name || '未命名管线'}`,
+          meta: `${item.a.system || '资料里没有'} / ${item.b.system || '资料里没有'}`,
+          issue: '包围盒粗算，需人工复核',
+          value: '疑似',
+          onLocate: () => locateIssueCollision(item),
+        });
+      });
+    }
+  }
+  if (issuesCollisionNote) {
+    if (!hasViewer) {
+      issuesCollisionNote.textContent = '';
+    } else if (collisionState === 'skipped') {
+      issuesCollisionNote.textContent = '构件太多，两两比较会拖慢手机，这次跳过；低净高和缺失属性照常列出。';
+    } else if (collisionState === 'busy') {
+      issuesCollisionNote.textContent = '正在检查，手机上可能要等几秒。';
+    } else if (collisionState === 'error') {
+      issuesCollisionNote.textContent = '这次没有检查完，重新打开再试一次。';
+    } else if (collisionState === 'ready' && collisionItems.length === 0) {
+      issuesCollisionNote.textContent = '没有发现不同系统管线之间的疑似碰撞。';
+    } else if (collisionState === 'ready') {
+      issuesCollisionNote.textContent = `发现 ${collisionItems.length} 处，全部是疑似，需要人工复核。`;
+    } else {
+      issuesCollisionNote.textContent = '还没有检查。';
+    }
+  }
+
+  if (issuesMissingList) {
+    issuesMissingList.replaceChildren();
+    if (!hasViewer) {
+      appendHealthEmpty(issuesMissingList, '读不到模型，暂时不能检查属性。');
+    } else if (report.missing.count === 0) {
+      appendHealthEmpty(issuesMissingList, '没有缺失属性。');
+    } else {
+      appendHealthItems(issuesMissingList, report.missing.items, (item) => {
+        appendIssueItem(issuesMissingList, {
+          title: item.record.name || '未命名管线',
+          meta: `系统：${item.record.system || '资料里没有'} · 类型：${item.record.type || '资料里没有'}`,
+          issue: `缺：${item.fields.join('、')}`,
+          onLocate: () => locateIssueRecord(item.record),
+        });
+      });
+    }
+  }
+  if (issuesMissingNote) {
+    if (!hasViewer) {
+      issuesMissingNote.textContent = '';
+    } else {
+      const parts = Object.entries(report.missing.byField)
+        .map(([field, count]) => `${field} ${count} 根`);
+      issuesMissingNote.textContent = parts.length ? parts.join(' · ') : '没有缺失属性。';
+    }
+  }
+}
+
+function openIssuesPage() {
+  setIssuesExportStatus('');
+  if (collisionState === 'error') collisionState = 'idle';
+  updateIssuesIntro();
+  renderIssuesPage();
+  openPageLayer(issuesLayer, issuesPage, issuesBack);
+  if (collisionState === 'idle') loadCollisionItems();
+}
+
+function closeIssuesPage() {
+  closePageLayer(issuesLayer, menuButton);
+}
+
+function buildIssuesPrintSheet() {
+  const sheet = document.createElement('div');
+  sheet.className = 'about-print-sheet';
+  sheet.setAttribute('aria-hidden', 'true');
+
+  const heading = document.createElement('h1');
+  heading.textContent = '问题清单';
+  const subtitle = document.createElement('p');
+  subtitle.className = 'about-print-sub';
+  const date = new Date().toLocaleDateString('zh-CN');
+  const modelLine = modelState.attribution || modelState.source || '';
+  subtitle.textContent = `透视筑检 · ${modelLine} · ${date} · 需人工复核`;
+  sheet.append(heading, subtitle);
+
+  const source = issuesLayer?.querySelector('.page-body');
+  if (source) {
+    const clone = source.cloneNode(true);
+    clone.querySelector('.about-export')?.remove();
+    // 纸上看不到“点一下”,提示行去掉
+    clone.querySelectorAll('.health-action-hint').forEach((hint) => hint.remove());
+    sheet.append(...clone.childNodes);
+  }
+  return sheet;
+}
+
+function setIssuesExportStatus(text) {
+  if (issuesExportStatus) issuesExportStatus.textContent = text || '';
+}
+
+async function exportIssuesPdf() {
+  if (issuesExportBusy) return;
+  if (collisionState === 'busy') {
+    setIssuesExportStatus('等疑似碰撞检查完再导出。');
+    return;
+  }
+  if (collisionState === 'idle') {
+    setIssuesExportStatus('正在检查疑似碰撞，等几秒再点一次。');
+    loadCollisionItems();
+    return;
+  }
+
+  issuesExportBusy = true;
+  if (issuesExport) issuesExport.disabled = true;
+  setIssuesExportStatus('正在生成…');
+
+  let sheet;
+  try {
+    sheet = buildIssuesPrintSheet();
+    await saveSheetAsPdf(sheet, '透视筑检-问题清单.pdf');
+    setIssuesExportStatus('已导出');
+  } catch (error) {
+    console.error('[pdf] 问题清单导出失败', error);
+    setIssuesExportStatus('导出失败，请再试一次。');
+  } finally {
+    sheet?.remove();
+    issuesExportBusy = false;
+    if (issuesExport) issuesExport.disabled = false;
+    window.setTimeout(() => setIssuesExportStatus(''), 2500);
   }
 }
 
@@ -2861,6 +3169,7 @@ function setHealthExportStatus(text) {
 }
 
 let healthExportBusy = false;
+let issuesExportBusy = false;
 
 async function exportHealthPdf() {
   if (healthExportBusy) return;
@@ -2988,6 +3297,12 @@ qrSelectAll?.addEventListener('click', () => setQrSelection(true));
 qrSelectNone?.addEventListener('click', () => setQrSelection(false));
 qrExport?.addEventListener('click', exportQrPdf);
 healthExport?.addEventListener('click', exportHealthPdf);
+issuesEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openIssuesPage();
+});
+issuesBack?.addEventListener('click', closeIssuesPage);
+issuesExport?.addEventListener('click', exportIssuesPdf);
 healthCollisionList?.addEventListener('click', (event) => {
   const button = event.target.closest('[data-collision-key]');
   if (!button) return;
@@ -3500,6 +3815,10 @@ document.addEventListener('keydown', (event) => {
   }
   if (healthLayer && !healthLayer.hidden) {
     closeHealthPage();
+    return;
+  }
+  if (issuesLayer && !issuesLayer.hidden) {
+    closeIssuesPage();
     return;
   }
   if (importLayer && !importLayer.hidden) {
