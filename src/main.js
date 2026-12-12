@@ -1435,7 +1435,7 @@ function petExplainPipe(detail) {
   if (Number.isFinite(detail.clearance)) {
     text += `，净高 ${formatMeters(detail.clearance)}`;
   }
-  petReact('happy');
+  petReact('thinking');
   petSay(`${text}。`, { duration: 5600 });
 }
 

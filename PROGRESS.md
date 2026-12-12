@@ -133,7 +133,7 @@
 
 ## 2026-12-12 桌宠接入 Clawd 图包(用户确认授权)
 - 用户把 Clawd 图包放进 `public/pet/`:`idle`、`happy`、`sleeping`、`thinking`、`walk`、`working` 六个 GIF 加同名 PNG,另有 `clawd.png` 和 `README.txt`。用户在同一天确认这组图有授权,可以放到线上;授权记录写到 `public/pet/来源.md`,没有从 clawd-on-desk 仓库下载或拷贝这些文件。
-- `src/main.js` 增加按状态切图:待机 `idle`、开心 `happy`、睡觉 `sleeping`、思考 `thinking`、漫游/拖动 `walk`、新手引导 `working`;没有 alert GIF,低净高沿用 `idle` 加晃动和报警红圈;`prefers-reduced-motion` 时用同名 PNG。`pet/pet.png` / `pet.webp` 仍可覆盖整套状态图,`pet.svg` 作为加载失败兜底。
+- `src/main.js` 增加按状态切图:待机 `idle`、开心 `happy`(体检完成/教程开场)、睡觉 `sleeping`、点管线解释 `thinking`、漫游/拖动 `walk`、新手引导 `working`;没有 alert GIF,低净高沿用 `idle` 加晃动和报警红圈;`prefers-reduced-motion` 时用同名 PNG。`pet/pet.png` / `pet.webp` 仍可覆盖整套状态图,`pet.svg` 作为加载失败兜底。
 - `index.html` 默认图改为 `pet/idle.gif?v=20261217`;`public/sw.js` 缓存升到 `bimxray-shell-2026-12-17`,预缓存六张 GIF、六张 PNG 和 `pet.svg`。
 - `src/app.css` 在 GIF 模式下不再叠 CSS 的待机、睡觉、开心、思考动画,只保留报警晃动、拖动放大和红圈;`scale: 1.2`、`image-rendering: pixelated` 让 360 px 图在 56 px 下更清楚。
 - `npm run build` 通过(JS 862.13 KB / gzip 232.40 KB,CSS 77.67 KB / gzip 14.42 KB)。没有跑无头浏览器,手机上的 GIF 清晰度、状态切换速度、离线缓存和旧缓存升级待验收。
