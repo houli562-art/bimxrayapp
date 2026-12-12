@@ -415,12 +415,30 @@ button {
   transform: scale(1.05);
 }
 
+/* 用 GIF 图包时,待机、睡觉、开心、思考都交给 GIF 自己动;
+   报警没有对应 GIF,保留晃动和红圈;拖动保留放大 */
+.pet.is-gif .pet-image {
+  animation: none;
+  scale: 1.2;
+  image-rendering: pixelated;
+}
+
+.pet.is-gif.is-alert .pet-image {
+  animation: pet-alert 900ms ease;
+}
+
+.pet.is-gif.is-dragging .pet-image {
+  animation: none;
+  transform: scale(1.05);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pet-image,
   .pet.is-sleeping .pet-image,
   .pet.is-happy .pet-image,
   .pet.is-alert .pet-image,
-  .pet.is-thinking .pet-image {
+  .pet.is-thinking .pet-image,
+  .pet.is-gif.is-alert .pet-image {
     animation: none;
   }
 }

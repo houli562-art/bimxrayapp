@@ -3,14 +3,26 @@
  * 更新时让用户点一次「刷新」,避免一直用旧版。
  */
 
-const CACHE = 'bimxray-shell-2026-12-16';
+const CACHE = 'bimxray-shell-2026-12-17';
 const scope = self.registration.scope;
 const core = [
   scope,
   new URL('index.html', scope).href,
   new URL('manifest.webmanifest', scope).href,
   new URL('icon.svg', scope).href,
-  new URL('pet/pet.svg?v=20261216', scope).href,
+  new URL('pet/pet.svg?v=20261217', scope).href,
+  new URL('pet/idle.gif?v=20261217', scope).href,
+  new URL('pet/happy.gif?v=20261217', scope).href,
+  new URL('pet/sleeping.gif?v=20261217', scope).href,
+  new URL('pet/thinking.gif?v=20261217', scope).href,
+  new URL('pet/walk.gif?v=20261217', scope).href,
+  new URL('pet/working.gif?v=20261217', scope).href,
+  new URL('pet/idle.png?v=20261217', scope).href,
+  new URL('pet/happy.png?v=20261217', scope).href,
+  new URL('pet/sleeping.png?v=20261217', scope).href,
+  new URL('pet/thinking.png?v=20261217', scope).href,
+  new URL('pet/walk.png?v=20261217', scope).href,
+  new URL('pet/working.png?v=20261217', scope).href,
   new URL('data/zones.json', scope).href,
   new URL('data/cost-rules.json', scope).href,
   new URL('data/pet-faq.json', scope).href,

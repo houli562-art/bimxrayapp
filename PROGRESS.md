@@ -128,5 +128,12 @@
 ## 2026-12-12 反馈修复(底栏、侧边栏、桌宠)
 - 底栏「扫码」「拍照」现在有反应:扫码打开扫码页,拍照打开透视相机;从底栏进的相机关闭后回模型,不再跳回 AR 页。
 - 侧边面板按《界面修改清单》第三包第 3 条重新分组:模型(模型文件、精细等级、模型体检)、记录(交底记录、问题清单、交底二维码)、辅助(AR 透视、桌宠指引、常见问题);底栏的扫码、拍照不在菜单里重复,新增「交底记录」入口。
-- 桌宠按 clawd-on-desk 只借鉴交互:可拖动并记住位置、双击贴边、45 秒闲置睡觉、点醒、答对/报警/思考动画;没有拷它的代码或美术。
+- 桌宠按 clawd-on-desk 只借鉴交互:可拖动并记住位置、双击贴边、45 秒闲置睡觉、点醒、答对/报警/思考动画;没有拷它的代码;美术后来由用户提供,见下一节。
 - 形象换成项目自己画的橙色像素螃蟹 `public/pet/pet.svg`:两只大钳、六条短腿、会眨眼;不是 clawd 原图,没有使用它的色板或轮廓。clawd-on-desk 的代码是 AGPL-3.0,`assets/LICENSE` 对美术写的是 All Rights Reserved 并注明 Clawd 角色归 Anthropic,所以没有拷。说明更新到 `docs/桌宠参考.md`、`public/pet/README.md` 和 README。Service Worker 缓存版本升到 `bimxray-shell-2026-12-16`,并把 `pet/pet.svg` 加进预缓存;图片地址带 `?v=20261216`,绕过旧的 10 分钟 HTTP 缓存,手机不会继续显示旧的灰圆。
+
+## 2026-12-12 桌宠接入 Clawd 图包(用户确认授权)
+- 用户把 Clawd 图包放进 `public/pet/`:`idle`、`happy`、`sleeping`、`thinking`、`walk`、`working` 六个 GIF 加同名 PNG,另有 `clawd.png` 和 `README.txt`。用户在同一天确认这组图有授权,可以放到线上;授权记录写到 `public/pet/来源.md`,没有从 clawd-on-desk 仓库下载或拷贝这些文件。
+- `src/main.js` 增加按状态切图:待机 `idle`、开心 `happy`、睡觉 `sleeping`、思考 `thinking`、漫游/拖动 `walk`、新手引导 `working`;没有 alert GIF,低净高沿用 `idle` 加晃动和报警红圈;`prefers-reduced-motion` 时用同名 PNG。`pet/pet.png` / `pet.webp` 仍可覆盖整套状态图,`pet.svg` 作为加载失败兜底。
+- `index.html` 默认图改为 `pet/idle.gif?v=20261217`;`public/sw.js` 缓存升到 `bimxray-shell-2026-12-17`,预缓存六张 GIF、六张 PNG 和 `pet.svg`。
+- `src/app.css` 在 GIF 模式下不再叠 CSS 的待机、睡觉、开心、思考动画,只保留报警晃动、拖动放大和红圈;`scale: 1.2`、`image-rendering: pixelated` 让 360 px 图在 56 px 下更清楚。
+- `npm run build` 通过(JS 862.13 KB / gzip 232.40 KB,CSS 77.67 KB / gzip 14.42 KB)。没有跑无头浏览器,手机上的 GIF 清晰度、状态切换速度、离线缓存和旧缓存升级待验收。

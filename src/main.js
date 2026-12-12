@@ -1009,13 +1009,17 @@ costExport?.addEventListener('click', exportCostPdf);
 costDelayDays?.addEventListener('input', renderCostPage);
 costDailyLoss?.addEventListener('input', renderCostPage);
 
-/* ---------- 桌宠:原创像素螃蟹、开关、一句话气泡 ---------- */
+/* ---------- 桌宠:Clawd 图包、开关、一句话气泡 ---------- */
 
 const PET_STORAGE_KEY = 'bimxray-pet';
 const PET_TUTORIAL_KEY = 'bimxray-pet-tutorial';
 const PET_VOICE_KEY = 'bimxray-pet-voice';
 // 换图不用改代码:public/pet/ 里放 pet.png 或 pet.webp 会自动优先显示
 const PET_ART_CANDIDATES = ['pet/pet.png', 'pet/pet.webp'];
+// 用户提供的 Clawd 图包:六个状态各一张 GIF,同名 PNG 给减少动态效果时用
+const PET_ART_STATES = ['idle', 'happy', 'sleeping', 'thinking', 'walk', 'working'];
+const PET_ART_VERSION = '20261217';
+const petMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const PET_TIPS = [
   '点顶栏的眼睛按钮，墙和地板会变透明。',
   '点一根管线，可以看类型、管径和标高。',
@@ -1043,7 +1047,7 @@ let petHealthKey = '';
 let petLayerVisible = true;
 
 // 桌宠交互按 clawd-on-desk 的思路做:可拖动、双击贴边、闲置会睡、有状态动画。
-// 只借鉴交互,没有拷贝它的 AGPL 代码;美术也另写 All Rights Reserved,没有使用。
+// 只借鉴交互,没有拷贝它的 AGPL 代码;图包由用户提供并确认有授权,见 public/pet/来源.md。
 const PET_POSITION_KEY = 'bimxray-pet-position';
 const PET_SIZE = 56;
 const PET_SLEEP_DELAY = 45000;
@@ -1053,6 +1057,8 @@ let petLastTapAt = 0;
 let petEdge = false;
 let petDrag = null;
 let petSuppressClick = false;
+let petArtMode = 'gif';
+let petArtState = '';
 
 function readPetPosition() {
   try {
@@ -1113,6 +1119,7 @@ function schedulePetSleep(delay = PET_SLEEP_DELAY) {
       return;
     }
     pet.classList.add('is-sleeping');
+    syncPetArt();
   }, delay);
 }
 
@@ -1120,6 +1127,7 @@ function wakePet() {
   if (!pet) return false;
   const wasSleeping = pet.classList.contains('is-sleeping');
   pet.classList.remove('is-sleeping');
+  syncPetArt();
   if (petEnabled) schedulePetSleep();
   return wasSleeping;
 }
@@ -1137,6 +1145,7 @@ function setPetEdge(on) {
   }
   petEdge = Boolean(on);
   pet.classList.toggle('is-edge', petEdge);
+  syncPetArt();
   if (!petEdge) schedulePetSleep();
 }
 
@@ -1148,8 +1157,10 @@ function petReact(kind, duration = 900) {
   pet.classList.remove('is-happy', 'is-alert', 'is-thinking');
   void pet.offsetWidth;
   pet.classList.add(`is-${kind}`);
+  syncPetArt();
   petReactionTimer = window.setTimeout(() => {
     pet.classList.remove(`is-${kind}`);
+    syncPetArt();
   }, duration);
 }
 
@@ -1158,6 +1169,7 @@ function handlePetPointerDown(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   if (petEdge) setPetEdge(false);
   pet.classList?.remove('is-sleeping');
+  syncPetArt();
   const rect = appShell?.getBoundingClientRect();
   const petRect = pet.getBoundingClientRect();
   if (!rect) return;
@@ -1178,6 +1190,7 @@ function handlePetPointerDown(event) {
     moved: false,
   };
   pet.classList.add('is-dragging');
+  syncPetArt();
   window.clearTimeout(petSleepTimer);
   try {
     petBody.setPointerCapture(event.pointerId);
@@ -1198,6 +1211,7 @@ function handlePetPointerUp(event) {
   const moved = petDrag.moved;
   petDrag = null;
   pet.classList.remove('is-dragging');
+  syncPetArt();
   try {
     petBody?.releasePointerCapture(event.pointerId);
   } catch (error) {}
@@ -1326,6 +1340,7 @@ function setPetEnabled(on, { persist = true, quiet = false } = {}) {
   } else {
     schedulePetSleep();
   }
+  syncPetArt();
   syncPetSettingsUI();
   if (petEnabled && !quiet) {
     if (!petTutorialSeen()) {
@@ -1375,6 +1390,7 @@ function startPetTutorial({ force = false } = {}) {
   petReact('happy');
   petTutorialActive = true;
   petTutorialIndex = 0;
+  syncPetArt();
   renderPetTutorialStep();
 }
 
@@ -1382,6 +1398,7 @@ function finishPetTutorial() {
   petTutorialActive = false;
   markPetTutorialSeen();
   hidePetBubble();
+  syncPetArt();
   schedulePetSleep();
 }
 
@@ -1477,16 +1494,59 @@ function startPetRoamWatch() {
   }, 700);
 }
 
+function petArtSource(state) {
+  const ext = petMotionQuery?.matches ? 'png' : 'gif';
+  return `${import.meta.env.BASE_URL}pet/${state}.${ext}?v=${PET_ART_VERSION}`;
+}
+
+function resolvePetArtState() {
+  if (!pet) return 'idle';
+  if (pet.classList.contains('is-sleeping')) return 'sleeping';
+  if (pet.classList.contains('is-happy')) return 'happy';
+  if (pet.classList.contains('is-thinking')) return 'thinking';
+  if (pet.classList.contains('is-alert')) return 'idle';
+  if (pet.classList.contains('is-dragging')) return 'walk';
+  if (petTutorialActive) return 'working';
+  if (appShell?.classList.contains('is-roaming')) return 'walk';
+  return 'idle';
+}
+
+function syncPetArt() {
+  if (!pet || !petImage || petArtMode !== 'gif') return;
+  const state = resolvePetArtState();
+  if (state === petArtState) return;
+  petArtState = state;
+  pet.classList.add('is-gif');
+  petImage.src = petArtSource(state);
+}
+
+function preloadPetArt() {
+  if (petArtMode !== 'gif') return;
+  PET_ART_STATES.forEach((state) => {
+    const image = new Image();
+    image.src = petArtSource(state);
+  });
+}
+
 function loadPetArt() {
   if (!petImage) return;
   const base = import.meta.env.BASE_URL;
   let index = 0;
   const tryNext = () => {
-    if (index >= PET_ART_CANDIDATES.length) return;
+    if (index >= PET_ART_CANDIDATES.length) {
+      petArtMode = 'gif';
+      pet.classList.add('is-gif');
+      syncPetArt();
+      preloadPetArt();
+      return;
+    }
     const source = `${base}${PET_ART_CANDIDATES[index]}`;
     index += 1;
     const probe = new Image();
     probe.onload = () => {
+      petArtMode = 'single';
+      petArtState = '';
+      pet.classList.remove('is-gif');
       petImage.src = source;
     };
     probe.onerror = tryNext;
@@ -1494,6 +1554,22 @@ function loadPetArt() {
   };
   tryNext();
 }
+
+petImage?.addEventListener('error', () => {
+  if (petArtMode !== 'gif') return;
+  petArtMode = 'single';
+  petArtState = '';
+  pet.classList.remove('is-gif');
+  petImage.src = `${import.meta.env.BASE_URL}pet/pet.svg?v=${PET_ART_VERSION}`;
+});
+
+petMotionQuery?.addEventListener?.('change', () => {
+  if (petArtMode !== 'gif') return;
+  const current = petArtState || 'idle';
+  petArtState = '';
+  petImage.src = petArtSource(current);
+  preloadPetArt();
+});
 
 petBody?.addEventListener('click', () => {
   if (petSuppressClick) {
@@ -6655,6 +6731,7 @@ function setRoamMode(on) {
     stopPetRoamWatch();
     exitRoamDisplay();
   }
+  syncPetArt();
 }
 
 tabs.forEach((tab) => {
