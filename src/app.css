@@ -234,7 +234,8 @@ button {
 .pet {
   position: absolute;
   right: calc(var(--safe-right) + 12px);
-  bottom: calc(var(--safe-bottom) + 78px);
+  /* 趴在底部玻璃框上边沿:下半身搭在框上,不再浮在框外 */
+  bottom: calc(var(--safe-bottom) + 50px);
   z-index: 34;
   width: 56px;
   height: 56px;
@@ -318,7 +319,8 @@ button {
   height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14));
-  animation: pet-float 5.2s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  animation: pet-dance 1.6s ease-in-out infinite;
   transition: transform 220ms var(--motion-spring);
 }
 
@@ -326,13 +328,20 @@ button {
   transform: scale(0.92);
 }
 
-@keyframes pet-float {
+/* 平时在框边扭动跳舞:左右摇摆 + 轻轻下蹲回弹,脚下不动像趴着 */
+@keyframes pet-dance {
   0%,
   100% {
-    translate: 0 0;
+    transform: rotate(-6deg) translateY(0) scale(1, 1);
+  }
+  25% {
+    transform: rotate(0deg) translateY(-5px) scale(0.97, 1.04);
   }
   50% {
-    translate: 0 -4px;
+    transform: rotate(6deg) translateY(0) scale(1.03, 0.96);
+  }
+  75% {
+    transform: rotate(0deg) translateY(-5px) scale(0.97, 1.04);
   }
 }
 
