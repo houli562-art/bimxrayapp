@@ -116,6 +116,14 @@ const briefingConfirm = document.querySelector('#briefing-confirm');
 const briefingConfirmNote = document.querySelector('#briefing-confirm-note');
 const briefingHistory = document.querySelector('#briefing-history');
 const briefingRecordList = document.querySelector('#briefing-record-list');
+const briefingVoiceNote = document.querySelector('#briefing-voice-note');
+const briefingListen = document.querySelector('#briefing-listen');
+const briefingListenLabel = document.querySelector('#briefing-listen-label');
+const briefingCaption = document.querySelector('#briefing-caption');
+const briefingPause = document.querySelector('#briefing-pause');
+const briefingReplay = document.querySelector('#briefing-replay');
+const briefingRate = document.querySelector('#briefing-rate');
+const briefingHeard = document.querySelector('#briefing-heard');
 
 const recordsLayer = document.querySelector('#records-layer');
 const recordsPage = recordsLayer?.querySelector('.page');
@@ -878,6 +886,361 @@ function renderBriefingPage(detail) {
   renderBriefingRules(detail.system);
 }
 
+/* ---------- 语音交底:用浏览器自带的中文语音,不调用本项目服务器或付费服务 ---------- */
+
+const VOICE_RATES = [0.8, 1, 1.2];
+const VOICE_CAPTION_IDLE = '点「朗读交底」开始，字幕会显示在这里。';
+
+let voiceSupported = false;
+try {
+  voiceSupported = Boolean(
+    window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function',
+  );
+} catch (error) {
+  voiceSupported = false;
+}
+
+let briefingVoiceFinished = false;
+let briefingVoiceRecordReady = false;
+let briefingVoiceRun = 0;
+let briefingVoiceSegments = [];
+let briefingVoiceRate = 1;
+let briefingVoicePaused = false;
+let briefingVoiceUtterance = null;
+let briefingVoiceStartTimer = 0;
+let briefingVoiceStarted = false;
+let briefingVoiceBeginAt = 0;
+
+function speechMillimeters(value) {
+  return `${Math.round(value * 1000)} 毫米`;
+}
+
+function speechDiameter(detail) {
+  if (detail.type === '矩形风管') {
+    if (Number.isFinite(detail.width) && Number.isFinite(detail.height)) {
+      return `宽 ${speechMillimeters(detail.width)}，高 ${speechMillimeters(detail.height)}`;
+    }
+    return '资料里没有';
+  }
+
+  const property = Number.isFinite(detail.diameter) ? detail.diameter : null;
+  const geometry = Number.isFinite(detail.geometryDiameter) ? detail.geometryDiameter : null;
+  if (!detail.imported) return property === null ? '资料里没有' : speechMillimeters(property);
+  if (property !== null && geometry !== null) {
+    return Math.abs(property - geometry) > 0.002
+      ? `资料 ${speechMillimeters(property)}，几何量出来 ${speechMillimeters(geometry)}`
+      : speechMillimeters(property);
+  }
+  if (property !== null) return speechMillimeters(property);
+  if (geometry !== null) return `资料里没有，几何量出来 ${speechMillimeters(geometry)}`;
+  return '资料里没有';
+}
+
+function speechElevation(detail) {
+  const property = Number.isFinite(detail.elevation) ? detail.elevation : null;
+  const geometry = Number.isFinite(detail.geometryElevation) ? detail.geometryElevation : null;
+  if (!detail.imported) return property === null ? '资料里没有' : `${property.toFixed(2)} 米`;
+  if (property !== null && geometry !== null) {
+    return Math.abs(property - geometry) > 0.03
+      ? `资料 ${property.toFixed(2)} 米，几何量出来 ${geometry.toFixed(2)} 米`
+      : `${property.toFixed(2)} 米`;
+  }
+  if (property !== null) return `${property.toFixed(2)} 米`;
+  if (geometry !== null) return `资料里没有，几何量出来 ${geometry.toFixed(2)} 米`;
+  return '资料里没有';
+}
+
+function speechClearance(detail) {
+  if (!Number.isFinite(detail.clearance) || detail.clearanceRelevant === false) {
+    return '资料里没有';
+  }
+  let text = `${detail.clearance.toFixed(2)} 米`;
+  if (detail.low) {
+    const limit = Number.isFinite(detail.lowLimit) ? detail.lowLimit.toFixed(2) : '';
+    text += limit ? `，低于 ${limit} 米报警线，注意` : '，低于报警线，注意';
+  }
+  return text;
+}
+
+function buildBriefingVoiceSegments(detail) {
+  const segments = [
+    `交底卡：${detail.name || '未命名管线'}。系统：${detail.system || '资料里没有'}。类型：${detail.type || '资料里没有'}。`,
+    `管径：${speechDiameter(detail)}。`,
+    `标高：${speechElevation(detail)}。`,
+  ];
+
+  if (Number.isFinite(detail.clearance) && detail.clearanceRelevant !== false) {
+    segments.push(`净高：${speechClearance(detail)}。`);
+  }
+
+  const rules = briefingSample.rules?.[detail.system];
+  const items = Array.isArray(rules) && rules.length ? rules : null;
+  segments.push('禁止事项。');
+  if (items) {
+    for (const rule of items) segments.push(rule);
+  } else {
+    segments.push(briefingSample.fallback || '资料里没有这条管线的交底要点。');
+  }
+
+  if (detail.imported && Array.isArray(detail.conflicts) && detail.conflicts.length) {
+    segments.push('资料值和模型量出来的值有对不上的地方，请核对卡片上的提示。');
+  }
+
+  segments.push('语音只是辅助，不能代替书面交底和签字。');
+  return segments;
+}
+
+function chineseVoice() {
+  if (!voiceSupported) return null;
+  const voices = window.speechSynthesis.getVoices?.() || [];
+  return voices.find((voice) => /^zh/i.test(voice.lang) && voice.localService)
+    || voices.find((voice) => /^zh/i.test(voice.lang))
+    || null;
+}
+
+function setBriefingCaption(text) {
+  if (briefingCaption) briefingCaption.textContent = text;
+}
+
+function setBriefingPauseLabel(paused) {
+  if (!briefingPause) return;
+  briefingPause.textContent = paused ? '继续' : '暂停';
+  briefingPause.setAttribute('aria-label', paused ? '继续朗读' : '暂停朗读');
+}
+
+function updateBriefingHeard() {
+  if (!briefingHeard) return;
+  const show = Boolean(
+    voiceSupported
+    && briefingVoiceFinished
+    && briefingVoiceRecordReady
+    && briefingCurrentStatus === PIPE_STATUS.none,
+  );
+  briefingHeard.hidden = !show;
+  if (briefingVoiceFinished && briefingVoiceRecordReady && !briefingVoiceUtterance) {
+    setBriefingCaption(
+      briefingCurrentStatus === PIPE_STATUS.none
+        ? '朗读完毕。点「我已听清」继续，或点「重播」再听一遍。'
+        : '朗读完毕。',
+    );
+  }
+}
+
+function refreshBriefingVoiceNote() {
+  if (!briefingVoiceNote) return;
+  if (!voiceSupported) {
+    briefingVoiceNote.textContent = '这个浏览器不能朗读，请看文字交底。换一个浏览器可能可以。';
+    return;
+  }
+  const voices = window.speechSynthesis.getVoices?.() || [];
+  const hasChinese = voices.some((voice) => /^zh/i.test(voice.lang));
+  if (voices.length > 0 && !hasChinese) {
+    briefingVoiceNote.textContent =
+      '没有检测到中文语音，可能不会出声。请到手机系统设置里下载中文语音；字幕仍然可以看。';
+  } else {
+    briefingVoiceNote.textContent =
+      '第一次必须手动点按钮才会出声。朗读大约半分钟，可以暂停或重播。';
+  }
+}
+
+function stopBriefingVoice() {
+  briefingVoiceRun += 1;
+  briefingVoiceFinished = false;
+  briefingVoicePaused = false;
+  briefingVoiceStarted = false;
+  briefingVoiceBeginAt = 0;
+  window.clearTimeout(briefingVoiceStartTimer);
+  briefingVoiceStartTimer = 0;
+  briefingVoiceUtterance = null;
+  if (briefingPause) briefingPause.disabled = true;
+  if (
+    voiceSupported
+    && (window.speechSynthesis.speaking
+      || window.speechSynthesis.pending
+      || window.speechSynthesis.paused)
+  ) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch (error) {}
+  }
+  setBriefingPauseLabel(false);
+  updateBriefingHeard();
+  setBriefingCaption(VOICE_CAPTION_IDLE);
+}
+
+function setupBriefingVoice() {
+  briefingVoiceSegments = [];
+  stopBriefingVoice();
+  if (briefingRate) briefingRate.textContent = `语速 ${briefingVoiceRate.toFixed(1)}×`;
+
+  if (!voiceSupported) {
+    if (briefingListen) briefingListen.disabled = true;
+    if (briefingListenLabel) briefingListenLabel.textContent = '不能朗读';
+    [briefingPause, briefingReplay, briefingRate].forEach((button) => {
+      if (button) button.disabled = true;
+    });
+    refreshBriefingVoiceNote();
+    setBriefingCaption('这个浏览器不能朗读，请看文字。');
+    return;
+  }
+
+  if (briefingListen) briefingListen.disabled = false;
+  if (briefingListenLabel) briefingListenLabel.textContent = '朗读交底';
+  if (briefingPause) briefingPause.disabled = true;
+  [briefingReplay, briefingRate].forEach((button) => {
+    if (button) button.disabled = false;
+  });
+  refreshBriefingVoiceNote();
+}
+
+function finishBriefingVoice(run) {
+  if (run !== briefingVoiceRun) return;
+
+  // 有的浏览器没有中文语音时会瞬间把所有句子“读完”。没有真正开始过，就不算听完。
+  const played = briefingVoiceStarted
+    || (briefingVoiceBeginAt > 0 && performance.now() - briefingVoiceBeginAt > 1500);
+  if (!played) {
+    briefingVoiceUtterance = null;
+    briefingVoicePaused = false;
+    briefingVoiceFinished = false;
+    setBriefingPauseLabel(false);
+    if (briefingPause) briefingPause.disabled = true;
+    updateBriefingHeard();
+    setBriefingCaption('没有听到朗读。请检查手机的中文语音设置；字幕仍然可以看。');
+    if (briefingVoiceNote) {
+      briefingVoiceNote.textContent =
+        '没有出声。请到手机系统设置里下载中文语音，或换一个浏览器；文字交底不受影响。';
+    }
+    return;
+  }
+
+  briefingVoiceUtterance = null;
+  briefingVoicePaused = false;
+  briefingVoiceFinished = true;
+  setBriefingPauseLabel(false);
+  if (briefingPause) briefingPause.disabled = true;
+  setBriefingCaption(
+    briefingCurrentStatus === PIPE_STATUS.none
+      ? '朗读完毕。点「我已听清」继续，或点「重播」再听一遍。'
+      : '朗读完毕。',
+  );
+  updateBriefingHeard();
+}
+
+function speakBriefingSegment(run, index) {
+  if (run !== briefingVoiceRun) return;
+  if (index >= briefingVoiceSegments.length) {
+    finishBriefingVoice(run);
+    return;
+  }
+
+  const text = briefingVoiceSegments[index];
+  const utterance = new window.SpeechSynthesisUtterance(text);
+  const voice = chineseVoice();
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang || 'zh-CN';
+  utterance.rate = briefingVoiceRate;
+  utterance.pitch = 1;
+  utterance.volume = 1;
+
+  utterance.onstart = () => {
+    if (run !== briefingVoiceRun) return;
+    window.clearTimeout(briefingVoiceStartTimer);
+    briefingVoiceStartTimer = 0;
+    briefingVoiceStarted = true;
+    setBriefingCaption(text);
+  };
+
+  utterance.onend = () => {
+    if (run !== briefingVoiceRun) return;
+    window.clearTimeout(briefingVoiceStartTimer);
+    briefingVoiceStartTimer = 0;
+    briefingVoiceUtterance = null;
+    speakBriefingSegment(run, index + 1);
+  };
+
+  utterance.onerror = (event) => {
+    if (run !== briefingVoiceRun) return;
+    if (event.error === 'interrupted' || event.error === 'canceled') return;
+    window.clearTimeout(briefingVoiceStartTimer);
+    briefingVoiceStartTimer = 0;
+    briefingVoiceUtterance = null;
+    briefingVoiceFinished = false;
+    briefingVoicePaused = false;
+    setBriefingPauseLabel(false);
+    if (briefingPause) briefingPause.disabled = true;
+    updateBriefingHeard();
+    setBriefingCaption('朗读出错了，可以看上面的文字，或再点一次「朗读交底」。');
+    if (briefingVoiceNote) {
+      briefingVoiceNote.textContent =
+        '朗读没有完成。请检查手机的中文语音设置；语音只是辅助，文字交底不受影响。';
+    }
+  };
+
+  briefingVoiceUtterance = utterance;
+  // 先把字幕放上去:有些浏览器不派发 onstart,字幕也不能空着
+  setBriefingCaption(text);
+  window.clearTimeout(briefingVoiceStartTimer);
+  briefingVoiceStartTimer = window.setTimeout(() => {
+    if (run !== briefingVoiceRun || briefingVoiceUtterance !== utterance) return;
+    // 有些浏览器不会报错,只是一直不出声;等不到开始就提示一次
+    if (
+      window.speechSynthesis.speaking
+      || window.speechSynthesis.pending
+      || window.speechSynthesis.paused
+    ) return;
+    briefingVoiceUtterance = null;
+    briefingVoiceFinished = false;
+    setBriefingPauseLabel(false);
+    if (briefingPause) briefingPause.disabled = true;
+    updateBriefingHeard();
+    setBriefingCaption('没有听到朗读。请检查手机的中文语音设置；字幕仍然可以看。');
+    if (briefingVoiceNote) {
+      briefingVoiceNote.textContent =
+        '没有出声。请到手机系统设置里下载中文语音，或换一个浏览器；文字交底不受影响。';
+    }
+  }, 4000);
+
+  window.speechSynthesis.speak(utterance);
+}
+
+function startBriefingVoice() {
+  if (!voiceSupported || !selectedPipeDetail) return;
+  stopBriefingVoice();
+  briefingVoiceSegments = buildBriefingVoiceSegments(selectedPipeDetail);
+  briefingVoicePaused = false;
+  briefingVoiceStarted = false;
+  briefingVoiceBeginAt = performance.now();
+  setBriefingPauseLabel(false);
+  if (briefingPause) briefingPause.disabled = false;
+  setBriefingCaption('正在准备朗读…');
+  speakBriefingSegment(briefingVoiceRun, 0);
+}
+
+function toggleBriefingPause() {
+  if (!voiceSupported || !briefingVoiceUtterance) return;
+  if (briefingVoicePaused) {
+    window.speechSynthesis.resume();
+    briefingVoicePaused = false;
+  } else {
+    window.speechSynthesis.pause();
+    briefingVoicePaused = true;
+  }
+  setBriefingPauseLabel(briefingVoicePaused);
+}
+
+function cycleBriefingRate() {
+  const index = VOICE_RATES.indexOf(briefingVoiceRate);
+  briefingVoiceRate = VOICE_RATES[(index + 1) % VOICE_RATES.length];
+  if (briefingRate) briefingRate.textContent = `语速 ${briefingVoiceRate.toFixed(1)}×`;
+}
+
+if (voiceSupported) {
+  try {
+    window.speechSynthesis.addEventListener?.('voiceschanged', refreshBriefingVoiceNote);
+  } catch (error) {}
+}
+
 /* ---------- 交底状态和本地记录 ---------- */
 
 let briefingRecordRun = 0;
@@ -1031,12 +1394,14 @@ function setBriefingAction(status, failed = false) {
   if (failed) {
     briefingConfirm.hidden = true;
     briefingConfirmNote.textContent = '记录读不出来。换个浏览器试试，或看看是不是开了无痕模式。';
+    updateBriefingHeard();
     return;
   }
 
   if (status === PIPE_STATUS.confirmed) {
     briefingConfirm.hidden = true;
     briefingConfirmNote.textContent = '这根管线已经确认安装。';
+    updateBriefingHeard();
     return;
   }
 
@@ -1048,6 +1413,7 @@ function setBriefingAction(status, failed = false) {
     briefingConfirm.textContent = '我已看懂';
     briefingConfirmNote.textContent = '装前确认，装完再确认。';
   }
+  updateBriefingHeard();
 }
 
 function signaturePoint(event) {
@@ -1177,6 +1543,8 @@ function removeProofPhoto() {
 async function refreshBriefingRecords(detail = selectedPipeDetail) {
   if (!detail?.key || !briefingState) return;
   const run = ++briefingRecordRun;
+  briefingVoiceRecordReady = false;
+  updateBriefingHeard();
 
   let records = null;
   try {
@@ -1184,22 +1552,35 @@ async function refreshBriefingRecords(detail = selectedPipeDetail) {
   } catch (error) {
     if (run !== briefingRecordRun) return;
     briefingCurrentStatus = PIPE_STATUS.none;
+    briefingVoiceRecordReady = false;
     setBriefingAction(PIPE_STATUS.none, true);
     briefingState.textContent = '记录读不出来';
     renderBriefingHistory([]);
+    updateBriefingHeard();
     return;
   }
   if (run !== briefingRecordRun) return;
 
   const status = pipeStatusFromRecords(records);
   briefingCurrentStatus = status;
+  briefingVoiceRecordReady = true;
   briefingState.textContent = status;
   setBriefingAction(status);
   renderBriefingHistory(records);
+  updateBriefingHeard();
 }
 
 function openConfirmPage(status) {
   if (!selectedPipeDetail) return;
+  // 填确认表和签字时不要让朗读继续在后台响;已经读完就保留「我已听清」
+  if (
+    voiceSupported
+    && (window.speechSynthesis.speaking
+      || window.speechSynthesis.pending
+      || window.speechSynthesis.paused)
+  ) {
+    stopBriefingVoice();
+  }
   confirmStatus = status === PIPE_STATUS.confirmed ? PIPE_STATUS.confirmed : PIPE_STATUS.briefed;
 
   if (confirmTitle) confirmTitle.textContent = confirmStatus === PIPE_STATUS.confirmed ? '确认已安装' : '确认已交底';
@@ -2611,6 +2992,7 @@ importInput?.addEventListener('change', () => {
 
 function openBriefingPage() {
   if (!selectedPipeDetail) return;
+  setupBriefingVoice();
   renderBriefingPage(selectedPipeDetail);
   if (briefingState) briefingState.textContent = '正在读记录…';
   if (briefingConfirm) briefingConfirm.hidden = true;
@@ -2621,6 +3003,7 @@ function openBriefingPage() {
 }
 
 function closeBriefingPage() {
+  stopBriefingVoice();
   closePageLayer(confirmLayer);
   closePageLayer(briefingLayer, pipeBriefing);
   closePageLayer(recordsLayer);
@@ -3201,6 +3584,14 @@ async function exportHealthPdf() {
 pipeBriefing?.addEventListener('click', openBriefingPage);
 briefingBack?.addEventListener('click', closeBriefingPage);
 briefingRecordsButton?.addEventListener('click', openRecordsPage);
+briefingListen?.addEventListener('click', startBriefingVoice);
+briefingPause?.addEventListener('click', toggleBriefingPause);
+briefingReplay?.addEventListener('click', startBriefingVoice);
+briefingRate?.addEventListener('click', cycleBriefingRate);
+briefingHeard?.addEventListener('click', () => {
+  if (briefingCurrentStatus !== PIPE_STATUS.none || !briefingVoiceRecordReady) return;
+  openConfirmPage(PIPE_STATUS.briefed);
+});
 briefingConfirm?.addEventListener('click', () => {
   if (!selectedPipeDetail) return;
   if (briefingCurrentStatus === PIPE_STATUS.briefed) {

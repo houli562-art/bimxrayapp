@@ -1155,6 +1155,131 @@ body.is-roaming {
   text-align: left;
 }
 
+.briefing-voice {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.briefing-voice-note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.briefing-listen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--text-primary);
+  color: var(--bg-app);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.briefing-listen svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.briefing-listen:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.briefing-listen:active:not(:disabled) {
+  opacity: 0.82;
+}
+
+.briefing-caption {
+  min-height: 54px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--glass-surface);
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.briefing-voice-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.briefing-voice-control {
+  min-height: 48px;
+  padding: 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.briefing-voice-control:active:not(:disabled) {
+  opacity: 0.6;
+}
+
+.briefing-voice-control:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.briefing-heard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--text-primary);
+  color: var(--bg-app);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.briefing-heard[hidden] {
+  display: none;
+}
+
+.briefing-heard:active {
+  opacity: 0.82;
+}
+
+.briefing-voice-warn {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 .briefing-rules {
   margin-top: 26px;
 }

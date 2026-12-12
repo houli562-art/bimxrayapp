@@ -356,6 +356,23 @@
             </div>
           </dl>
 
+          <section class="briefing-voice" aria-labelledby="briefing-voice-title">
+            <h3 class="briefing-section" id="briefing-voice-title">语音交底</h3>
+            <p class="briefing-voice-note" id="briefing-voice-note">第一次必须手动点按钮才会出声。朗读大约半分钟，可以暂停或重播。</p>
+            <button class="briefing-listen" id="briefing-listen" type="button">
+              <span data-icon="volume-2" aria-hidden="true"></span>
+              <span id="briefing-listen-label">朗读交底</span>
+            </button>
+            <p class="briefing-caption" id="briefing-caption" aria-live="polite">点「朗读交底」开始，字幕会显示在这里。</p>
+            <div class="briefing-voice-controls">
+              <button class="briefing-voice-control" id="briefing-pause" type="button">暂停</button>
+              <button class="briefing-voice-control" id="briefing-replay" type="button">重播</button>
+              <button class="briefing-voice-control" id="briefing-rate" type="button">语速 1.0×</button>
+            </div>
+            <button class="briefing-heard" id="briefing-heard" type="button" hidden>我已听清</button>
+            <p class="briefing-voice-warn">语音只是辅助，不能代替书面交底和签字，也不是安全保障。</p>
+          </section>
+
           <section class="briefing-rules" aria-labelledby="briefing-rules-title">
             <h3 class="briefing-section" id="briefing-rules-title">禁止事项</h3>
             <ul class="briefing-list" id="briefing-list"></ul>
