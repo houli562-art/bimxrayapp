@@ -234,11 +234,10 @@ button {
 .pet {
   position: absolute;
   right: calc(var(--safe-right) + 12px);
-  /* 趴在底部玻璃框上边沿:下半身搭在框上,不再浮在框外 */
-  bottom: calc(var(--safe-bottom) + 38px);
+  bottom: calc(var(--safe-bottom) + 78px);
   z-index: 34;
-  width: 72px;
-  height: 72px;
+  width: 56px;
+  height: 56px;
   pointer-events: none;
   transition:
     bottom 260ms var(--motion-spring),
@@ -301,8 +300,8 @@ button {
 
 .pet-body {
   display: block;
-  width: 72px;
-  height: 72px;
+  width: 56px;
+  height: 56px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -319,11 +318,7 @@ button {
   height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14));
-  /* 下半身在玻璃框里:渐变半透明,像隔着玻璃看它 */
-  -webkit-mask-image: linear-gradient(to bottom, #000 48%, rgba(0,0,0,.45) 72%, rgba(0,0,0,.18) 100%);
-  mask-image: linear-gradient(to bottom, #000 48%, rgba(0,0,0,.45) 72%, rgba(0,0,0,.18) 100%);
-  transform-origin: 50% 100%;
-  animation: pet-dance 1.6s ease-in-out infinite;
+  animation: pet-float 5.2s ease-in-out infinite;
   transition: transform 220ms var(--motion-spring);
 }
 
@@ -331,20 +326,13 @@ button {
   transform: scale(0.92);
 }
 
-/* 平时在框边扭动跳舞:左右摇摆 + 轻轻下蹲回弹,脚下不动像趴着 */
-@keyframes pet-dance {
+@keyframes pet-float {
   0%,
   100% {
-    transform: rotate(-6deg) translateY(0) scale(1, 1);
-  }
-  25% {
-    transform: rotate(0deg) translateY(-5px) scale(0.97, 1.04);
+    translate: 0 0;
   }
   50% {
-    transform: rotate(6deg) translateY(0) scale(1.03, 0.96);
-  }
-  75% {
-    transform: rotate(0deg) translateY(-5px) scale(0.97, 1.04);
+    translate: 0 -4px;
   }
 }
 

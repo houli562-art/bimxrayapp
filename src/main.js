@@ -1048,8 +1048,7 @@ let petLayerVisible = true;
 
 // 桌宠交互按 clawd-on-desk 的思路做:可拖动、双击贴边、闲置会睡、有状态动画。
 // 只借鉴交互,没有拷贝它的 AGPL 代码;图包由用户提供并确认有授权,见 public/pet/来源.md。
-// v2:旧版拖到中间的位置作废,默认趴底部框边;重新拖动后按新位置记
-const PET_POSITION_KEY = 'bimxray-pet-position-v2';
+const PET_POSITION_KEY = 'bimxray-pet-position';
 const PET_SIZE = 56;
 const PET_SLEEP_DELAY = 45000;
 let petSleepTimer = 0;
