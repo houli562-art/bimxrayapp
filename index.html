@@ -57,7 +57,7 @@
       </div>
       <label class="section-slider">
         <span class="section-slider-head">
-          <span id="section-label">高度</span>
+          <span id="section-label">切面高度</span>
           <output class="glass-value" id="section-value">3.00 m</output>
         </span>
         <input class="glass-range" id="section-range" type="range" min="0" max="3" step="0.05" value="3" aria-label="剖切位置">
@@ -85,7 +85,7 @@
           <dd><span id="pipe-clearance">资料里没有</span><span class="pipe-alarm" id="pipe-alarm" hidden></span></dd>
         </div>
         <div class="pipe-row pipe-row-wide" id="pipe-conflict-row" hidden>
-          <dt>数据核对</dt>
+          <dt>资料与模型不一致</dt>
           <dd id="pipe-conflict"></dd>
         </div>
       </dl>
@@ -109,7 +109,7 @@
       </div>
       <button class="roam-exit glass" id="roam-exit" type="button">
         <span data-icon="chevron-left" aria-hidden="true"></span>
-        <span>退出</span>
+        <span>退出漫游</span>
       </button>
     </div>
 
@@ -136,7 +136,6 @@
     <div class="rotate-hint" id="rotate-hint" hidden>
       <span data-icon="smartphone" aria-hidden="true"></span>
       <p>请把手机横过来</p>
-      <small>横屏视野更宽，走动更舒服</small>
       <button type="button" id="roam-portrait-dismiss">就在竖屏用</button>
     </div>
     </div>
@@ -154,8 +153,13 @@
           </button>
         </div>
         <div class="side-menu-body">
-          <section class="side-menu-group" aria-labelledby="side-menu-display-title">
-            <h2 class="side-menu-group-title" id="side-menu-display-title">显示相关</h2>
+          <section class="side-menu-group" aria-labelledby="side-menu-model-title">
+            <h2 class="side-menu-group-title" id="side-menu-model-title">模型</h2>
+            <button class="side-menu-major" id="import-entry" type="button">
+              <span class="side-menu-major-icon" data-icon="folder-open" aria-hidden="true"></span>
+              <span class="side-menu-major-label">模型文件</span>
+              <span class="side-menu-major-value" id="import-summary">教学样板</span>
+            </button>
             <button class="side-menu-major" id="zone-filter-toggle" type="button" aria-expanded="false" aria-controls="zone-filter-options">
               <span class="side-menu-major-icon" data-icon="layers" aria-hidden="true"></span>
               <span class="side-menu-major-label" id="zone-filter-title">精细等级</span>
@@ -169,17 +173,6 @@
               </div>
               <p class="zone-filter-note" id="zone-filter-note" hidden>尚未设置区域</p>
             </div>
-          </section>
-          <section class="side-menu-group" aria-labelledby="side-menu-model-title">
-            <h2 class="side-menu-group-title" id="side-menu-model-title">模型</h2>
-            <button class="side-menu-major" id="import-entry" type="button">
-              <span class="side-menu-major-icon" data-icon="folder-open" aria-hidden="true"></span>
-              <span class="side-menu-major-label">模型文件</span>
-              <span class="side-menu-major-value" id="import-summary">教学样板</span>
-            </button>
-          </section>
-          <section class="side-menu-group" aria-labelledby="side-menu-check-title">
-            <h2 class="side-menu-group-title" id="side-menu-check-title">检查</h2>
             <button class="side-menu-major" id="health-entry" type="button">
               <span class="side-menu-major-icon is-large" data-icon="clipboard" aria-hidden="true"></span>
               <span class="side-menu-major-label">模型体检</span>
@@ -257,9 +250,10 @@
             <p class="sheet-label">字体</p>
             <div class="font-options" role="radiogroup" aria-label="字体">
               <button class="font-option is-active" type="button" role="radio" aria-checked="true" data-font-option="system">系统字体</button>
-              <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="round">圆体 · 昭源环方</button>
-              <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="serif">明朝 · TRW UD</button>
+              <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="round">圆体</button>
+              <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="serif">明朝</button>
             </div>
+            <p class="sheet-note">首次使用会下载字体，之后不再下载。</p>
 
             <p class="sheet-label">毛玻璃(顶部渐隐栏)</p>
             <div class="glass-controls">
@@ -301,8 +295,6 @@
               </label>
             </div>
             <button class="glass-reset" type="button" data-reset-glass>恢复玻璃默认值</button>
-
-            <p class="sheet-note">主题只换底色和玻璃颜色,报警仍然只用红色。圆体和明朝第一次切换会下载字体,网络慢时要等一会儿;之后会缓存在手机里,也可以随时切回系统字体。玻璃的数值存在这台手机里,下次打开还记得。</p>
           </section>
           </div>
 
@@ -317,7 +309,7 @@
               <input class="glass-range" id="low-clearance-range" type="range" min="1.8" max="3" step="0.05" value="2.2"
                 aria-label="低净高报警阈值">
             </label>
-            <p class="sheet-note">默认 2.20 m。这个数只用来报警和体检，不是项目规范；改完会马上更新点选提示和模型体检，不改变模型数据。</p>
+            <p class="sheet-note">默认 2.20 m。只用来报警和体检，不是项目规范。</p>
           </section>
           </div>
         </div>
@@ -349,7 +341,7 @@
               <dd><span id="briefing-clearance">资料里没有</span><span class="pipe-alarm" id="briefing-alarm" hidden></span></dd>
             </div>
             <div class="briefing-row briefing-row-wide" id="briefing-conflict-row" hidden>
-              <dt>数据核对</dt>
+              <dt>资料与模型不一致</dt>
               <dd id="briefing-conflict"></dd>
             </div>
           </dl>
@@ -365,8 +357,9 @@
           </div>
 
           <div class="briefing-confirm">
-            <button class="briefing-confirm-button" id="briefing-confirm" type="button">我已听清</button>
-            <p class="briefing-confirm-note">装之前先确认已听清，装完再确认已安装。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。</p>
+            <button class="briefing-confirm-button" id="briefing-confirm" type="button">我已看懂</button>
+            <p class="briefing-confirm-note" id="briefing-confirm-note">装前确认，装完再确认。</p>
+            <p class="briefing-confirm-warn">记录只存在本机，是过程记录，不是合格证明。</p>
           </div>
 
           <section class="briefing-history" id="briefing-history" hidden aria-labelledby="briefing-history-title">
@@ -391,14 +384,14 @@
           <div class="records-empty" id="records-empty">
             <span class="records-empty-icon" data-icon="clipboard" aria-hidden="true"></span>
             <h3>还没有交底记录</h3>
-            <p>在交底卡上点「我已听清」或「确认已安装」，记录会出现在这里。</p>
+            <p>在交底卡上点「我已看懂」或「确认已安装」，记录会出现在这里。</p>
             <button class="page-action" id="records-go" type="button">
               <span>回模型里点一根管线</span>
               <span data-icon="chevron-right" aria-hidden="true"></span>
             </button>
           </div>
           <ul class="record-list records-list" id="records-list" hidden></ul>
-          <p class="records-footnote" id="records-footnote" hidden>记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。</p>
+          <p class="records-footnote" id="records-footnote" hidden>记录只存在本机，是过程记录，不是合格证明。</p>
         </div>
       </section>
     </div>
@@ -431,7 +424,7 @@
 
           <p class="confirm-error" id="confirm-error" hidden></p>
           <button class="confirm-save" id="confirm-save" type="button">保存记录</button>
-          <p class="confirm-note" id="confirm-note-hint">这次先记文字。拍照和签字在下一步加。</p>
+          <p class="confirm-note" id="confirm-note-hint">保存后状态会变成已交底。</p>
         </div>
       </section>
     </div>
@@ -472,6 +465,12 @@
 
           <section class="about-group" aria-label="项目">
             <h3 class="about-group-title">项目</h3>
+            <a class="settings-row" href="https://github.com/houli562-art/bimxrayapp#readme" target="_blank" rel="noopener">
+              <span class="settings-row-icon" data-icon="book-open" aria-hidden="true"></span>
+              <span class="settings-row-label">项目说明</span>
+              <span class="settings-row-value is-link">介绍和背景</span>
+              <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
+            </a>
             <a class="settings-row" href="https://github.com/houli562-art/bimxrayapp" target="_blank" rel="noopener">
               <span class="settings-row-icon" data-icon="link" aria-hidden="true"></span>
               <span class="settings-row-label">项目地址</span>
@@ -499,6 +498,20 @@
               <span class="settings-row-chevron" data-icon="external-link" aria-hidden="true"></span>
             </a>
           </section>
+
+          <section class="about-section" aria-labelledby="about-notes-title">
+            <h3 class="about-section-title" id="about-notes-title">说明</h3>
+            <ul class="about-list">
+              <li class="about-item">
+                <h4>本地记录</h4>
+                <p>记录只存在这台设备，不防篡改，不是合格证明。</p>
+              </li>
+              <li class="about-item">
+                <h4>字体</h4>
+                <p>圆体：昭源环方（Chiron GoRound TC），SIL OFL 1.1。明朝：TRW UD 明朝，基础字体 BIZ UDMincho，SIL OFL 1.1。</p>
+              </li>
+            </ul>
+          </section>
         </div>
       </section>
     </div>
@@ -514,7 +527,7 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro">使用步骤和项目说明都放在介绍网站里，内容更新后不用重新发版。</p>
+          <p class="about-intro">使用步骤和项目说明都在介绍网站里。</p>
           <div class="settings-menu">
             <a class="settings-row" href="https://github.com/houli562-art/bimxrayapp" target="_blank" rel="noopener">
               <span class="settings-row-icon" data-icon="globe" aria-hidden="true"></span>
@@ -537,7 +550,7 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro" id="health-intro">当前检查的是教学样板，不是真实项目。只检查命名、低净高、缺失属性和不同系统管线之间的疑似碰撞；碰撞用包围盒粗算，不做精确判断，结果都要人工复核；不生成管径、标高。净高只看离楼面 0.3 m 以上的水平管，竖向立管、贴地和埋在楼板里的不算。</p>
+          <p class="about-intro" id="health-intro">教学样板，不是真实项目。只查命名、低净高、缺失属性和疑似碰撞，结果要人工复核；不生成管径、标高。</p>
 
           <dl class="health-summary">
             <div class="health-stat">
@@ -605,7 +618,7 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro">导入 GLB 模型和配套属性表。没有属性表也能看几何，但读不到系统、管径和标高。</p>
+          <p class="about-intro">导入 GLB 模型和配套属性表。</p>
 
           <dl class="import-current">
             <div class="import-row"><dt>当前</dt><dd id="import-current-name">教学样板</dd></div>
@@ -646,23 +659,19 @@
             <ul class="about-list">
               <li class="about-item">
                 <h4>能导入什么</h4>
-                <p>单个 .glb，或 .gltf；属性表可选，选一个 .json。.gltf 如果还引用外面的 .bin 或贴图，请先在电脑上导出成单文件 .glb。</p>
+                <p>支持 .glb（可加一个 .json 属性表）。</p>
               </li>
               <li class="about-item">
                 <h4>大小上限</h4>
-                <p>60 MB。超过会提示先简化模型；手机上太大的模型会卡。</p>
+                <p>建议 20 MB 以内。</p>
               </li>
               <li class="about-item">
                 <h4>保存在哪里</h4>
-                <p>只存在这台手机的浏览器里，最多一份，不上传。下次打开会自动恢复；回到教学样板时清掉。</p>
+                <p>只保存在本机，不上传。</p>
               </li>
               <li class="about-item">
                 <h4>公开样板</h4>
-                <p>Duplex Apartment，buildingSMART International，CC BY 4.0，不是真实项目。资料里的管径和几何量出来的对不上，界面会同时显示两边。</p>
-              </li>
-              <li class="about-item">
-                <h4>导入后不能做什么</h4>
-                <p>不能漫游，不做精细等级分区；机电构件超过 200 个时跳过疑似碰撞检查。模型来源和许可由导入的人自行确认。</p>
+                <p>Duplex Apartment · buildingSMART International · CC BY 4.0 · 非真实项目</p>
               </li>
             </ul>
           </section>

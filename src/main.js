@@ -235,8 +235,8 @@ let selectedPipeDetail = null;
 const MODE_ACTIONS = {
   透视: '拖动旋转 · 点管线看信息',
   漫游: '摇杆走动 · 拖动转头',
-  扫码: '扫码 · 下一步接入',
-  拍照: '拍照 · 下一步接入',
+  扫码: '扫码还没开放',
+  拍照: '拍照还没开放',
 };
 
 // 当前显示的是哪一份模型。教学样板 / 公开样板 / 本机导入,界面文案跟着换。
@@ -874,17 +874,17 @@ function setBriefingAction(status, failed = false) {
 
   if (status === PIPE_STATUS.confirmed) {
     briefingConfirm.hidden = true;
-    briefingConfirmNote.textContent = '这根管线已经确认安装。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。';
+    briefingConfirmNote.textContent = '这根管线已经确认安装。';
     return;
   }
 
   briefingConfirm.hidden = false;
   if (status === PIPE_STATUS.briefed) {
     briefingConfirm.textContent = '确认已安装';
-    briefingConfirmNote.textContent = '已经听过交底。装完再确认一次。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。';
+    briefingConfirmNote.textContent = '装完再确认一次。';
   } else {
-    briefingConfirm.textContent = '我已听清';
-    briefingConfirmNote.textContent = '装之前先确认已听清，装完再确认已安装。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。';
+    briefingConfirm.textContent = '我已看懂';
+    briefingConfirmNote.textContent = '装前确认，装完再确认。';
   }
 }
 
@@ -929,7 +929,7 @@ function openConfirmPage(status) {
   if (confirmSave) confirmSave.disabled = false;
   if (confirmNoteHint) {
     confirmNoteHint.textContent = confirmStatus === PIPE_STATUS.confirmed
-      ? '这次先记文字。拍照和签字在下一步加。'
+      ? '保存后状态会变成已确认。'
       : '保存后状态会变成已交底。';
   }
 
@@ -1014,7 +1014,7 @@ async function renderRecordsPage() {
   const title = recordsEmpty.querySelector('h3');
   const text = recordsEmpty.querySelector('p');
   if (title) title.textContent = '还没有交底记录';
-  if (text) text.textContent = '在交底卡上点「我已听清」或「确认已安装」，记录会出现在这里。';
+  if (text) text.textContent = '在交底卡上点「我已看懂」或「确认已安装」，记录会出现在这里。';
 
   if (!records.length) {
     recordsEmpty.hidden = false;
@@ -1388,13 +1388,13 @@ function closeHealthPage() {
 
 function updateHealthIntro() {
   if (!healthIntro) return;
-  const tail = '只检查命名、低净高、缺失属性和不同系统管线之间的疑似碰撞；碰撞用包围盒粗算，不做精确判断，结果都要人工复核；不生成管径、标高。净高只看离楼面 0.3 m 以上的水平管，竖向立管、贴地和埋在楼板里的不算。';
+  const tail = '只查命名、低净高、缺失属性和疑似碰撞，结果要人工复核；不生成管径、标高。';
   if (modelState.kind === 'public') {
-    healthIntro.textContent = `当前检查的是公开样板 Duplex Apartment（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
+    healthIntro.textContent = `公开样板 Duplex Apartment（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
   } else if (modelState.kind === 'file') {
-    healthIntro.textContent = `当前检查的是本机导入的 ${modelState.fileName || '模型文件'}。模型来源和许可请自行确认。${tail}`;
+    healthIntro.textContent = `本机导入的 ${modelState.fileName || '模型文件'}。模型来源和许可请自行确认。${tail}`;
   } else {
-    healthIntro.textContent = `当前检查的是教学样板，不是真实项目。${tail}`;
+    healthIntro.textContent = `教学样板，不是真实项目。${tail}`;
   }
 }
 

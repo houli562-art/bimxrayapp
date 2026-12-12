@@ -12,9 +12,9 @@ export const PUBLIC_SAMPLE = {
   modelUrl: 'models/duplex/duplex.glb',
   propertiesUrl: 'models/duplex/duplex.properties.json',
   source: 'buildingSMART 公开样板 · CC BY 4.0 · 不是真实项目',
-  attribution: 'BSI (2020) "Duplex Apartment Test Files," buildingSMART International',
+  attribution: 'Duplex Apartment · buildingSMART International · CC BY 4.0 · 非真实项目',
   link: 'https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/Duplex%20Apartment',
-  note: '公开样板,不是真实项目。资料里的管径和几何量出来的对不上,全部标了需人工核对。',
+  note: '公开样板，不是真实项目。',
 };
 
 const DB_NAME = 'bimxray-models';

@@ -648,7 +648,7 @@ export function initViewer(container) {
         max: roundStep(bounds.max.y),
         step: 0.05,
         initial: roundStep(bounds.max.y),
-        label: '高度',
+        label: '切面高度',
       },
       x: {
         min: roundStep(bounds.min.x),
@@ -657,7 +657,7 @@ export function initViewer(container) {
         initial: roundStep(
           bounds.min.x + (bounds.max.x - bounds.min.x) * 0.72,
         ),
-        label: '位置',
+        label: '切面位置',
       },
       z: {
         min: roundStep(bounds.min.z),
@@ -666,7 +666,7 @@ export function initViewer(container) {
         initial: roundStep(
           bounds.min.z + (bounds.max.z - bounds.min.z) * 0.72,
         ),
-        label: '位置',
+        label: '切面位置',
       },
     };
   }
