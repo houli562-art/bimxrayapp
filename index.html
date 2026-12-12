@@ -88,6 +88,7 @@
           <dt>净高</dt>
           <dd><span id="pipe-clearance">资料里没有</span><span class="pipe-alarm" id="pipe-alarm" hidden></span></dd>
         </div>
+        <div class="pipe-row"><dt>估算造价</dt><dd id="pipe-cost">未设置单价</dd></div>
         <div class="pipe-row pipe-row-wide" id="pipe-conflict-row" hidden>
           <dt>资料与模型不一致</dt>
           <dd id="pipe-conflict"></dd>
@@ -97,6 +98,13 @@
         <span class="pipe-card-action-main">
           <span data-icon="clipboard" aria-hidden="true"></span>
           <span>看交底卡</span>
+        </span>
+        <span data-icon="chevron-right" aria-hidden="true"></span>
+      </button>
+      <button class="pipe-card-action pipe-cost-action" id="pipe-cost-open" type="button">
+        <span class="pipe-card-action-main">
+          <span data-icon="calculator" aria-hidden="true"></span>
+          <span>造价与返工</span>
         </span>
         <span data-icon="chevron-right" aria-hidden="true"></span>
       </button>
@@ -561,6 +569,56 @@
           </div>
 
           <p class="scan-note">扫本应用打印的交底二维码，或者只写了构件编号的码。画面只在本机识别，不上传；扫完会打开这根构件的交底卡。</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="cost-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="cost-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="cost-back" type="button" aria-label="返回">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="cost-title">造价与返工</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body cost-body">
+          <p class="cost-identity" id="cost-pipe-name">未命名构件</p>
+
+          <section class="cost-section" aria-labelledby="cost-base-title">
+            <h3 class="briefing-section" id="cost-base-title">构件与单价</h3>
+            <dl class="briefing-rows cost-rows" id="cost-facts"></dl>
+            <p class="cost-value" id="cost-value">未设置单价</p>
+            <p class="cost-formula" id="cost-formula"></p>
+            <p class="cost-source" id="cost-source"></p>
+          </section>
+
+          <section class="cost-section" aria-labelledby="cost-rework-title">
+            <h3 class="briefing-section" id="cost-rework-title">假设装错一次，返工大约多花</h3>
+            <dl class="briefing-rows cost-rows" id="cost-rework-rows"></dl>
+            <p class="cost-missing" id="cost-missing" hidden></p>
+            <p class="cost-total" id="cost-total">还不能算</p>
+          </section>
+
+          <section class="cost-section" aria-labelledby="cost-delay-title">
+            <h3 class="briefing-section" id="cost-delay-title">工期延误（选填）</h3>
+            <label class="confirm-field">
+              <span>耽误几天</span>
+              <input id="cost-delay-days" type="number" inputmode="decimal" min="0" step="0.5" placeholder="不填就不算">
+            </label>
+            <label class="confirm-field">
+              <span>每天损失（元）</span>
+              <input id="cost-daily-loss" type="number" inputmode="decimal" min="0" step="1" placeholder="不填就不算">
+            </label>
+          </section>
+
+          <p class="cost-note">长度取模型几何最长边，是近似值，不代替翻样和合同工程量。单价、工日、损耗率全部来自本机的 cost-rules.json；没填的项会写「缺」，不拿 0 或猜测值凑数。这里只算直接费用，不含管理费、利润、规费、税金。估算仅供参考，以招标、定额、合同为准；不是预测会错几次，也不是「能省多少钱」。</p>
+
+          <div class="cost-action">
+            <button class="page-action" id="cost-export" type="button">导出这一页 PDF</button>
+            <p class="cost-status" id="cost-status" aria-live="polite"></p>
+          </div>
         </div>
       </section>
     </div>

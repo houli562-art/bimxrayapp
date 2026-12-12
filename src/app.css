@@ -990,6 +990,120 @@ body.is-roaming {
   color: var(--text-secondary);
 }
 
+.pipe-card-action + .pipe-card-action {
+  margin-top: 0;
+}
+
+/* ---------- 造价与返工 ---------- */
+
+.cost-body {
+  padding-top: 4px;
+}
+
+.cost-identity {
+  margin: 0 0 18px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.cost-section {
+  margin-top: 26px;
+}
+
+.cost-section:first-of-type {
+  margin-top: 0;
+}
+
+.cost-rows {
+  margin-top: 10px;
+}
+
+.cost-rows .briefing-row dd {
+  max-width: 68%;
+}
+
+.cost-row-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-faint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cost-row.is-missing dd {
+  color: var(--text-faint);
+}
+
+.cost-value {
+  margin: 16px 0 0;
+  color: var(--text-primary);
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.cost-value.is-missing {
+  color: var(--text-faint);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.cost-formula {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cost-source {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cost-total {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.cost-missing {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cost-note {
+  margin: 24px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.cost-action {
+  margin-top: 20px;
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.cost-status {
+  min-height: 18px;
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 /* ---------- 交底卡 / 交底记录(示例页) ---------- */
 
 .page-layer {
@@ -1634,6 +1748,12 @@ body.is-roaming {
 
 .share-rules {
   margin-top: 30px;
+}
+
+.share-cost-title {
+  margin: 30px 0 0;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .share-rules h2 {

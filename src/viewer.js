@@ -771,6 +771,8 @@ export function initViewer(container) {
       geometryDiameter,
       width: Number.isFinite(element.width) ? element.width : null,
       height: Number.isFinite(element.height) ? element.height : null,
+      // 按模型几何量得,近似值;单位按模型(通常为米),不替用户换算
+      length: Math.max(size.x, size.y, size.z),
       material: element.material || null,
       zoneId: null,
       elevation: Number.isFinite(element.elevation) ? element.elevation : null,
@@ -803,6 +805,15 @@ export function initViewer(container) {
     const isBox = mesh.geometry?.type === 'BoxGeometry';
     const clearance = box.min.y - floorTop;
     const type = pipeType(mesh, info.name || '');
+    // 造价估算用的长度:取几何包围盒最长边,按模型单位(米)读,不代替翻样
+    let length = null;
+    if (mesh.geometry) {
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      if (mesh.geometry.boundingBox) {
+        const size = mesh.geometry.boundingBox.getSize(new THREE.Vector3());
+        length = Math.max(size.x, size.y, size.z);
+      }
+    }
 
     return {
       id: mesh.uuid,
@@ -815,6 +826,7 @@ export function initViewer(container) {
       diameter: isCylinder ? radius * 2 : null,
       width: isBox && Number.isFinite(params.width) ? params.width : null,
       height: isBox && Number.isFinite(params.height) ? params.height : null,
+      length,
       material: info.material || null,
       zoneId: mesh.userData.zoneId || null,
       elevation: center.y,

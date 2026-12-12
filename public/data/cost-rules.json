@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "1.0",
+  "currency": "CNY",
+  "_说明": "全部数字留空，必须由使用者按项目合同、定额或报价填写。unit 是计量单位：m 表示按长度，个 表示按数量。unitPrice 是综合单价（元/单位）；demolitionLabor 是拆除人工（工日/单位）；reinstallLabor 是重新安装人工（工日/单位）；laborRate 是人工单价（元/工日）；materialLossPercent 是材料损耗率（%）。没有的数据填 null，不要填 0。pipes 里可以按构件 key 单独覆盖类型规则。",
+  "_来源提醒": "priceSource 写清来源，例如“××定额 第×册 ××子目”“××市 2026 年第×期信息价”“供应商 ×× 报价”“示例，非真实数据”。不写来源的数字不要当依据。",
+  "types": {
+    "圆管": {
+      "unit": "m",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "矩形风管": {
+      "unit": "m",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "桥架": {
+      "unit": "m",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "管件": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "阀门": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "接线盒": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "箱体": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "末端": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "设备": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "控制件": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    },
+    "其他": {
+      "unit": "个",
+      "unitPrice": null,
+      "priceSource": "",
+      "demolitionLabor": null,
+      "reinstallLabor": null,
+      "laborRate": null,
+      "materialLossPercent": null
+    }
+  },
+  "pipes": {}
+}

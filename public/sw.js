@@ -11,6 +11,7 @@ const core = [
   new URL('manifest.webmanifest', scope).href,
   new URL('icon.svg', scope).href,
   new URL('data/zones.json', scope).href,
+  new URL('data/cost-rules.json', scope).href,
   new URL('fonts/chiron/chiron.css', scope).href,
   new URL('fonts/chiron/chiron.woff2', scope).href,
   new URL('fonts/trw/trw.css', scope).href,

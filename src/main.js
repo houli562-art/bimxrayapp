@@ -39,6 +39,13 @@ import {
 } from './qr-print.js';
 import { shareCardImage } from './share-card.js';
 import { cameraSupported, preloadQrDecoder, scanImageFile, startQrScan } from './qr-scan.js';
+import {
+  estimateBase,
+  estimateRework,
+  formatMoney,
+  formatQuantity,
+  lookupCostRule,
+} from './cost.js';
 import changelog from './changelog.json';
 
 const root = document.documentElement;
@@ -104,6 +111,8 @@ const pipeAlarm = document.querySelector('#pipe-alarm');
 const pipeConflictRow = document.querySelector('#pipe-conflict-row');
 const pipeConflict = document.querySelector('#pipe-conflict');
 const pipeBriefing = document.querySelector('#pipe-briefing');
+const pipeCost = document.querySelector('#pipe-cost');
+const pipeCostOpen = document.querySelector('#pipe-cost-open');
 
 const briefingLayer = document.querySelector('#briefing-layer');
 const briefingPage = briefingLayer?.querySelector('.page');
@@ -190,6 +199,26 @@ const scanFileInput = document.querySelector('#scan-file-input');
 let scanSession = null;
 let scanRun = 0;
 let scanBusy = false;
+
+const costLayer = document.querySelector('#cost-layer');
+const costPage = costLayer?.querySelector('.page');
+const costBack = document.querySelector('#cost-back');
+const costPipeName = document.querySelector('#cost-pipe-name');
+const costFacts = document.querySelector('#cost-facts');
+const costValue = document.querySelector('#cost-value');
+const costFormula = document.querySelector('#cost-formula');
+const costSource = document.querySelector('#cost-source');
+const costReworkRows = document.querySelector('#cost-rework-rows');
+const costMissing = document.querySelector('#cost-missing');
+const costTotal = document.querySelector('#cost-total');
+const costDelayDays = document.querySelector('#cost-delay-days');
+const costDailyLoss = document.querySelector('#cost-daily-loss');
+const costExport = document.querySelector('#cost-export');
+const costStatus = document.querySelector('#cost-status');
+let costRules = null;
+let costRulesReady = false;
+let costRulesError = false;
+let costExporting = false;
 
 const confirmLayer = document.querySelector('#confirm-layer');
 const confirmPage = confirmLayer?.querySelector('.page');
@@ -811,6 +840,7 @@ function renderPipeCard(detail) {
     pipeAlarm.textContent =
       low && Number.isFinite(detail.lowLimit) ? `低于 ${detail.lowLimit.toFixed(2)} m` : '';
   }
+  renderPipeCostSummary(detail);
 }
 
 function openPipeCard(detail) {
@@ -853,6 +883,391 @@ viewerHost?.addEventListener('pipepick', (event) => {
 });
 
 pipeClose?.addEventListener('click', deselectPipe);
+pipeCostOpen?.addEventListener('click', openCostPage);
+costBack?.addEventListener('click', closeCostPage);
+costExport?.addEventListener('click', exportCostPdf);
+costDelayDays?.addEventListener('input', renderCostPage);
+costDailyLoss?.addEventListener('input', renderCostPage);
+
+/* ---------- 造价与返工 ---------- */
+
+function setCostStatus(text) {
+  if (costStatus) costStatus.textContent = text || '';
+}
+
+async function loadCostRules() {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/cost-rules.json`, {
+      cache: 'no-cache',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (!data || typeof data !== 'object') throw new Error('格式不对');
+    costRules = data;
+    costRulesError = false;
+  } catch (error) {
+    console.warn('[cost] 单价资料没加载', error);
+    costRules = null;
+    costRulesError = true;
+  } finally {
+    costRulesReady = true;
+    if (selectedPipeDetail) renderPipeCostSummary(selectedPipeDetail);
+    if (costLayer && !costLayer.hidden) renderCostPage();
+  }
+}
+
+function renderPipeCostSummary(detail) {
+  if (!pipeCost) return;
+  if (!costRulesReady) {
+    pipeCost.textContent = '正在读单价…';
+    pipeCost.classList.remove('is-missing');
+    return;
+  }
+  const found = lookupCostRule(costRules, detail);
+  if (!found) {
+    pipeCost.textContent = costRulesError ? '单价资料没加载' : '未设置单价';
+    pipeCost.classList.add('is-missing');
+    return;
+  }
+  const base = estimateBase(detail, found.rule);
+  if (base.total !== null) {
+    pipeCost.textContent = `约 ${formatMoney(base.total)}`;
+    pipeCost.classList.remove('is-missing');
+    return;
+  }
+  pipeCost.textContent = base.missing.includes('综合单价') ? '未设置单价' : '缺少长度';
+  pipeCost.classList.add('is-missing');
+}
+
+function addCostFact(label, value, note) {
+  if (!costFacts) return;
+  const row = document.createElement('div');
+  row.className = 'briefing-row';
+  const dt = document.createElement('dt');
+  dt.textContent = label;
+  const dd = document.createElement('dd');
+  dd.textContent = value || '资料里没有';
+  if (!value) dd.classList.add('is-missing');
+  if (note) {
+    const small = document.createElement('span');
+    small.className = 'cost-row-note';
+    small.textContent = note;
+    dd.append(small);
+  }
+  row.append(dt, dd);
+  costFacts.append(row);
+}
+
+function addCostReworkRow(item) {
+  if (!costReworkRows) return;
+  const row = document.createElement('div');
+  row.className = 'briefing-row';
+  if (item.value === null) row.classList.add('is-missing');
+  const dt = document.createElement('dt');
+  dt.textContent = item.label;
+  const dd = document.createElement('dd');
+  dd.textContent = item.value === null ? '还不能算' : formatMoney(item.value);
+  if (item.value === null) dd.classList.add('is-missing');
+
+  const note = document.createElement('span');
+  note.className = 'cost-row-note';
+  if (item.value !== null) {
+    note.textContent = `公式：${item.formula} · 来源：cost-rules.json`;
+  } else {
+    note.textContent = `缺：${item.missing.join('、') || '数据'}，没有算进去`;
+  }
+  dd.append(note);
+  row.append(dt, dd);
+  costReworkRows.append(row);
+}
+
+function renderCostPage() {
+  const detail = selectedPipeDetail;
+  if (!detail) return;
+  if (costPipeName) costPipeName.textContent = detail.name || detail.code || '未命名构件';
+  costFacts?.replaceChildren();
+
+  if (!costRulesReady) {
+    if (costValue) {
+      costValue.textContent = '正在读取单价资料…';
+      costValue.classList.remove('is-missing');
+    }
+    if (costFormula) costFormula.textContent = '';
+    if (costSource) costSource.textContent = '';
+    costReworkRows?.replaceChildren();
+    if (costMissing) costMissing.hidden = true;
+    if (costTotal) costTotal.textContent = '读取后显示';
+    return;
+  }
+
+  const found = lookupCostRule(costRules, detail);
+  const base = found ? estimateBase(detail, found.rule) : null;
+  const rule = found?.rule || null;
+
+  addCostFact('类型', detail.type || '资料里没有');
+  addCostFact('构件编号', detail.code && detail.code !== '资料里没有' ? detail.code : '资料里没有');
+  if (base && base.unit === 'm') {
+    addCostFact(
+      '长度',
+      Number.isFinite(detail.length) ? `${detail.length.toFixed(2)} m` : '资料里没有',
+      '按模型几何最长边量得，是近似值',
+    );
+  }
+  addCostFact(
+    '计量单位',
+    base ? (base.unit === 'm' ? '米（按长度）' : '个（按数量）') : '资料里没有',
+  );
+  addCostFact(
+    '综合单价',
+    base && base.unitPrice !== null
+      ? `${formatMoney(base.unitPrice)}/${base.unit === 'm' ? 'm' : '个'}`
+      : '未设置',
+    found ? found.scope : '',
+  );
+  addCostFact(
+    '单价来源',
+    rule?.priceSource ? String(rule.priceSource) : rule ? '未填写' : '资料里没有',
+    rule && !rule.priceSource ? '没写来源，先别当结算依据' : '',
+  );
+
+  if (costValue) {
+    if (!found) {
+      costValue.textContent = costRulesError ? '单价资料没加载' : '未设置单价';
+      costValue.classList.add('is-missing');
+    } else if (base.total === null) {
+      costValue.textContent = base.missing.includes('综合单价') ? '未设置单价' : '缺少长度';
+      costValue.classList.add('is-missing');
+    } else {
+      costValue.textContent = `约 ${formatMoney(base.total)}`;
+      costValue.classList.remove('is-missing');
+    }
+  }
+  if (costFormula) {
+    if (found && base.total !== null) {
+      const unit = base.unit === 'm' ? 'm' : '个';
+      costFormula.textContent = `${formatQuantity(base.quantity, base.unit)} × ${formatMoney(base.unitPrice)}/${unit} = ${formatMoney(base.total)}`;
+    } else if (found) {
+      costFormula.textContent = `还缺：${base.missing.join('、')}，所以没有算金额。`;
+    } else {
+      costFormula.textContent = costRulesError
+        ? '单价资料没加载，检查网络后刷新再试。'
+        : '没有找到这个类型的单价规则，到 cost-rules.json 里补一条。';
+    }
+  }
+  if (costSource) {
+    costSource.textContent = rule
+      ? `单价来源：${rule.priceSource || '未填写'}。没有来源的数字只作草稿，不能当结算依据。`
+      : '';
+  }
+
+  costReworkRows?.replaceChildren();
+  const rework = found
+    ? estimateRework(detail, rule, {
+      delayDays: costDelayDays?.value,
+      dailyLoss: costDailyLoss?.value,
+    })
+    : null;
+
+  if (!rework) {
+    const row = document.createElement('div');
+    row.className = 'briefing-row is-missing';
+    const dt = document.createElement('dt');
+    dt.textContent = '返工估算';
+    const dd = document.createElement('dd');
+    dd.textContent = '还没有单价规则';
+    dd.classList.add('is-missing');
+    row.append(dt, dd);
+    costReworkRows?.append(row);
+  } else {
+    rework.items.forEach(addCostReworkRow);
+  }
+
+  if (costMissing) {
+    const missing = rework?.missing || [];
+    costMissing.hidden = missing.length === 0;
+    costMissing.textContent = missing.length
+      ? `还缺：${missing.join('、')}。缺的项没有算进去，不拿 0 或猜测值代替。`
+      : '';
+  }
+  if (costTotal) {
+    if (rework && rework.total !== null) {
+      const partial = rework.missing.length ? '（只算了已有项）' : '';
+      costTotal.textContent = `合计约 ${formatMoney(rework.total)}${partial}`;
+    } else {
+      costTotal.textContent = '还不能算，先把缺的项补齐。';
+    }
+  }
+}
+
+function openCostPage() {
+  if (!selectedPipeDetail) return;
+  if (costDelayDays) costDelayDays.value = '';
+  if (costDailyLoss) costDailyLoss.value = '';
+  setCostStatus('');
+  renderCostPage();
+  openPageLayer(costLayer, costPage, costBack);
+}
+
+function closeCostPage() {
+  closePageLayer(costLayer, pipeCostOpen);
+}
+
+function costSheetFact(label, value) {
+  const row = document.createElement('div');
+  row.className = 'share-fact';
+  const dt = document.createElement('dt');
+  dt.textContent = label;
+  const dd = document.createElement('dd');
+  dd.textContent = value || '资料里没有';
+  row.append(dt, dd);
+  return row;
+}
+
+function buildCostSheet() {
+  const detail = selectedPipeDetail;
+  const found = lookupCostRule(costRules, detail);
+  const rule = found?.rule || null;
+  const base = found ? estimateBase(detail, rule) : null;
+  const rework = found
+    ? estimateRework(detail, rule, {
+      delayDays: costDelayDays?.value,
+      dailyLoss: costDailyLoss?.value,
+    })
+    : null;
+
+  const sheet = document.createElement('div');
+  sheet.className = 'share-card cost-sheet';
+  sheet.setAttribute('aria-hidden', 'true');
+
+  const head = document.createElement('div');
+  head.className = 'share-head';
+  const brand = document.createElement('p');
+  brand.className = 'share-brand';
+  brand.textContent = '透视筑检';
+  const kind = document.createElement('span');
+  kind.className = 'share-kind';
+  kind.textContent = '返工估算';
+  head.append(brand, kind);
+
+  const title = document.createElement('h1');
+  title.className = 'share-title';
+  title.textContent = detail?.name || '未命名构件';
+
+  const sub = document.createElement('p');
+  sub.className = 'share-sub';
+  sub.textContent = `构件编号 ${detail?.code && detail.code !== '资料里没有' ? detail.code : '资料里没有'} · 模型 ${modelState.name || '透视筑检'}`;
+
+  sheet.append(head, title, sub);
+
+  if (modelState.kind === 'sample' || modelState.kind === 'public') {
+    const sample = document.createElement('p');
+    sample.className = 'share-sample';
+    sample.textContent = modelState.kind === 'sample'
+      ? '教学样板 · 不是真实项目'
+      : '公开样板 · 不是真实项目';
+    sheet.append(sample);
+  }
+
+  const facts = document.createElement('dl');
+  facts.className = 'share-facts';
+  facts.append(
+    costSheetFact('类型', detail?.type || ''),
+    costSheetFact('计量单位', base ? (base.unit === 'm' ? '米（按长度）' : '个（按数量）') : ''),
+    costSheetFact('长度', base && base.unit === 'm' && Number.isFinite(detail?.length)
+      ? `${detail.length.toFixed(2)} m（按模型量得，近似值）`
+      : base?.unit === '个' ? '按数量，不按长度' : ''),
+    costSheetFact('综合单价', base && base.unitPrice !== null
+      ? `${formatMoney(base.unitPrice)}/${base.unit === 'm' ? 'm' : '个'}`
+      : '未设置'),
+    costSheetFact('单价来源', rule?.priceSource || '未填写'),
+  );
+  sheet.append(facts);
+
+  const baseTotal = document.createElement('p');
+  baseTotal.className = 'share-alarm';
+  baseTotal.textContent = base && base.total !== null
+    ? `估算造价约 ${formatMoney(base.total)}`
+    : '估算造价还不能算';
+  sheet.append(baseTotal);
+
+  if (base && base.total !== null) {
+    const formula = document.createElement('p');
+    formula.className = 'share-source';
+    formula.textContent = `公式：${formatQuantity(base.quantity, base.unit)} × ${formatMoney(base.unitPrice)}/${base.unit === 'm' ? 'm' : '个'} = ${formatMoney(base.total)}`;
+    sheet.append(formula);
+  }
+
+  const reworkTitle = document.createElement('h2');
+  reworkTitle.className = 'share-cost-title';
+  reworkTitle.textContent = '假设装错一次，返工大约多花';
+  sheet.append(reworkTitle);
+
+  const rows = document.createElement('dl');
+  rows.className = 'share-facts';
+  if (rework) {
+    rework.items.forEach((item) => {
+      rows.append(costSheetFact(
+        item.label,
+        item.value === null ? `缺：${item.missing.join('、')}` : formatMoney(item.value),
+      ));
+    });
+  } else {
+    rows.append(costSheetFact('返工估算', '还没有单价规则'));
+  }
+  sheet.append(rows);
+
+  if (rework) {
+    const total = document.createElement('p');
+    total.className = 'share-alarm';
+    total.textContent = rework.total !== null
+      ? `返工直接费用合计约 ${formatMoney(rework.total)}${rework.missing.length ? '（只算了已有项）' : ''}`
+      : '返工费用还不能算，先补齐缺的项';
+    sheet.append(total);
+
+    if (rework.missing.length) {
+      const missing = document.createElement('p');
+      missing.className = 'share-conflict';
+      missing.textContent = `还缺：${rework.missing.join('、')}。缺的项没有算进去。`;
+      sheet.append(missing);
+    }
+  }
+
+  const warn = document.createElement('p');
+  warn.className = 'share-warn';
+  warn.textContent = '长度按模型几何量得，是近似值，不代替翻样和合同工程量。单价、工日、损耗率来自本机 cost-rules.json；没填的项不拿 0 或猜测值代替。只算直接费用，不含管理费、利润、规费、税金。估算仅供参考，以招标、定额、合同为准；不是预测会错几次，也不是「能省多少钱」。';
+  sheet.append(warn);
+
+  const foot = document.createElement('p');
+  foot.className = 'share-foot';
+  foot.textContent = `来自透视筑检 · ${new Date().toLocaleDateString('zh-CN')} · 生成时间 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`;
+  sheet.append(foot);
+
+  return sheet;
+}
+
+async function exportCostPdf() {
+  if (costExporting || !selectedPipeDetail) return;
+  costExporting = true;
+  if (costExport) costExport.disabled = true;
+  setCostStatus('正在生成 PDF…');
+  try {
+    const name = selectedPipeDetail.code && selectedPipeDetail.code !== '资料里没有'
+      ? selectedPipeDetail.code
+      : selectedPipeDetail.name || '构件';
+    const sheet = buildCostSheet();
+    await saveSheetAsPdf(
+      sheet,
+      `透视筑检-返工估算-${safeFilePart(name)}-${recordDateKey(Date.now())}.pdf`,
+    );
+    setCostStatus('PDF 已生成，检查下载文件夹。');
+  } catch (error) {
+    console.warn('[cost] PDF 没生成', error);
+    setCostStatus('PDF 没生成，稍后再试。');
+  } finally {
+    costExporting = false;
+    if (costExport) costExport.disabled = false;
+  }
+}
 
 /* ---------- 交底卡 / 交底记录(示例页) ---------- */
 
@@ -4794,6 +5209,10 @@ document.addEventListener('keydown', (event) => {
     closeConfirmPage();
     return;
   }
+  if (costLayer && !costLayer.hidden) {
+    closeCostPage();
+    return;
+  }
   if (scanLayer && !scanLayer.hidden) {
     closeScanPage();
     return;
@@ -4918,6 +5337,7 @@ if (buildStamp) {
 }
 
 initLiquidGlass();
+loadCostRules();
 viewer = initViewer(viewerHost);
 
 if (!viewer) {

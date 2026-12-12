@@ -7,6 +7,7 @@ import Sliders from 'lucide/dist/esm/icons/sliders-horizontal.mjs';
 import Route from 'lucide/dist/esm/icons/route.mjs';
 import ScanLine from 'lucide/dist/esm/icons/scan-line.mjs';
 import Camera from 'lucide/dist/esm/icons/camera.mjs';
+import Calculator from 'lucide/dist/esm/icons/calculator.mjs';
 import Close from 'lucide/dist/esm/icons/x.mjs';
 import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide/dist/esm/icons/chevron-right.mjs';
@@ -43,6 +44,7 @@ const ICONS = {
   route: Route,
   scan: ScanLine,
   camera: Camera,
+  calculator: Calculator,
   close: Close,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
