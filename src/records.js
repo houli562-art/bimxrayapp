@@ -57,6 +57,8 @@ export async function saveRecord({
   status,
   actor,
   note = '',
+  photo = '',
+  signature = '',
 }) {
   const trimmedActor = String(actor || '').trim();
   if (!trimmedActor) throw new Error('请填写确认人姓名。');
@@ -76,6 +78,8 @@ export async function saveRecord({
     status,
     actor: trimmedActor,
     note: String(note || '').trim(),
+    photo: typeof photo === 'string' ? photo : '',
+    signature: typeof signature === 'string' ? signature : '',
     createdAt: now,
     createdAtISO: new Date(now).toISOString(),
   };

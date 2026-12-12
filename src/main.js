@@ -27,6 +27,7 @@ import {
   saveRecord,
 } from './records.js';
 import { APP_VERSION } from './app-meta.js';
+import { compressPhotoFile, signatureDataUrl } from './proof-media.js';
 import changelog from './changelog.json';
 
 const root = document.documentElement;
@@ -132,6 +133,16 @@ const confirmNote = document.querySelector('#confirm-note');
 const confirmError = document.querySelector('#confirm-error');
 const confirmSave = document.querySelector('#confirm-save');
 const confirmNoteHint = document.querySelector('#confirm-note-hint');
+const proofFields = document.querySelector('#proof-fields');
+const proofPhotoInput = document.querySelector('#proof-photo-input');
+const proofPhotoPick = document.querySelector('#proof-photo-pick');
+const proofPhotoLabel = document.querySelector('#proof-photo-label');
+const proofPhotoPreview = document.querySelector('#proof-photo-preview');
+const proofPhotoImage = document.querySelector('#proof-photo-image');
+const proofPhotoRemove = document.querySelector('#proof-photo-remove');
+const signaturePad = document.querySelector('#signature-pad');
+const signaturePlaceholder = document.querySelector('#signature-placeholder');
+const signatureClear = document.querySelector('#signature-clear');
 
 const aboutLayer = document.querySelector('#about-layer');
 const aboutPage = aboutLayer?.querySelector('.page');
@@ -808,6 +819,12 @@ let briefingRecordRun = 0;
 let briefingCurrentStatus = PIPE_STATUS.none;
 let confirmStatus = PIPE_STATUS.briefed;
 
+// 现场照片和签字只在这次确认里有效,保存后跟着记录走
+let confirmPhoto = '';
+let signatureInk = false;
+let signatureDrawing = false;
+let signatureLast = null;
+
 // 记录按模型分开存,换模型不会把别的项目的记录混进来
 function currentModelKey() {
   if (modelState.kind === 'sample') return 'sample';
@@ -845,6 +862,25 @@ function createRecordItem(record, { showName = true } = {}) {
     note.className = 'record-note';
     note.textContent = record.note;
     item.append(note);
+  }
+  if (record.photo || record.signature) {
+    const media = document.createElement('div');
+    media.className = 'record-media';
+    if (record.photo) {
+      const photo = document.createElement('img');
+      photo.className = 'record-photo';
+      photo.src = record.photo;
+      photo.alt = '现场照片';
+      media.append(photo);
+    }
+    if (record.signature) {
+      const signature = document.createElement('img');
+      signature.className = 'record-signature';
+      signature.src = record.signature;
+      signature.alt = '手写签字';
+      media.append(signature);
+    }
+    item.append(media);
   }
   return item;
 }
@@ -886,6 +922,130 @@ function setBriefingAction(status, failed = false) {
     briefingConfirm.textContent = '我已看懂';
     briefingConfirmNote.textContent = '装前确认，装完再确认。';
   }
+}
+
+function signaturePoint(event) {
+  const rect = signaturePad.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+function resizeSignaturePad() {
+  if (!signaturePad || !signaturePad.offsetWidth) return;
+  const rect = signaturePad.getBoundingClientRect();
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  signaturePad.width = Math.round(rect.width * ratio);
+  signaturePad.height = Math.round(rect.height * ratio);
+
+  const context = signaturePad.getContext('2d');
+  if (!context) return;
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  context.lineWidth = 3;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.strokeStyle = getComputedStyle(root).getPropertyValue('--signature-ink').trim() || '#1d1f22';
+}
+
+function clearSignature() {
+  if (signaturePad) {
+    const context = signaturePad.getContext('2d');
+    context?.save();
+    context?.setTransform(1, 0, 0, 1, 0, 0);
+    context?.clearRect(0, 0, signaturePad.width, signaturePad.height);
+    context?.restore();
+  }
+  signatureInk = false;
+  signatureDrawing = false;
+  signatureLast = null;
+  if (signaturePlaceholder) signaturePlaceholder.hidden = false;
+}
+
+function beginSignature(event) {
+  if (!signaturePad || signatureDrawing || event.button > 0) return;
+  event.preventDefault();
+  signaturePad.setPointerCapture?.(event.pointerId);
+  const point = signaturePoint(event);
+  const context = signaturePad.getContext('2d');
+  if (!context) return;
+
+  signatureDrawing = true;
+  signatureInk = true;
+  signatureLast = point;
+  if (signaturePlaceholder) signaturePlaceholder.hidden = true;
+
+  context.beginPath();
+  context.moveTo(point.x, point.y);
+  context.lineTo(point.x + 0.01, point.y + 0.01);
+  context.stroke();
+}
+
+function moveSignature(event) {
+  if (!signatureDrawing || !signatureLast) return;
+  event.preventDefault();
+  const point = signaturePoint(event);
+  const context = signaturePad.getContext('2d');
+  if (!context) return;
+
+  context.beginPath();
+  context.moveTo(signatureLast.x, signatureLast.y);
+  context.lineTo(point.x, point.y);
+  context.stroke();
+  signatureLast = point;
+}
+
+function endSignature(event) {
+  if (!signatureDrawing) return;
+  signatureDrawing = false;
+  signatureLast = null;
+  try {
+    signaturePad?.releasePointerCapture?.(event.pointerId);
+  } catch (error) {}
+}
+
+function resetProofFields() {
+  confirmPhoto = '';
+  if (proofPhotoInput) proofPhotoInput.value = '';
+  if (proofPhotoImage) proofPhotoImage.removeAttribute('src');
+  if (proofPhotoPreview) proofPhotoPreview.hidden = true;
+  if (proofPhotoLabel) proofPhotoLabel.textContent = '拍照或从相册选';
+  clearSignature();
+}
+
+async function handleProofPhoto() {
+  const file = proofPhotoInput?.files?.[0];
+  if (!file) return;
+
+  if (confirmError) {
+    confirmError.hidden = true;
+    confirmError.textContent = '';
+  }
+  if (proofPhotoPick) proofPhotoPick.disabled = true;
+  if (confirmSave) confirmSave.disabled = true;
+
+  try {
+    confirmPhoto = await compressPhotoFile(file);
+    if (proofPhotoImage) proofPhotoImage.src = confirmPhoto;
+    if (proofPhotoPreview) proofPhotoPreview.hidden = false;
+    if (proofPhotoLabel) proofPhotoLabel.textContent = '重新拍照或选图';
+  } catch (error) {
+    confirmPhoto = '';
+    if (proofPhotoPreview) proofPhotoPreview.hidden = true;
+    if (confirmError) {
+      confirmError.textContent = error.message || '这张照片读不出来，换一张试试。';
+      confirmError.hidden = false;
+    }
+  } finally {
+    if (proofPhotoInput) proofPhotoInput.value = '';
+    if (proofPhotoPick) proofPhotoPick.disabled = false;
+    if (confirmSave) confirmSave.disabled = false;
+  }
+}
+
+function removeProofPhoto() {
+  confirmPhoto = '';
+  if (proofPhotoInput) proofPhotoInput.value = '';
+  if (proofPhotoImage) proofPhotoImage.removeAttribute('src');
+  if (proofPhotoPreview) proofPhotoPreview.hidden = true;
+  if (proofPhotoLabel) proofPhotoLabel.textContent = '拍照或从相册选';
 }
 
 async function refreshBriefingRecords(detail = selectedPipeDetail) {
@@ -933,7 +1093,13 @@ function openConfirmPage(status) {
       : '保存后状态会变成已交底。';
   }
 
+  if (proofFields) proofFields.hidden = confirmStatus !== PIPE_STATUS.confirmed;
+  resetProofFields();
+
   openPageLayer(confirmLayer, confirmPage, confirmBack);
+  if (proofFields && !proofFields.hidden) {
+    requestAnimationFrame(() => resizeSignaturePad());
+  }
 }
 
 function closeConfirmPage() {
@@ -952,6 +1118,10 @@ async function submitConfirmRecord() {
     return;
   }
 
+  const withProof = Boolean(proofFields && !proofFields.hidden);
+  const photo = withProof ? confirmPhoto : '';
+  const signature = withProof ? signatureDataUrl(signaturePad, signatureInk) : '';
+
   if (confirmSave) confirmSave.disabled = true;
   if (confirmError) {
     confirmError.hidden = true;
@@ -968,6 +1138,8 @@ async function submitConfirmRecord() {
       status: confirmStatus,
       actor,
       note: confirmNote?.value || '',
+      photo,
+      signature,
     });
   } catch (error) {
     console.warn('[records] 保存失败', error);
@@ -2053,6 +2225,19 @@ briefingConfirm?.addEventListener('click', () => {
 });
 confirmBack?.addEventListener('click', closeConfirmPage);
 confirmSave?.addEventListener('click', submitConfirmRecord);
+proofPhotoPick?.addEventListener('click', () => proofPhotoInput?.click());
+proofPhotoInput?.addEventListener('change', handleProofPhoto);
+proofPhotoRemove?.addEventListener('click', removeProofPhoto);
+signatureClear?.addEventListener('click', clearSignature);
+signaturePad?.addEventListener('pointerdown', beginSignature);
+signaturePad?.addEventListener('pointermove', moveSignature);
+signaturePad?.addEventListener('pointerup', endSignature);
+signaturePad?.addEventListener('pointercancel', endSignature);
+window.addEventListener('resize', () => {
+  if (confirmLayer && !confirmLayer.hidden && proofFields && !proofFields.hidden && !signatureInk) {
+    resizeSignaturePad();
+  }
+});
 recordsBack?.addEventListener('click', closeRecordsPage);
 // 空状态给一个真的去处:回到模型、清掉选中,等用户重新点一根管线
 recordsGo?.addEventListener('click', deselectPipe);

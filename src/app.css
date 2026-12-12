@@ -1313,6 +1313,30 @@ body.is-roaming {
   color: var(--text-muted);
 }
 
+.record-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.record-photo,
+.record-signature {
+  width: 96px;
+  height: 70px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--signature-paper);
+}
+
+.record-photo {
+  object-fit: cover;
+}
+
+.record-signature {
+  object-fit: contain;
+}
+
 .records-list {
   margin-bottom: 0;
 }
@@ -1369,6 +1393,107 @@ body.is-roaming {
 .confirm-field textarea:focus-visible {
   outline: 2px solid var(--text-faint);
   outline-offset: 1px;
+}
+
+.confirm-proof[hidden] {
+  display: none;
+}
+
+.proof-photo-pick {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.proof-photo-pick:active {
+  opacity: 0.82;
+}
+
+.proof-photo-pick:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.proof-photo-pick svg {
+  width: 20px;
+  height: 20px;
+}
+
+.proof-photo-preview {
+  margin-top: 10px;
+}
+
+.proof-photo-preview[hidden] {
+  display: none;
+}
+
+.proof-photo-preview img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+
+.proof-text-button {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.proof-text-button:active {
+  opacity: 0.7;
+}
+
+.signature-pad-wrap {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--signature-paper);
+}
+
+.signature-pad {
+  display: block;
+  width: 100%;
+  height: 180px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.signature-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.signature-placeholder[hidden] {
+  display: none;
 }
 
 .confirm-error {

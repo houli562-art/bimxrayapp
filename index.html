@@ -422,6 +422,30 @@
             <textarea id="confirm-note" rows="3" maxlength="200" placeholder="可以不填"></textarea>
           </label>
 
+          <div class="confirm-proof" id="proof-fields" hidden>
+            <div class="confirm-field">
+              <span>现场照片</span>
+              <input id="proof-photo-input" type="file" accept="image/*" hidden>
+              <button class="proof-photo-pick" id="proof-photo-pick" type="button">
+                <span data-icon="camera" aria-hidden="true"></span>
+                <span id="proof-photo-label">拍照或从相册选</span>
+              </button>
+              <div class="proof-photo-preview" id="proof-photo-preview" hidden>
+                <img id="proof-photo-image" alt="现场照片">
+                <button class="proof-text-button" id="proof-photo-remove" type="button">删除照片</button>
+              </div>
+            </div>
+
+            <div class="confirm-field">
+              <span>手写签字</span>
+              <div class="signature-pad-wrap">
+                <canvas class="signature-pad" id="signature-pad" aria-label="手写签字区域"></canvas>
+                <span class="signature-placeholder" id="signature-placeholder">用手指在这里签名</span>
+              </div>
+              <button class="proof-text-button" id="signature-clear" type="button">清除重签</button>
+            </div>
+          </div>
+
           <p class="confirm-error" id="confirm-error" hidden></p>
           <button class="confirm-save" id="confirm-save" type="button">保存记录</button>
           <p class="confirm-note" id="confirm-note-hint">保存后状态会变成已交底。</p>

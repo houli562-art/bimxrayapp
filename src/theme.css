@@ -49,6 +49,10 @@
   /* 唯一的强调色:净高报警红 */
   --accent-alarm: #b4443a;
 
+  /* 手写签名纸面,固定白底,不跟主题变 */
+  --signature-paper: #ffffff;
+  --signature-ink: #1d1f22;
+
   /* 管线数据颜色(教学样板用) */
   --pipe-water: #94a3ab;
   --pipe-hvac: #849790;
