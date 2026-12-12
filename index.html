@@ -362,6 +362,16 @@
             <span>当前状态</span>
             <b id="briefing-state">未交底</b>
           </div>
+
+          <div class="briefing-confirm">
+            <button class="briefing-confirm-button" id="briefing-confirm" type="button">我已听清</button>
+            <p class="briefing-confirm-note">装之前先确认已听清，装完再确认已安装。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。</p>
+          </div>
+
+          <section class="briefing-history" id="briefing-history" hidden aria-labelledby="briefing-history-title">
+            <h3 class="briefing-section" id="briefing-history-title">这个构件的记录</h3>
+            <ul class="record-list" id="briefing-record-list"></ul>
+          </section>
         </div>
       </section>
     </div>
@@ -376,14 +386,51 @@
           <span class="page-head-spacer" aria-hidden="true"></span>
         </header>
 
-        <div class="page-body records-empty">
-          <span class="records-empty-icon" data-icon="clipboard" aria-hidden="true"></span>
-          <h3>还没有交底记录</h3>
-          <p>先回模型里点一根管线，看看它的交底卡。保存记录的功能还在后面。</p>
-          <button class="page-action" id="records-go" type="button">
-            <span>回模型里点一根管线</span>
-            <span data-icon="chevron-right" aria-hidden="true"></span>
+        <div class="page-body" id="records-body">
+          <div class="records-empty" id="records-empty">
+            <span class="records-empty-icon" data-icon="clipboard" aria-hidden="true"></span>
+            <h3>还没有交底记录</h3>
+            <p>在交底卡上点「我已听清」或「确认已安装」，记录会出现在这里。</p>
+            <button class="page-action" id="records-go" type="button">
+              <span>回模型里点一根管线</span>
+              <span data-icon="chevron-right" aria-hidden="true"></span>
+            </button>
+          </div>
+          <ul class="record-list records-list" id="records-list" hidden></ul>
+          <p class="records-footnote" id="records-footnote" hidden>记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="confirm-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="confirm-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="confirm-back" type="button" aria-label="返回交底卡">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
           </button>
+          <h2 class="page-title" id="confirm-title">确认已交底</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body confirm-body">
+          <dl class="briefing-rows confirm-facts">
+            <div class="briefing-row"><dt>构件</dt><dd id="confirm-pipe">资料里没有</dd></div>
+            <div class="briefing-row"><dt>构件编号</dt><dd id="confirm-code">资料里没有</dd></div>
+            <div class="briefing-row"><dt>时间</dt><dd id="confirm-time">保存时自动记录</dd></div>
+          </dl>
+
+          <label class="confirm-field">
+            <span>确认人</span>
+            <input id="confirm-actor" type="text" autocomplete="name" maxlength="20" placeholder="填写姓名">
+          </label>
+          <label class="confirm-field">
+            <span>备注</span>
+            <textarea id="confirm-note" rows="3" maxlength="200" placeholder="可以不填"></textarea>
+          </label>
+
+          <p class="confirm-error" id="confirm-error" hidden></p>
+          <button class="confirm-save" id="confirm-save" type="button">保存记录</button>
+          <p class="confirm-note" id="confirm-note-hint">这次先记文字。拍照和签字在下一步加。</p>
         </div>
       </section>
     </div>

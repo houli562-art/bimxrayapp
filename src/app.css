@@ -1214,14 +1214,214 @@ body.is-roaming {
   font-weight: 600;
 }
 
+/* ---------- 交底确认和记录(存在本机) ---------- */
+
+.briefing-confirm {
+  margin-top: 18px;
+}
+
+.briefing-confirm-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--text-primary);
+  color: var(--bg-app);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.briefing-confirm-button[hidden] {
+  display: none;
+}
+
+.briefing-confirm-button:active {
+  opacity: 0.82;
+}
+
+.briefing-confirm-note {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.briefing-history {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.briefing-history .briefing-section {
+  margin-bottom: 4px;
+}
+
+.record-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.record-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.record-name {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.record-status {
+  color: var(--text-secondary);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.record-meta,
+.record-note {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.record-note {
+  color: var(--text-muted);
+}
+
+.records-list {
+  margin-bottom: 0;
+}
+
+.records-footnote {
+  margin: 18px 0 calc(24px + var(--safe-bottom));
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.records-footnote[hidden] {
+  display: none;
+}
+
+.confirm-facts {
+  margin-top: 6px;
+}
+
+.confirm-field {
+  display: block;
+  margin-top: 18px;
+}
+
+.confirm-field > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  letter-spacing: 0.5px;
+}
+
+.confirm-field input,
+.confirm-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.confirm-field textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.confirm-field input:focus-visible,
+.confirm-field textarea:focus-visible {
+  outline: 2px solid var(--text-faint);
+  outline-offset: 1px;
+}
+
+.confirm-error {
+  margin: 14px 0 0;
+  color: var(--accent-alarm);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.confirm-save {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--text-primary);
+  color: var(--bg-app);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.confirm-save:active {
+  opacity: 0.82;
+}
+
+.confirm-save:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.confirm-note {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 /* 交底记录:现在没有记录,先把空状态说清楚并给出回去的路 */
+#records-body {
+  display: flex;
+  flex-direction: column;
+}
+
 .records-empty {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding-bottom: calc(64px + var(--safe-bottom));
   text-align: center;
+}
+
+.records-empty[hidden] {
+  display: none;
 }
 
 .records-empty-icon {

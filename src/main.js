@@ -19,6 +19,13 @@ import {
   readLastModel,
   saveLastModel,
 } from './model-import.js';
+import {
+  PIPE_STATUS,
+  formatRecordTime,
+  listRecords,
+  pipeStatusFromRecords,
+  saveRecord,
+} from './records.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -98,11 +105,31 @@ const briefingConflictRow = document.querySelector('#briefing-conflict-row');
 const briefingConflict = document.querySelector('#briefing-conflict');
 const briefingList = document.querySelector('#briefing-list');
 const briefingState = document.querySelector('#briefing-state');
+const briefingConfirm = document.querySelector('#briefing-confirm');
+const briefingConfirmNote = document.querySelector('#briefing-confirm-note');
+const briefingHistory = document.querySelector('#briefing-history');
+const briefingRecordList = document.querySelector('#briefing-record-list');
 
 const recordsLayer = document.querySelector('#records-layer');
 const recordsPage = recordsLayer?.querySelector('.page');
 const recordsBack = document.querySelector('#records-back');
 const recordsGo = document.querySelector('#records-go');
+const recordsEmpty = document.querySelector('#records-empty');
+const recordsList = document.querySelector('#records-list');
+const recordsFootnote = document.querySelector('#records-footnote');
+
+const confirmLayer = document.querySelector('#confirm-layer');
+const confirmPage = confirmLayer?.querySelector('.page');
+const confirmBack = document.querySelector('#confirm-back');
+const confirmTitle = document.querySelector('#confirm-title');
+const confirmPipe = document.querySelector('#confirm-pipe');
+const confirmCode = document.querySelector('#confirm-code');
+const confirmTime = document.querySelector('#confirm-time');
+const confirmActor = document.querySelector('#confirm-actor');
+const confirmNote = document.querySelector('#confirm-note');
+const confirmError = document.querySelector('#confirm-error');
+const confirmSave = document.querySelector('#confirm-save');
+const confirmNoteHint = document.querySelector('#confirm-note-hint');
 
 const aboutLayer = document.querySelector('#about-layer');
 const aboutPage = aboutLayer?.querySelector('.page');
@@ -768,7 +795,234 @@ function renderBriefingPage(detail) {
   }
 
   renderBriefingRules(detail.system);
-  if (briefingState) briefingState.textContent = briefingSample.status || '资料里没有';
+}
+
+/* ---------- 交底状态和本地记录 ---------- */
+
+let briefingRecordRun = 0;
+let briefingCurrentStatus = PIPE_STATUS.none;
+let confirmStatus = PIPE_STATUS.briefed;
+
+// 记录按模型分开存,换模型不会把别的项目的记录混进来
+function currentModelKey() {
+  if (modelState.kind === 'sample') return 'sample';
+  return `${modelState.kind}:${modelState.fileName || modelState.name || 'untitled'}`;
+}
+
+function createRecordItem(record, { showName = true } = {}) {
+  const item = document.createElement('li');
+  item.className = 'record-item';
+
+  const head = document.createElement('div');
+  head.className = 'record-head';
+  const name = document.createElement('b');
+  name.className = 'record-name';
+  name.textContent = showName ? (record.pipeName || '未命名构件') : record.status;
+  head.append(name);
+  if (showName) {
+    const status = document.createElement('span');
+    status.className = 'record-status';
+    status.textContent = record.status;
+    head.append(status);
+  }
+
+  const meta = document.createElement('p');
+  meta.className = 'record-meta';
+  const parts = [];
+  if (record.pipeCode) parts.push(`构件编号 ${record.pipeCode}`);
+  parts.push(formatRecordTime(record.createdAt));
+  parts.push(`确认人 ${record.actor || '未填'}`);
+  meta.textContent = parts.join(' · ');
+
+  item.append(head, meta);
+  if (record.note) {
+    const note = document.createElement('p');
+    note.className = 'record-note';
+    note.textContent = record.note;
+    item.append(note);
+  }
+  return item;
+}
+
+function renderBriefingHistory(records) {
+  if (!briefingHistory || !briefingRecordList) return;
+  briefingRecordList.replaceChildren();
+  if (!records.length) {
+    briefingHistory.hidden = true;
+    return;
+  }
+  briefingHistory.hidden = false;
+  const newestFirst = records.slice().reverse();
+  for (const record of newestFirst) {
+    briefingRecordList.append(createRecordItem(record, { showName: false }));
+  }
+}
+
+function setBriefingAction(status, failed = false) {
+  if (!briefingConfirm || !briefingConfirmNote) return;
+
+  if (failed) {
+    briefingConfirm.hidden = true;
+    briefingConfirmNote.textContent = '记录读不出来。换个浏览器试试，或看看是不是开了无痕模式。';
+    return;
+  }
+
+  if (status === PIPE_STATUS.confirmed) {
+    briefingConfirm.hidden = true;
+    briefingConfirmNote.textContent = '这根管线已经确认安装。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。';
+    return;
+  }
+
+  briefingConfirm.hidden = false;
+  if (status === PIPE_STATUS.briefed) {
+    briefingConfirm.textContent = '确认已安装';
+    briefingConfirmNote.textContent = '已经听过交底。装完再确认一次。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。';
+  } else {
+    briefingConfirm.textContent = '我已听清';
+    briefingConfirmNote.textContent = '装之前先确认已听清，装完再确认已安装。记录只存在这台手机里，是过程证据，不证明安装合格，也不防篡改。';
+  }
+}
+
+async function refreshBriefingRecords(detail = selectedPipeDetail) {
+  if (!detail?.key || !briefingState) return;
+  const run = ++briefingRecordRun;
+
+  let records = null;
+  try {
+    records = await listRecords({ modelKey: currentModelKey(), pipeKey: detail.key });
+  } catch (error) {
+    if (run !== briefingRecordRun) return;
+    briefingCurrentStatus = PIPE_STATUS.none;
+    setBriefingAction(PIPE_STATUS.none, true);
+    briefingState.textContent = '记录读不出来';
+    renderBriefingHistory([]);
+    return;
+  }
+  if (run !== briefingRecordRun) return;
+
+  const status = pipeStatusFromRecords(records);
+  briefingCurrentStatus = status;
+  briefingState.textContent = status;
+  setBriefingAction(status);
+  renderBriefingHistory(records);
+}
+
+function openConfirmPage(status) {
+  if (!selectedPipeDetail) return;
+  confirmStatus = status === PIPE_STATUS.confirmed ? PIPE_STATUS.confirmed : PIPE_STATUS.briefed;
+
+  if (confirmTitle) confirmTitle.textContent = confirmStatus === PIPE_STATUS.confirmed ? '确认已安装' : '确认已交底';
+  if (confirmPipe) confirmPipe.textContent = selectedPipeDetail.name || '未命名管线';
+  if (confirmCode) confirmCode.textContent = selectedPipeDetail.code || '资料里没有';
+  if (confirmTime) confirmTime.textContent = '保存时自动记录';
+  if (confirmActor) confirmActor.value = '';
+  if (confirmNote) confirmNote.value = '';
+  if (confirmError) {
+    confirmError.hidden = true;
+    confirmError.textContent = '';
+  }
+  if (confirmSave) confirmSave.disabled = false;
+  if (confirmNoteHint) {
+    confirmNoteHint.textContent = confirmStatus === PIPE_STATUS.confirmed
+      ? '这次先记文字。拍照和签字在下一步加。'
+      : '保存后状态会变成已交底。';
+  }
+
+  openPageLayer(confirmLayer, confirmPage, confirmBack);
+}
+
+function closeConfirmPage() {
+  closePageLayer(confirmLayer, briefingConfirm);
+}
+
+async function submitConfirmRecord() {
+  if (!selectedPipeDetail) return;
+  const actor = confirmActor?.value?.trim() || '';
+  if (!actor) {
+    if (confirmError) {
+      confirmError.textContent = '请填写确认人姓名。';
+      confirmError.hidden = false;
+    }
+    confirmActor?.focus();
+    return;
+  }
+
+  if (confirmSave) confirmSave.disabled = true;
+  if (confirmError) {
+    confirmError.hidden = true;
+    confirmError.textContent = '';
+  }
+
+  try {
+    await saveRecord({
+      modelKey: currentModelKey(),
+      pipeKey: selectedPipeDetail.key,
+      pipeCode: selectedPipeDetail.code || '',
+      pipeName: selectedPipeDetail.name || '',
+      pipeSystem: selectedPipeDetail.system || '',
+      status: confirmStatus,
+      actor,
+      note: confirmNote?.value || '',
+    });
+  } catch (error) {
+    console.warn('[records] 保存失败', error);
+    if (confirmError) {
+      confirmError.textContent = error.message || '记录没存进去，再试一次。';
+      confirmError.hidden = false;
+    }
+    if (confirmSave) confirmSave.disabled = false;
+    return;
+  }
+
+  if (confirmSave) confirmSave.disabled = false;
+  const savedStatus = confirmStatus;
+  closeConfirmPage();
+  if (statusLine) {
+    statusLine.textContent = savedStatus === PIPE_STATUS.confirmed
+      ? '已记录：确认安装'
+      : '已记录：已交底';
+  }
+  await refreshBriefingRecords(selectedPipeDetail);
+}
+
+async function renderRecordsPage() {
+  if (!recordsEmpty || !recordsList) return;
+
+  let records = null;
+  try {
+    records = await listRecords({ modelKey: currentModelKey() });
+  } catch (error) {
+    console.warn('[records] 读取失败', error);
+  }
+
+  if (records === null) {
+    recordsEmpty.hidden = false;
+    recordsList.hidden = true;
+    if (recordsFootnote) recordsFootnote.hidden = true;
+    const title = recordsEmpty.querySelector('h3');
+    const text = recordsEmpty.querySelector('p');
+    if (title) title.textContent = '记录读不出来';
+    if (text) text.textContent = '这个浏览器可能不支持本地记录。换个浏览器，或关掉无痕模式再试。';
+    return;
+  }
+
+  const title = recordsEmpty.querySelector('h3');
+  const text = recordsEmpty.querySelector('p');
+  if (title) title.textContent = '还没有交底记录';
+  if (text) text.textContent = '在交底卡上点「我已听清」或「确认已安装」，记录会出现在这里。';
+
+  if (!records.length) {
+    recordsEmpty.hidden = false;
+    recordsList.hidden = true;
+    if (recordsFootnote) recordsFootnote.hidden = true;
+    recordsList.replaceChildren();
+    return;
+  }
+
+  recordsEmpty.hidden = true;
+  recordsList.hidden = false;
+  if (recordsFootnote) recordsFootnote.hidden = false;
+  recordsList.replaceChildren(...records.slice().reverse().map((record) => createRecordItem(record)));
 }
 
 function normalizeLowClearance(value) {
@@ -1552,16 +1806,23 @@ importInput?.addEventListener('change', () => {
 function openBriefingPage() {
   if (!selectedPipeDetail) return;
   renderBriefingPage(selectedPipeDetail);
+  if (briefingState) briefingState.textContent = '正在读记录…';
+  if (briefingConfirm) briefingConfirm.hidden = true;
+  if (briefingHistory) briefingHistory.hidden = true;
+  briefingRecordList?.replaceChildren();
   openPageLayer(briefingLayer, briefingPage, briefingBack);
+  refreshBriefingRecords(selectedPipeDetail);
 }
 
 function closeBriefingPage() {
+  closePageLayer(confirmLayer);
   closePageLayer(briefingLayer, pipeBriefing);
   closePageLayer(recordsLayer);
 }
 
 function openRecordsPage() {
   openPageLayer(recordsLayer, recordsPage, recordsBack);
+  renderRecordsPage();
 }
 
 function closeRecordsPage() {
@@ -1756,6 +2017,16 @@ async function exportHealthPdf() {
 pipeBriefing?.addEventListener('click', openBriefingPage);
 briefingBack?.addEventListener('click', closeBriefingPage);
 briefingRecordsButton?.addEventListener('click', openRecordsPage);
+briefingConfirm?.addEventListener('click', () => {
+  if (!selectedPipeDetail) return;
+  if (briefingCurrentStatus === PIPE_STATUS.briefed) {
+    openConfirmPage(PIPE_STATUS.confirmed);
+  } else {
+    openConfirmPage(PIPE_STATUS.briefed);
+  }
+});
+confirmBack?.addEventListener('click', closeConfirmPage);
+confirmSave?.addEventListener('click', submitConfirmRecord);
 recordsBack?.addEventListener('click', closeRecordsPage);
 // 空状态给一个真的去处:回到模型、清掉选中,等用户重新点一根管线
 recordsGo?.addEventListener('click', deselectPipe);
@@ -2299,6 +2570,10 @@ document.addEventListener('keydown', (event) => {
   }
   if (importLayer && !importLayer.hidden) {
     closeImportPage();
+    return;
+  }
+  if (confirmLayer && !confirmLayer.hidden) {
+    closeConfirmPage();
     return;
   }
   if (recordsLayer && !recordsLayer.hidden) {

@@ -456,10 +456,15 @@ export function initViewer(container) {
 
   // 可点选的管线/管件。名称和系统是教学样板的示例属性,不是真实项目数据。
   const pipePickables = [];
+  let samplePipeSeq = 0;
   // zoneId 对应 public/data/zones.json 里的分区,教学样板示例,不是项目规范
+  // 构件编号用来把交底记录对回同一根管线,不随刷新变化
   function tagPipe(mesh, name, system, zoneId) {
+    samplePipeSeq += 1;
     mesh.userData.pipeInfo = { name, system };
     mesh.userData.zoneId = zoneId;
+    mesh.userData.pipeCode = `JX-${String(samplePipeSeq).padStart(2, '0')}`;
+    mesh.userData.pipeKey = `sample:${mesh.userData.pipeCode}`;
     pipePickables.push(mesh);
   }
 
@@ -739,8 +744,13 @@ export function initViewer(container) {
       && clearance >= 0.3
       && !vertical;
 
+    // 属性表里的 globalId 是 IFC 的稳定编号,刷新或重开模型后还能对回同一构件
+    const stableCode = element.globalId || (Number.isFinite(element.expressId) ? String(element.expressId) : '');
+
     return {
       id: object.uuid,
+      key: `imported:${stableCode || object.name || object.uuid}`,
+      code: stableCode || '资料里没有',
       name: element.name || object.userData.name || object.name || '',
       system: element.system || '',
       type,
@@ -784,6 +794,8 @@ export function initViewer(container) {
 
     return {
       id: mesh.uuid,
+      key: mesh.userData.pipeKey || `sample:${mesh.uuid}`,
+      code: mesh.userData.pipeCode || '资料里没有',
       name: info.name || '',
       system: info.system || '',
       type,
