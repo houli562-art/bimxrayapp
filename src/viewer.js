@@ -1096,6 +1096,77 @@ export function initViewer(container) {
     selectMesh(picked, picked.userData.pipeInfo);
   }
 
+  /* ---------- AR 定位点:在墙面上点一下,记坐标和朝向 ---------- */
+
+  let anchorPickHandler = null;
+
+  function setAnchorPick(handler) {
+    anchorPickHandler = typeof handler === 'function' ? handler : null;
+    renderer.domElement.style.cursor = anchorPickHandler ? 'crosshair' : '';
+  }
+
+  function pickAnchorAt(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    pointerNdc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(pointerNdc, camera);
+    const hit = raycaster
+      .intersectObjects(activeShellPicks, false)
+      .find((item) => !isClipped(item.point));
+    if (!hit) return false;
+
+    const bounds = new THREE.Box3().setFromObject(activeGroup());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const normal = hit.face
+      ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize()
+      : new THREE.Vector3(0, 0, 1);
+    // 墙的法线可能朝外,翻成朝房间中心,说明卡上写“面朝房间内”
+    if (normal.dot(new THREE.Vector3().subVectors(center, hit.point)) < 0) normal.negate();
+
+    const ax = Math.abs(normal.x);
+    const ay = Math.abs(normal.y);
+    const az = Math.abs(normal.z);
+    let surface = 'wall';
+    let facingLabel = '';
+    if (ay >= ax && ay >= az) {
+      surface = normal.y > 0 ? 'ceiling' : 'floor';
+      facingLabel = normal.y > 0 ? '朝上（天花板）' : '朝下（地面）';
+    } else if (ax >= az) {
+      facingLabel = normal.x > 0 ? '朝 +X（模型右侧）' : '朝 -X（模型左侧）';
+    } else {
+      facingLabel = normal.z > 0 ? '朝 +Z（模型前方）' : '朝 -Z（模型后方）';
+    }
+
+    const floors = imported?.floors?.length ? imported.floors : [floorTop];
+    const below = floors
+      .filter((value) => value <= hit.point.y + 0.01)
+      .sort((left, right) => right - left)[0];
+    const floor = Number.isFinite(below) ? below : bounds.min.y;
+
+    anchorPickHandler({
+      point: { x: hit.point.x, y: hit.point.y, z: hit.point.z },
+      normal: { x: normal.x, y: normal.y, z: normal.z },
+      facingLabel,
+      surface,
+      floor,
+      heightFromFloor: hit.point.y - floor,
+      distances: {
+        left: hit.point.x - bounds.min.x,
+        right: bounds.max.x - hit.point.x,
+        back: hit.point.z - bounds.min.z,
+        front: bounds.max.z - hit.point.z,
+      },
+      bounds: {
+        min: bounds.min.toArray().map((value) => Number(value.toFixed(3))),
+        max: bounds.max.toArray().map((value) => Number(value.toFixed(3))),
+      },
+    });
+    return true;
+  }
+
   // 只有“轻点”才算点选:移动超过 6 px 或按住超过 600 ms 都当成转动/缩放
   let tapPointer = null;
   let tapX = 0;
@@ -1124,6 +1195,7 @@ export function initViewer(container) {
     tapPointer = null;
     if (!event.isPrimary || performance.now() - tapTime > 600) return;
     if (Math.hypot(event.clientX - tapX, event.clientY - tapY) > 6) return;
+    if (anchorPickHandler && pickAnchorAt(event.clientX, event.clientY)) return;
     pickAt(event.clientX, event.clientY);
   });
 
@@ -1534,6 +1606,7 @@ export function initViewer(container) {
     getPipeRecords,
     getRoamPose,
     getNearbyLowPipes,
+    setAnchorPick,
     getCollisionPipes,
     focusOnCollision,
     selectPipeByKey,

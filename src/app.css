@@ -502,6 +502,102 @@ button {
   color: var(--text-primary);
 }
 
+.ar-anchor-list {
+  margin: 8px 0 4px;
+}
+
+.ar-anchor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.ar-anchor-row.is-found {
+  padding-left: 10px;
+  border-left: 2px solid var(--text-primary);
+  background: var(--thumb-surface);
+}
+
+.ar-anchor-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ar-anchor-info b {
+  font-weight: 600;
+}
+
+.ar-anchor-info span {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ar-anchor-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.ar-anchor-action {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.ar-anchor-action.is-quiet,
+.ar-anchor-action:active {
+  color: var(--text-muted);
+}
+
+.ar-anchor-form {
+  margin-top: 14px;
+  padding: 14px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-panel);
+  background: var(--thumb-surface);
+}
+
+.ar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.ar-field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--thumb-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.ar-field input:focus {
+  outline: none;
+  border-color: var(--glass-border);
+}
+
 /* ---------- 顶栏:贴顶铺满,毛玻璃渐变(不做圆角) ---------- */
 
 .top {
@@ -2814,6 +2910,159 @@ body.is-roaming {
   color: #444444;
   font-size: 6.5pt;
   line-height: 1.35;
+}
+
+/* 定位点贴码说明卡:A4 单页,黑白/灰,方便普通打印机 */
+.anchor-print-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 190mm;
+  min-height: 277mm;
+  padding: 0;
+  background: #ffffff;
+  color: #111111;
+  font-family: inherit;
+}
+
+.anchor-print-head {
+  flex: none;
+  padding: 4mm 0 3mm;
+  border-bottom: 0.3mm solid #111111;
+}
+
+.anchor-print-head h1 {
+  margin: 0;
+  font-size: 16pt;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.4mm;
+}
+
+.anchor-print-head p {
+  margin: 1.5mm 0 0;
+  color: #444444;
+  font-size: 9pt;
+  line-height: 1.35;
+}
+
+.anchor-print-body {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8mm;
+  padding: 8mm 0 6mm;
+}
+
+.anchor-print-qr {
+  flex: none;
+  width: 52mm;
+  text-align: center;
+}
+
+.anchor-print-code {
+  width: 52mm;
+  height: 52mm;
+  image-rendering: pixelated;
+}
+
+.anchor-print-qr p {
+  margin: 2mm 0 0;
+  color: #444444;
+  font-size: 8pt;
+  line-height: 1.3;
+}
+
+.anchor-print-facts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3mm;
+  margin: 0;
+}
+
+.anchor-print-facts > div {
+  display: flex;
+  gap: 4mm;
+  padding-bottom: 2mm;
+  border-bottom: 0.2mm solid #d8d8d8;
+}
+
+.anchor-print-facts dt {
+  flex: none;
+  width: 34mm;
+  color: #555555;
+  font-size: 9pt;
+  line-height: 1.3;
+}
+
+.anchor-print-facts dd {
+  margin: 0;
+  color: #111111;
+  font-size: 10pt;
+  line-height: 1.3;
+}
+
+.anchor-print-plan {
+  flex: none;
+  padding: 0 0 6mm;
+}
+
+.anchor-print-plan-box {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 62mm;
+  border: 0.3mm solid #111111;
+  background-color: #ffffff;
+  background-image:
+    repeating-linear-gradient(0deg, #e4e4e4 0, #e4e4e4 0.2mm, transparent 0.2mm, transparent 10mm),
+    repeating-linear-gradient(90deg, #e4e4e4 0, #e4e4e4 0.2mm, transparent 0.2mm, transparent 10mm);
+}
+
+.anchor-print-dot {
+  position: absolute;
+  width: 4mm;
+  height: 4mm;
+  margin: -2mm 0 0 -2mm;
+  border-radius: 50%;
+  background: #111111;
+}
+
+.anchor-print-plan p {
+  margin: 2mm 0 0;
+  color: #444444;
+  font-size: 8pt;
+  line-height: 1.4;
+}
+
+.anchor-print-guide {
+  margin: 0 0 6mm;
+  padding-left: 5mm;
+  font-size: 9.5pt;
+  line-height: 1.55;
+}
+
+.anchor-print-guide li + li {
+  margin-top: 1mm;
+}
+
+.anchor-print-warning {
+  margin: 0 0 5mm;
+  padding: 3mm 4mm;
+  border: 0.3mm solid #111111;
+  font-size: 9pt;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.anchor-print-foot {
+  margin-top: auto;
+  padding-top: 2mm;
+  border-top: 0.3mm solid #111111;
+  color: #444444;
+  font-size: 7pt;
+  line-height: 1.4;
 }
 
 .confirm-facts {

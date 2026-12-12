@@ -3,7 +3,7 @@
  * 更新时让用户点一次「刷新」,避免一直用旧版。
  */
 
-const CACHE = 'bimxray-shell-2026-12-14';
+const CACHE = 'bimxray-shell-2026-12-15';
 const scope = self.registration.scope;
 const core = [
   scope,
@@ -13,6 +13,7 @@ const core = [
   new URL('data/zones.json', scope).href,
   new URL('data/cost-rules.json', scope).href,
   new URL('data/pet-faq.json', scope).href,
+  new URL('data/anchors.json', scope).href,
   new URL('fonts/chiron/chiron.css', scope).href,
   new URL('fonts/chiron/chiron.woff2', scope).href,
   new URL('fonts/trw/trw.css', scope).href,

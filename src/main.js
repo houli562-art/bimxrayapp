@@ -313,8 +313,25 @@ const arCheckOrientation = document.querySelector('#ar-check-orientation');
 const arModeStatus = document.querySelector('#ar-mode-status');
 const arCameraOpen = document.querySelector('#ar-camera-open');
 const arXrOpen = document.querySelector('#ar-xr-open');
+const arAnchorList = document.querySelector('#ar-anchor-list');
+const arAnchorPickButton = document.querySelector('#ar-anchor-pick');
+const arAnchorStatus = document.querySelector('#ar-anchor-status');
+const arAnchorForm = document.querySelector('#ar-anchor-form');
+const arAnchorName = document.querySelector('#ar-anchor-name');
+const arAnchorHeight = document.querySelector('#ar-anchor-height');
+const arAnchorPicked = document.querySelector('#ar-anchor-picked');
+const arAnchorSave = document.querySelector('#ar-anchor-save');
+const arAnchorCancel = document.querySelector('#ar-anchor-cancel');
+const arAnchorExport = document.querySelector('#ar-anchor-export');
 let arDetecting = false;
 let arResults = { xr: null, camera: null, orientation: null };
+const ANCHOR_STORAGE_KEY = 'bimxray-anchors';
+let fileAnchors = [];
+let anchorLoadPromise = null;
+let localAnchors = [];
+let pendingAnchor = null;
+let anchorPickArmed = false;
+let anchorFoundTimer = 0;
 
 const healthLayer = document.querySelector('#health-layer');
 const healthPage = healthLayer?.querySelector('.page');
@@ -4313,11 +4330,15 @@ function parseQrText(text) {
     const key = url.searchParams.get('pipe') || '';
     const code = url.searchParams.get('code') || '';
     const linkModel = url.searchParams.get('model') || '';
-    if (key || code) return { key, code, linkModel };
+    const anchor = url.searchParams.get('anchor') || '';
+    if (key || code || anchor) return { key, code, linkModel, anchor };
   } catch (error) {}
-  // 只写了构件编号的码,整段就是编号
+  // 只写了编号的码,整段就是编号
   if (raw.length <= 64 && !/[\r\n]/.test(raw)) {
-    return { key: '', code: raw, linkModel: '' };
+    if (/^ANCHOR-[A-Z0-9]+$/i.test(raw)) {
+      return { key: '', code: '', linkModel: '', anchor: raw.toUpperCase() };
+    }
+    return { key: '', code: raw, linkModel: '', anchor: '' };
   }
   return null;
 }
@@ -4349,6 +4370,58 @@ function focusPipeFromLink(link) {
   if (result.detail) openBriefingPage();
   else if (statusLine) statusLine.textContent = result.reason;
   return result;
+}
+
+async function focusAnchorFromLink(anchorId) {
+  const id = String(anchorId || '').trim().toUpperCase();
+  if (!id) return { ok: false, reason: '这个码里没有定位点编号。' };
+  await loadFileAnchors();
+  const anchor = allAnchors().find((item) => String(item.id).toUpperCase() === id) || null;
+  if (!anchor) {
+    return {
+      ok: false,
+      reason: '这个定位点不在这台手机上。先打开同一个模型，在「AR 透视」里保存同样的定位点，或导入对应的 anchors.json。',
+    };
+  }
+
+  const modelKey = currentModelKey();
+  const anchorKey = String(anchor.modelKey || '');
+  const sameModel = !anchorKey
+    || anchorKey === modelKey
+    || (modelKey === 'sample' && (anchorKey === 'sample' || anchorKey === 'teaching-sample'));
+  if (!sameModel) {
+    return {
+      ok: false,
+      reason: `这个定位点属于另一个模型（${anchor.modelKey}），先打开同一个模型再扫。`,
+    };
+  }
+
+  closeScanPage(false);
+  openArPage();
+  renderAnchorList();
+
+  let foundRow = null;
+  arAnchorList?.querySelectorAll('.ar-anchor-row').forEach((row) => {
+    const match = row.dataset.anchorId === anchor.id;
+    row.classList.toggle('is-found', match);
+    if (match) foundRow = row;
+  });
+  window.clearTimeout(anchorFoundTimer);
+  anchorFoundTimer = window.setTimeout(() => {
+    foundRow?.classList.remove('is-found');
+  }, 8000);
+
+  const height = Number.isFinite(anchor.height)
+    ? `离地 ${anchor.height.toFixed(2)} m`
+    : '离地高度没有记录';
+  setArAnchorStatus(
+    `扫码认到「${anchor.name || anchor.id}」，${height}，朝向 ${anchor.facingLabel || '没有记录'}。`
+    + '把手机对准这个二维码，站到说明卡写的距离处，再打开透视相机校准。',
+  );
+  window.setTimeout(() => {
+    if (foundRow) foundRow.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 260);
+  return { ok: true, anchor };
 }
 
 function stopScanCamera() {
@@ -4394,15 +4467,24 @@ function startScanCamera() {
   });
 }
 
-function handleScannedText(text) {
+async function handleScannedText(text) {
   if (!scanBusy) return;
   scanBusy = false;
   stopScanCamera();
 
   const link = parseQrText(text);
   if (!link) {
-    setScanStatus('这个码里没有构件信息。扫本应用打印的交底码，或者只写了构件编号的码。');
+    setScanStatus('这个码里没有构件信息。扫本应用打印的交底码或定位点码，或者只写了构件编号的码。');
     if (scanRetry) scanRetry.hidden = false;
+    return;
+  }
+
+  if (link.anchor) {
+    const anchorResult = await focusAnchorFromLink(link.anchor);
+    if (!anchorResult.ok) {
+      setScanStatus(anchorResult.reason);
+      if (scanRetry) scanRetry.hidden = false;
+    }
     return;
   }
 
@@ -5175,6 +5257,7 @@ async function runArDetection({ full = true } = {}) {
 
 function openArPage() {
   openPageLayer(arLayer, arPage, arBack);
+  loadFileAnchors();
   if (arResults.xr || arResults.camera) renderArChecks();
   else runArDetection({ full: false });
 }
@@ -5189,6 +5272,397 @@ arEntry?.addEventListener('click', () => {
 });
 arBack?.addEventListener('click', closeArPage);
 arDetectRun?.addEventListener('click', () => runArDetection({ full: true }));
+
+/* ---------- AR 定位点(6.2) ---------- */
+
+function readLocalAnchors() {
+  try {
+    const data = JSON.parse(localStorage.getItem(ANCHOR_STORAGE_KEY) || '[]');
+    if (!Array.isArray(data)) return [];
+    return data.filter((anchor) => (
+      anchor
+      && typeof anchor.id === 'string'
+      && Number.isFinite(anchor.x)
+      && Number.isFinite(anchor.z)
+    ));
+  } catch (error) {
+    return [];
+  }
+}
+
+function persistLocalAnchors() {
+  try {
+    localStorage.setItem(ANCHOR_STORAGE_KEY, JSON.stringify(localAnchors));
+  } catch (error) {}
+}
+
+function allAnchors() {
+  return [...fileAnchors, ...localAnchors];
+}
+
+function findAnchor(id) {
+  const target = String(id || '');
+  return allAnchors().find((anchor) => anchor.id === target) || null;
+}
+
+function setArAnchorStatus(text) {
+  if (arAnchorStatus) arAnchorStatus.textContent = text || '';
+}
+
+function loadFileAnchors() {
+  if (anchorLoadPromise) return anchorLoadPromise;
+  anchorLoadPromise = (async () => {
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}data/anchors.json`, {
+        cache: 'no-cache',
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      fileAnchors = Array.isArray(data?.anchors)
+        ? data.anchors.filter((anchor) => anchor && anchor.id)
+          .map((anchor) => ({ ...anchor, source: anchor.source || 'file' }))
+        : [];
+    } catch (error) {
+      fileAnchors = [];
+    }
+    renderAnchorList();
+  })();
+  return anchorLoadPromise;
+}
+
+function anchorMetaText(anchor) {
+  const height = Number.isFinite(anchor.height) ? `离地 ${anchor.height.toFixed(2)} m` : '离地未填';
+  const facing = anchor.facingLabel || '朝向未填';
+  return `${anchor.id} · ${height} · ${facing}`;
+}
+
+function renderAnchorList() {
+  if (!arAnchorList) return;
+  arAnchorList.replaceChildren();
+  const anchors = allAnchors();
+  if (!anchors.length) {
+    const empty = document.createElement('p');
+    empty.className = 'health-note';
+    empty.textContent = '还没有定位点。先在下面点一个墙面，保存后可以打印贴码说明卡。';
+    arAnchorList.append(empty);
+    return;
+  }
+
+  for (const anchor of anchors) {
+    const row = document.createElement('div');
+    row.className = 'ar-anchor-row';
+    row.dataset.anchorId = anchor.id;
+
+    const info = document.createElement('div');
+    info.className = 'ar-anchor-info';
+    const name = document.createElement('b');
+    name.textContent = anchor.name || '未命名定位点';
+    const meta = document.createElement('span');
+    meta.textContent = anchorMetaText(anchor);
+    info.append(name, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'ar-anchor-actions';
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'ar-anchor-action';
+    card.dataset.anchorCard = anchor.id;
+    card.textContent = '贴码说明卡';
+    actions.append(card);
+    if (anchor.source !== 'file') {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'ar-anchor-action is-quiet';
+      remove.dataset.anchorDelete = anchor.id;
+      remove.textContent = '删除';
+      actions.append(remove);
+    }
+
+    row.append(info, actions);
+    arAnchorList.append(row);
+  }
+}
+
+function anchorQrPayload(anchor) {
+  const url = new URL(import.meta.env.BASE_URL || './', window.location.href);
+  url.searchParams.set('anchor', anchor.id);
+  return url.toString();
+}
+
+function buildAnchorPrintSheet(anchor) {
+  const sheet = document.createElement('div');
+  sheet.className = 'qr-print-sheet';
+  sheet.setAttribute('aria-hidden', 'true');
+
+  const page = document.createElement('section');
+  page.className = 'anchor-print-page';
+
+  const head = document.createElement('header');
+  head.className = 'anchor-print-head';
+  const title = document.createElement('h1');
+  title.textContent = 'AR 定位点贴码说明';
+  const sub = document.createElement('p');
+  const sampleLabel = modelState.kind === 'sample'
+    ? '教学样板 · 不是真实项目 · '
+    : modelState.kind === 'public' ? '公开样板 · 不是真实项目 · ' : '';
+  sub.textContent = `${sampleLabel}${modelState.name || '模型'} · ${anchor.id}`;
+  head.append(title, sub);
+
+  const body = document.createElement('div');
+  body.className = 'anchor-print-body';
+
+  const qrWrap = document.createElement('div');
+  qrWrap.className = 'anchor-print-qr';
+  const qrCanvas = makeQrCanvas(anchorQrPayload(anchor));
+  qrCanvas.className = 'anchor-print-code';
+  const qrNote = document.createElement('p');
+  qrNote.textContent = '二维码内容：本应用的定位点链接';
+  qrWrap.append(qrCanvas, qrNote);
+
+  const facts = document.createElement('dl');
+  facts.className = 'anchor-print-facts';
+  const rows = [
+    ['位置名称', anchor.name || '未命名定位点'],
+    ['定位点编号', anchor.id],
+    ['离地高度', Number.isFinite(anchor.height)
+      ? `${anchor.height.toFixed(2)} m`
+      : Number.isFinite(anchor.y) ? `${anchor.y.toFixed(2)} m` : '未填'],
+    ['二维码朝向', anchor.facingLabel || '未填'],
+    ['模型坐标', `X ${Number(anchor.x).toFixed(2)} m · Z ${Number(anchor.z).toFixed(2)} m`],
+  ];
+  const distances = anchor.distances || {};
+  if (Number.isFinite(distances.left) && Number.isFinite(distances.back)) {
+    rows.push([
+      '离墙距离（粗算）',
+      `离左墙 ${distances.left.toFixed(2)} m · 离后墙 ${distances.back.toFixed(2)} m`,
+    ]);
+  }
+  for (const [label, value] of rows) {
+    const item = document.createElement('div');
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    item.append(dt, dd);
+    facts.append(item);
+  }
+
+  body.append(qrWrap, facts);
+
+  const plan = document.createElement('div');
+  plan.className = 'anchor-print-plan';
+  const planBox = document.createElement('div');
+  planBox.className = 'anchor-print-plan-box';
+  const dot = document.createElement('span');
+  dot.className = 'anchor-print-dot';
+  const bounds = anchor.bounds;
+  let left = 50;
+  let top = 50;
+  if (bounds?.min && bounds?.max) {
+    const width = bounds.max[0] - bounds.min[0];
+    const depth = bounds.max[2] - bounds.min[2];
+    if (width > 0) left = ((anchor.x - bounds.min[0]) / width) * 100;
+    if (depth > 0) top = 100 - ((anchor.z - bounds.min[2]) / depth) * 100;
+  }
+  dot.style.left = `${clamp(left, 4, 96)}%`;
+  dot.style.top = `${clamp(top, 4, 96)}%`;
+  planBox.append(dot);
+  const planCaption = document.createElement('p');
+  planCaption.textContent = '俯视示意（上方为模型 +Z 前方）。圆点是二维码位置，按外框粗算，现场用卷尺复核。';
+  plan.append(planBox, planCaption);
+
+  const guide = document.createElement('ul');
+  guide.className = 'anchor-print-guide';
+  const tips = [
+    '贴在平整、光线好、不被遮挡的墙面，二维码面朝房间内。',
+    '靠近要看的天花板，离管线不要太远；每个房间至少一个。',
+    '不要贴在会拆改、会淋水或经常被碰撞的位置。',
+    '用卷尺按上面的离墙距离复核，量准再贴。',
+    '贴好后用应用里的「扫码定位」扫一下，确认能认到对应的定位点。',
+  ];
+  for (const tip of tips) {
+    const item = document.createElement('li');
+    item.textContent = tip;
+    guide.append(item);
+  }
+
+  const warning = document.createElement('p');
+  warning.className = 'anchor-print-warning';
+  warning.textContent =
+    'AR 仅为示意，位置有误差，施工以图纸和实测为准。二维码只用于定位，不证明安装合格，也不能代替现场核对。';
+
+  const foot = document.createElement('footer');
+  foot.className = 'anchor-print-foot';
+  const date = new Date().toLocaleDateString('zh-CN');
+  foot.textContent = `透视筑检 · 制卡 ${date} · 二维码只在本机有同一模型和定位点时才能识别`;
+
+  page.append(head, body, plan, guide, warning, foot);
+  sheet.append(page);
+  return sheet;
+}
+
+async function exportAnchorCard(anchor) {
+  if (!anchor) return;
+  setArAnchorStatus(`正在生成 ${anchor.name || anchor.id} 的说明卡…`);
+  try {
+    const sheet = buildAnchorPrintSheet(anchor);
+    const safeName = (anchor.name || anchor.id).replace(/[\\/:*?"<>|]/g, '-');
+    await saveSheetAsPdf(sheet, `定位点-${safeName}.pdf`);
+    setArAnchorStatus('说明卡已生成。打印后按卡片上的距离复核、贴码。');
+  } catch (error) {
+    console.warn('[ar] 定位点说明卡没有生成', error);
+    setArAnchorStatus(error?.message || '说明卡没有生成，可以重试一次。');
+  }
+}
+
+function exportAnchorsJson() {
+  const data = {
+    schemaVersion: 1,
+    anchors: allAnchors().map((anchor) => ({ ...anchor, source: anchor.source || 'local' })),
+  };
+  try {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'anchors.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setArAnchorStatus('已导出 anchors.json。放回 public/data/ 并重新构建，换手机也能带上。');
+  } catch (error) {
+    setArAnchorStatus('导出失败，可以稍后再试。');
+  }
+}
+
+function fillPendingAnchorForm() {
+  if (!pendingAnchor || !arAnchorForm) return;
+  if (arAnchorName) arAnchorName.value = `定位点 ${localAnchors.length + 1}`;
+  if (arAnchorHeight) {
+    const pickedHeight = Number(pendingAnchor.heightFromFloor);
+    arAnchorHeight.value = (Number.isFinite(pickedHeight)
+      ? clamp(pickedHeight, 0.4, 2.6)
+      : 1.4
+    ).toFixed(2);
+  }
+  const point = pendingAnchor.point || {};
+  const distances = pendingAnchor.distances || {};
+  const surfaceWarn = pendingAnchor.surface === 'wall'
+    ? ''
+    : ' 这一下点到的是地面或天花板，建议取消后重新点墙面。';
+  if (arAnchorPicked) {
+    arAnchorPicked.textContent =
+      `模型坐标 X ${Number(point.x || 0).toFixed(2)} m，Z ${Number(point.z || 0).toFixed(2)} m；`
+      + `朝向 ${pendingAnchor.facingLabel || '未识别'}。`
+      + `按外框粗算：离左墙 ${Number(distances.left || 0).toFixed(2)} m，`
+      + `离后墙 ${Number(distances.back || 0).toFixed(2)} m；现场用卷尺复核。${surfaceWarn}`;
+  }
+  arAnchorForm.hidden = false;
+}
+
+function handleAnchorPicked(picked) {
+  if (!anchorPickArmed) return;
+  anchorPickArmed = false;
+  viewer?.setAnchorPick?.(null);
+  appShell?.classList.remove('is-anchor-picking');
+  if (!picked) return;
+  pendingAnchor = picked;
+  closeArPage();
+  openArPage();
+  fillPendingAnchorForm();
+  setArAnchorStatus('已记下墙面位置，填名称和高度后保存。');
+  window.setTimeout(() => {
+    arAnchorForm?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, 300);
+}
+
+function armAnchorPick() {
+  if (!viewer?.setAnchorPick) {
+    setArAnchorStatus('这台设备不能点选墙面，换个支持 3D 的浏览器再试。');
+    return;
+  }
+  if (isRoamingNow()) setActiveTab(tabs.find((tab) => tab.dataset.mode === '透视') || tabs[0]);
+  enterPerspectiveForLocate();
+  anchorPickArmed = true;
+  viewer.setAnchorPick(handleAnchorPicked);
+  closeArPage();
+  appShell?.classList.add('is-anchor-picking');
+  if (statusLine) statusLine.textContent = '在模型上点一下要贴二维码的墙面';
+  petSay('在模型上点一下要贴二维码的墙面，点歪了可以回来重点。');
+}
+
+function savePendingAnchor() {
+  if (!pendingAnchor) return;
+  const name = (arAnchorName?.value || '').trim() || `定位点 ${localAnchors.length + 1}`;
+  const rawHeight = Number(arAnchorHeight?.value);
+  const pickedHeight = Number(pendingAnchor.heightFromFloor);
+  const height = clamp(
+    Number.isFinite(rawHeight) ? rawHeight : Number.isFinite(pickedHeight) ? pickedHeight : 1.4,
+    0.4,
+    2.6,
+  );
+  const floor = Number.isFinite(pendingAnchor.floor) ? pendingAnchor.floor : 0;
+  const point = pendingAnchor.point || {};
+  const normal = pendingAnchor.normal || {};
+  const distances = pendingAnchor.distances || {};
+  const anchor = {
+    id: `ANCHOR-${Date.now().toString(36).toUpperCase()}`,
+    name,
+    modelKey: currentModelKey(),
+    x: Number(Number(point.x || 0).toFixed(3)),
+    y: Number((floor + height).toFixed(3)),
+    z: Number(Number(point.z || 0).toFixed(3)),
+    height,
+    floor: Number(floor.toFixed(3)),
+    facing: {
+      x: Number(Number(normal.x || 0).toFixed(3)),
+      y: Number(Number(normal.y || 0).toFixed(3)),
+      z: Number(Number(normal.z || 0).toFixed(3)),
+    },
+    facingLabel: pendingAnchor.facingLabel || '',
+    surface: pendingAnchor.surface || 'wall',
+    distances: {
+      left: Number(Number(distances.left || 0).toFixed(2)),
+      right: Number(Number(distances.right || 0).toFixed(2)),
+      back: Number(Number(distances.back || 0).toFixed(2)),
+      front: Number(Number(distances.front || 0).toFixed(2)),
+    },
+    bounds: pendingAnchor.bounds || null,
+    source: 'local',
+    createdAt: new Date().toISOString(),
+  };
+  localAnchors = [...localAnchors, anchor];
+  persistLocalAnchors();
+  pendingAnchor = null;
+  if (arAnchorForm) arAnchorForm.hidden = true;
+  renderAnchorList();
+  setArAnchorStatus(`已保存「${name}」。可以生成贴码说明卡，打印后贴到墙面。`);
+}
+
+arAnchorPickButton?.addEventListener('click', armAnchorPick);
+arAnchorSave?.addEventListener('click', savePendingAnchor);
+arAnchorCancel?.addEventListener('click', () => {
+  pendingAnchor = null;
+  if (arAnchorForm) arAnchorForm.hidden = true;
+  setArAnchorStatus('已取消这次选点。');
+});
+arAnchorExport?.addEventListener('click', exportAnchorsJson);
+arAnchorList?.addEventListener('click', (event) => {
+  const card = event.target.closest('[data-anchor-card]');
+  if (card) {
+    exportAnchorCard(findAnchor(card.dataset.anchorCard));
+    return;
+  }
+  const remove = event.target.closest('[data-anchor-delete]');
+  if (remove) {
+    const id = remove.dataset.anchorDelete;
+    localAnchors = localAnchors.filter((anchor) => anchor.id !== id);
+    persistLocalAnchors();
+    renderAnchorList();
+    setArAnchorStatus('已删除这个本机定位点。');
+  }
+});
 
 healthEntry?.addEventListener('click', () => {
   closeSideMenu(false);
@@ -5737,6 +6211,14 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
+  if (anchorPickArmed) {
+    anchorPickArmed = false;
+    viewer?.setAnchorPick?.(null);
+    appShell?.classList.remove('is-anchor-picking');
+    openArPage();
+    setArAnchorStatus('已取消选点。');
+    return;
+  }
   if (voidLayer && !voidLayer.hidden) {
     closeVoidPage();
     return;
@@ -5816,13 +6298,19 @@ function handlePipeDeepLink() {
   let key = '';
   let code = '';
   let linkModel = '';
+  let anchor = '';
   try {
     const params = new URLSearchParams(window.location.search);
     key = params.get('pipe') || '';
     code = params.get('code') || '';
     linkModel = params.get('model') || '';
+    anchor = params.get('anchor') || '';
   } catch (error) {
     key = '';
+  }
+  if (anchor) {
+    focusAnchorFromLink(anchor);
+    return;
   }
   if (!key && !code) return;
   focusPipeFromLink({ key, code, linkModel });
@@ -5905,6 +6393,8 @@ loadPetArt();
 setPetEnabled(readPetEnabled(), { persist: false, quiet: true });
 setPetVoiceEnabled(readPetVoice(), { persist: false });
 loadCostRules();
+localAnchors = readLocalAnchors();
+loadFileAnchors();
 viewer = initViewer(viewerHost);
 
 if (!viewer) {
@@ -5948,7 +6438,7 @@ const petTutorialDelay = window.setTimeout(() => {
   let hasDeepLink = false;
   try {
     const params = new URLSearchParams(window.location.search);
-    hasDeepLink = Boolean(params.get('pipe') || params.get('code'));
+    hasDeepLink = Boolean(params.get('pipe') || params.get('code') || params.get('anchor'));
   } catch (error) {}
   if (!hasDeepLink) startPetTutorial();
 }, 1800);
