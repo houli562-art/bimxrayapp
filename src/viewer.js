@@ -1196,7 +1196,10 @@ export function initViewer(container) {
     tapPointer = null;
     if (!event.isPrimary || performance.now() - tapTime > 600) return;
     if (Math.hypot(event.clientX - tapX, event.clientY - tapY) > 6) return;
-    if (cameraOverlayOn) return;
+    if (cameraOverlayOn) {
+      pickCameraPipeAt(event.clientX, event.clientY);
+      return;
+    }
     if (anchorPickHandler && pickAnchorAt(event.clientX, event.clientY)) return;
     pickAt(event.clientX, event.clientY);
   });
@@ -1301,6 +1304,7 @@ export function initViewer(container) {
       : [floor, backWall, leftWall, rightCurb, frontCurb];
     for (const mesh of shells) mesh.visible = !on;
     player.visible = false;
+    if (ceilingOverlay) ceilingOverlay.visible = on;
 
     if (on) {
       controls.enabled = false;
@@ -1339,6 +1343,88 @@ export function initViewer(container) {
 
   function getCanvas() {
     return renderer.domElement;
+  }
+
+  /* ---------- 天花板透视:淡淡的网格,跟着模型走 ---------- */
+
+  let ceilingOverlay = null;
+
+  function refreshCeilingOverlay() {
+    const group = activeGroup();
+    if (!group) return;
+    if (ceilingOverlay?.parent) {
+      ceilingOverlay.parent.remove(ceilingOverlay);
+      ceilingOverlay.traverse((child) => {
+        child.geometry?.dispose?.();
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        for (const material of materials) material?.dispose?.();
+      });
+    }
+
+    const bounds = new THREE.Box3().setFromObject(group);
+    if (bounds.isEmpty()) {
+      ceilingOverlay = null;
+      return;
+    }
+    const center = bounds.getCenter(new THREE.Vector3());
+    const width = Math.max(1, bounds.max.x - bounds.min.x);
+    const depth = Math.max(1, bounds.max.z - bounds.min.z);
+    const size = Math.max(width, depth);
+
+    ceilingOverlay = new THREE.Group();
+    const grid = new THREE.GridHelper(
+      size + 0.4,
+      Math.max(4, Math.round(size / 0.6)),
+      0x7d8488,
+      0x7d8488,
+    );
+    grid.material.transparent = true;
+    grid.material.opacity = 0.22;
+    grid.material.depthWrite = false;
+    grid.position.set(center.x, bounds.max.y + 0.008, center.z);
+
+    const tint = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshBasicMaterial({
+        color: 0xe9edef,
+        transparent: true,
+        opacity: 0.08,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    tint.rotation.x = -Math.PI / 2;
+    tint.position.set(center.x, bounds.max.y - 0.004, center.z);
+
+    ceilingOverlay.add(grid, tint);
+    ceilingOverlay.visible = cameraOverlayOn;
+    group.add(ceilingOverlay);
+  }
+
+  function pickPipeFromRay() {
+    const candidates = pipePickCandidates
+      .filter(({ mesh, sphere }) => (
+        mesh.visible
+        && raycaster.ray.distanceSqToPoint(sphere.center) <= (sphere.radius + 0.02) ** 2
+      ))
+      .map(({ mesh }) => mesh);
+    const hit = raycaster.intersectObjects(candidates, true)
+      .find((item) => item.object?.isMesh) || null;
+    if (!hit) return null;
+    const picked = hit.object.userData.elementRoot || hit.object;
+    return measurePipe(picked, picked.userData.pipeInfo || {});
+  }
+
+  function pickCameraPipeAt(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pointerNdc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(pointerNdc, camera);
+    const detail = pickPipeFromRay();
+    container.dispatchEvent(new CustomEvent('camerapick', { detail }));
   }
 
   /* ---------- 实验:WebXR 放置(仅支持沉浸式 AR 的机型) ---------- */
@@ -1471,6 +1557,7 @@ export function initViewer(container) {
     calibration = null,
     onPlaced = null,
     onEnd = null,
+    onPick = null,
     onStatus = null,
   } = {}) {
     if (xrSession) return xrSession;
@@ -1488,7 +1575,7 @@ export function initViewer(container) {
     xrSession = session;
     xrPlaced = false;
     xrPlacePoint = null;
-    xrCallbacks = { anchor, onPlaced, onEnd };
+    xrCallbacks = { anchor, onPlaced, onEnd, onPick };
     xrCalibration = {
       x: Number(calibration?.x) || 0,
       y: Number(calibration?.y) || 0,
@@ -1531,7 +1618,14 @@ export function initViewer(container) {
       if (!xrPlaced) {
         placeXrFromReticle();
         onStatus?.('模型已放下。用「左转 / 右转 / 升高 / 降低」对齐,再点「保存校准」。');
+        return;
       }
+      // 放好以后,点画面中间的管线看信息
+      const xrRay = new THREE.Raycaster();
+      xrRay.setFromCamera(new THREE.Vector2(0, 0), renderer.xr.getCamera());
+      raycaster.ray.copy(xrRay.ray);
+      const detail = pickPipeFromRay();
+      xrCallbacks.onPick?.(detail);
     });
 
     session.addEventListener('end', () => {
@@ -1824,6 +1918,7 @@ export function initViewer(container) {
     pipePickCandidates = buildPickCandidates();
 
     scene.add(group);
+    refreshCeilingOverlay();
     updateSectionLimits(bounds);
     framed = false;
     frameCamera(camera.aspect);
@@ -1868,6 +1963,7 @@ export function initViewer(container) {
   resizeObserver.observe(container);
 
   refreshTheme();
+  refreshCeilingOverlay();
   resize();
   start();
 

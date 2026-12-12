@@ -1185,6 +1185,15 @@
 
     <p class="camera-warning">AR 仅为示意，位置有误差，施工以图纸和实测为准。</p>
 
+    <div class="camera-pipe" id="camera-pipe" hidden>
+      <div class="camera-pipe-head">
+        <b id="camera-pipe-title">管线</b>
+        <button class="camera-pipe-close" id="camera-pipe-close" type="button">关闭</button>
+      </div>
+      <dl class="camera-pipe-facts" id="camera-pipe-facts"></dl>
+      <p class="camera-pipe-note">数值按模型几何量得，只作参考；资料里没有的不补。</p>
+    </div>
+
     <div class="camera-panel glass" id="camera-panel">
       <div class="camera-sliders">
         <label class="camera-field">
@@ -1216,6 +1225,11 @@
     </div>
     <div class="xr-bottom">
       <p class="xr-hint" id="xr-hint">在真实地面点一下放置模型，再用按钮对齐。</p>
+      <div class="xr-pipe" id="xr-pipe" hidden>
+        <b id="xr-pipe-title">管线</b>
+        <p id="xr-pipe-text"></p>
+        <button class="xr-pipe-close" id="xr-pipe-close" type="button">关闭</button>
+      </div>
       <div class="xr-actions">
         <button id="xr-rotate-left" type="button">左转</button>
         <button id="xr-rotate-right" type="button">右转</button>

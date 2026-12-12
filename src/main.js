@@ -339,6 +339,10 @@ const cameraHeight = document.querySelector('#camera-height');
 const cameraGyroToggle = document.querySelector('#camera-gyro-toggle');
 const cameraScanAnchor = document.querySelector('#camera-scan-anchor');
 const cameraHint = document.querySelector('#camera-hint');
+const cameraPipe = document.querySelector('#camera-pipe');
+const cameraPipeTitle = document.querySelector('#camera-pipe-title');
+const cameraPipeFacts = document.querySelector('#camera-pipe-facts');
+const cameraPipeClose = document.querySelector('#camera-pipe-close');
 let arDetecting = false;
 let arResults = { xr: null, camera: null, orientation: null };
 const ANCHOR_STORAGE_KEY = 'bimxray-anchors';
@@ -372,6 +376,10 @@ const xrUp = document.querySelector('#xr-up');
 const xrDown = document.querySelector('#xr-down');
 const xrSave = document.querySelector('#xr-save');
 const xrEnd = document.querySelector('#xr-end');
+const xrPipe = document.querySelector('#xr-pipe');
+const xrPipeTitle = document.querySelector('#xr-pipe-title');
+const xrPipeText = document.querySelector('#xr-pipe-text');
+const xrPipeClose = document.querySelector('#xr-pipe-close');
 const XR_CALIBRATION_KEY = 'bimxray-ar-calibration';
 let xrRunning = false;
 let xrAnchorNow = null;
@@ -5917,6 +5925,48 @@ function applyCameraPose() {
   });
 }
 
+function fillCameraPipe(detail) {
+  if (!cameraPipe) return;
+  if (!detail) {
+    cameraPipe.hidden = true;
+    return;
+  }
+  const rows = [
+    ['系统 / 类型', [detail.system, detail.type].filter(Boolean).join(' · ') || '资料里没有'],
+    ['管径 / 尺寸', formatDiameter(detail) || '资料里没有'],
+    ['标高', formatElevation(detail) || '资料里没有'],
+    ['构件编号', detail.code || '资料里没有'],
+  ];
+  if (cameraPipeTitle) cameraPipeTitle.textContent = detail.name || detail.type || '管线';
+  if (cameraPipeFacts) {
+    cameraPipeFacts.replaceChildren();
+    for (const [label, value] of rows) {
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      cameraPipeFacts.append(dt, dd);
+    }
+  }
+  cameraPipe.hidden = false;
+}
+
+function fillXrPipe(detail) {
+  if (!xrPipe) return;
+  if (!detail) {
+    xrPipe.hidden = true;
+    return;
+  }
+  if (xrPipeTitle) xrPipeTitle.textContent = detail.name || detail.type || '管线';
+  if (xrPipeText) {
+    const system = detail.system || detail.type || '类型资料里没有';
+    const size = formatDiameter(detail) || '资料里没有';
+    const elevation = formatElevation(detail) || '资料里没有';
+    xrPipeText.textContent = `${system} · 管径 ${size} · 标高 ${elevation}`;
+  }
+  xrPipe.hidden = false;
+}
+
 function openCameraMode(anchor = null) {
   if (!viewer?.setCameraOverlay) {
     if (arModeStatus) arModeStatus.textContent = '这台设备不能做 3D 叠加，换新一点的浏览器试试。';
@@ -5944,6 +5994,7 @@ function openCameraMode(anchor = null) {
   if (cameraHeight) cameraHeight.value = '1.6';
 
   cameraLayer.hidden = false;
+  if (cameraPipe) cameraPipe.hidden = true;
   const canvas = viewer.getCanvas?.();
   if (canvas && cameraStage) cameraStage.append(canvas);
   viewer.setCameraOverlay(true);
@@ -5967,6 +6018,7 @@ function closeCameraMode() {
   stopCameraStream();
   stopCameraGyro();
   cameraLayer.hidden = true;
+  if (cameraPipe) cameraPipe.hidden = true;
   const canvas = viewer?.getCanvas?.();
   if (canvas && viewerHost) viewerHost.append(canvas);
   viewer?.setCameraOverlay?.(false);
@@ -6021,6 +6073,13 @@ cameraScanAnchor?.addEventListener('click', () => {
   closeCameraMode();
   openScanPage();
 });
+cameraPipeClose?.addEventListener('click', () => {
+  if (cameraPipe) cameraPipe.hidden = true;
+});
+xrPipeClose?.addEventListener('click', () => {
+  if (xrPipe) xrPipe.hidden = true;
+});
+viewerHost?.addEventListener('camerapick', (event) => fillCameraPipe(event.detail));
 arCameraOpen?.addEventListener('click', () => openCameraMode());
 
 /* ---------- AR 实验模式:WebXR 放置和手动校准(6.4) ---------- */
@@ -6082,6 +6141,7 @@ async function startXrMode() {
   xrRunning = true;
   xrPlacedNow = false;
   xrLayer.hidden = false;
+  if (xrPipe) xrPipe.hidden = true;
   setXrStatus('正在进入 AR 实验模式…');
   if (arModeStatus) arModeStatus.textContent = '正在进入 AR 实验模式…';
 
@@ -6094,6 +6154,7 @@ async function startXrMode() {
         xrPlacedNow = true;
         setXrStatus('模型已放置。用下面的按钮对齐，然后点「保存校准」。');
       },
+      onPick: (detail) => fillXrPipe(detail),
       onStatus: (text) => setXrStatus(text),
       onEnd: () => {
         xrRunning = false;
