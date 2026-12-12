@@ -487,7 +487,7 @@ button {
 .ar-text-button {
   display: block;
   width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   margin-top: 4px;
   padding: 0 10px;
   border: 0;
@@ -549,7 +549,7 @@ button {
 }
 
 .ar-anchor-action {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 8px;
   border: 0;
   background: none;
@@ -595,7 +595,7 @@ button {
   background: var(--thumb-surface);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .ar-field input:focus,
@@ -712,7 +712,7 @@ button {
 }
 
 .xr-actions button {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 6px;
   border: 1px solid var(--line-soft);
   border-radius: 10px;
@@ -785,8 +785,8 @@ button {
   display: grid;
   flex: none;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--line-soft);
   border-radius: 50%;
@@ -825,7 +825,7 @@ button {
 
 .camera-calibrate {
   flex: none;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-panel);
@@ -902,7 +902,7 @@ button {
 
 .camera-action {
   flex: 1;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--line-soft);
   border-radius: 10px;
@@ -3489,7 +3489,7 @@ body.is-roaming {
   background: var(--glass-surface);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
 }
