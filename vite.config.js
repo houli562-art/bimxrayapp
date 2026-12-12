@@ -29,6 +29,7 @@ import Mail from 'lucide/dist/esm/icons/mail.mjs';
 import UserRound from 'lucide/dist/esm/icons/user-round.mjs';
 import Globe from 'lucide/dist/esm/icons/globe.mjs';
 import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs';
+import QrCode from 'lucide/dist/esm/icons/qr-code.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
 const ICONS = {
@@ -61,6 +62,7 @@ const ICONS = {
   'user-round': UserRound,
   globe: Globe,
   'external-link': ExternalLink,
+  'qr-code': QrCode,
 };
 
 const SVG_ATTRS =

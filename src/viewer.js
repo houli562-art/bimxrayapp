@@ -927,6 +927,51 @@ export function initViewer(container) {
     };
   }
 
+  // 扫码进来时把相机飞到构件上,选中和交底卡由外面接着做
+  function focusOnMesh(mesh) {
+    const box = new THREE.Box3().setFromObject(mesh);
+    if (box.isEmpty()) return;
+    const target = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const distance = Math.max(2.4, size.length() * 1.4);
+
+    const direction = camera.position.clone().sub(controls.target);
+    if (direction.lengthSq() < 1e-6) direction.set(0.6, 0.5, 0.8);
+    direction.normalize();
+
+    const toPos = target.clone().addScaledVector(direction, distance);
+    const baseFloor = imported?.floors?.length
+      ? pickFloorBelow(imported.floors, target.y)
+      : floorTop;
+    toPos.y = Math.max(toPos.y, (baseFloor ?? floorTop) + 0.8);
+
+    focusFlight = {
+      start: performance.now(),
+      duration: 650,
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      toPos,
+      toTarget: target,
+    };
+  }
+
+  function selectPipeByKey(key, code = '') {
+    const targetKey = String(key || '');
+    const targetCode = String(code || '').trim();
+    if (!targetKey && !targetCode) return null;
+    for (const mesh of activePickables()) {
+      const info = mesh.userData.pipeInfo || {};
+      const detail = measurePipe(mesh, info);
+      const matched = (targetKey && detail.key === targetKey)
+        || (targetCode && detail.code === targetCode);
+      if (!matched) continue;
+      selectMesh(mesh, info);
+      focusOnMesh(mesh);
+      return detail;
+    }
+    return null;
+  }
+
   function emitPick(detail) {
     container.dispatchEvent(new CustomEvent('pipepick', { detail }));
   }
@@ -1422,6 +1467,7 @@ export function initViewer(container) {
     getPipeRecords,
     getCollisionPipes,
     focusOnCollision,
+    selectPipeByKey,
     loadImportedModel,
     getModelInfo,
     canRoam: () => !imported,

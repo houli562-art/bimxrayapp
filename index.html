@@ -178,6 +178,11 @@
               <span class="side-menu-major-label">模型体检</span>
               <span class="side-menu-major-value" id="health-summary">--</span>
             </button>
+            <button class="side-menu-major" id="qr-entry" type="button">
+              <span class="side-menu-major-icon" data-icon="qr-code" aria-hidden="true"></span>
+              <span class="side-menu-major-label">交底二维码</span>
+              <span class="side-menu-major-value">打印</span>
+            </button>
           </section>
         </div>
         <div class="side-menu-foot">
@@ -446,6 +451,38 @@
             <p class="records-backup-status" id="records-backup-status" aria-live="polite"></p>
             <button class="records-clear" id="records-clear" type="button">清空本机记录</button>
             <p class="records-clear-warn" id="records-clear-warn" hidden>再点一次，清空这台设备上的全部记录，不能恢复。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer" id="qr-layer" hidden>
+      <section class="page" role="dialog" aria-modal="true" aria-labelledby="qr-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="qr-back" type="button" aria-label="返回">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="qr-title">交底二维码</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body">
+          <p class="qr-intro">选要贴码的构件，生成 A4 PDF。打印后贴在管线旁，扫码就能打开这根构件的交底卡。</p>
+
+          <div class="qr-toolbar">
+            <span class="qr-selected-count" id="qr-selected-count">已选 0 个构件</span>
+            <button class="qr-toolbar-button" id="qr-select-all" type="button">全选</button>
+            <button class="qr-toolbar-button" id="qr-select-none" type="button">全不选</button>
+          </div>
+
+          <ul class="qr-pipe-list" id="qr-pipe-list"></ul>
+          <p class="qr-empty" id="qr-empty" hidden>当前模型里没有可以贴码的构件。</p>
+
+          <p class="qr-note">二维码里是网页链接，打印前先用手机扫一张试试。一次最多生成 120 个；教学样板导出的 PDF 会标「教学样板」。</p>
+
+          <div class="qr-action">
+            <button class="page-action" id="qr-export" type="button" disabled>生成 A4 二维码 PDF</button>
+            <p class="qr-status" id="qr-status" aria-live="polite"></p>
           </div>
         </div>
       </section>

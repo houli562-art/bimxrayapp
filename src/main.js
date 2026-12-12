@@ -31,6 +31,7 @@ import {
 } from './records.js';
 import { APP_VERSION } from './app-meta.js';
 import { compressPhotoFile, signatureDataUrl } from './proof-media.js';
+import { buildQrPrintSheet, saveQrPrintSheetAsPdf } from './qr-print.js';
 import changelog from './changelog.json';
 
 const root = document.documentElement;
@@ -143,6 +144,18 @@ const recordsBackup = document.querySelector('#records-backup');
 const recordsRestore = document.querySelector('#records-restore');
 const recordsRestoreInput = document.querySelector('#records-restore-input');
 const recordsBackupStatus = document.querySelector('#records-backup-status');
+
+const qrLayer = document.querySelector('#qr-layer');
+const qrPage = qrLayer?.querySelector('.page');
+const qrBack = document.querySelector('#qr-back');
+const qrEntry = document.querySelector('#qr-entry');
+const qrPipeList = document.querySelector('#qr-pipe-list');
+const qrEmpty = document.querySelector('#qr-empty');
+const qrSelectedCount = document.querySelector('#qr-selected-count');
+const qrSelectAll = document.querySelector('#qr-select-all');
+const qrSelectNone = document.querySelector('#qr-select-none');
+const qrExport = document.querySelector('#qr-export');
+const qrStatus = document.querySelector('#qr-status');
 
 const confirmLayer = document.querySelector('#confirm-layer');
 const confirmPage = confirmLayer?.querySelector('.page');
@@ -872,6 +885,13 @@ let recordsCache = [];
 let recordsStatusFilter = 'all';
 let recordsExportBusy = false;
 let recordsBackupBusy = false;
+
+// 交底二维码:每次打开页面时读当前模型的构件,默认全选
+const QR_EXPORT_LIMIT = 120;
+let qrPipes = [];
+let qrSelected = new Set();
+let qrBusy = false;
+let deepLinkHandled = false;
 
 // 记录按模型分开存,换模型不会把别的项目的记录混进来
 function currentModelKey() {
@@ -2311,6 +2331,146 @@ function closeRecordsPage() {
   closePageLayer(recordsLayer, briefingRecordsButton);
 }
 
+/* ---------- 交底二维码 ---------- */
+
+function qrBaseUrl() {
+  const { protocol, hostname, origin, pathname } = window.location;
+  const local = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  // 本机调试时二维码仍然指向线上,手机扫了才打得开
+  if ((protocol === 'https:' || protocol === 'http:') && !local) return `${origin}${pathname}`;
+  return 'https://bim.chenshen.site/';
+}
+
+function qrSourceLine() {
+  return [modelState.source, modelState.attribution].filter(Boolean).join(' · ')
+    || '来源请自行确认';
+}
+
+function setQrStatus(text) {
+  if (qrStatus) qrStatus.textContent = text || '';
+}
+
+function updateQrSelection() {
+  if (qrSelectedCount) qrSelectedCount.textContent = `已选 ${qrSelected.size} 个构件`;
+  if (qrSelectAll) qrSelectAll.disabled = qrPipes.length === 0;
+  if (qrSelectNone) qrSelectNone.disabled = qrSelected.size === 0;
+  if (qrExport) {
+    qrExport.disabled = qrBusy || qrSelected.size === 0;
+    qrExport.textContent = qrBusy ? '正在生成…' : '生成 A4 二维码 PDF';
+  }
+}
+
+function renderQrPipeList() {
+  if (!qrPipeList) return;
+  qrPipeList.replaceChildren();
+  const fragment = document.createDocumentFragment();
+
+  for (const pipe of qrPipes) {
+    const item = document.createElement('li');
+    item.className = 'qr-pipe-item';
+
+    const label = document.createElement('label');
+    label.className = 'qr-pipe-label';
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = 'qr-pipe-check';
+    input.dataset.qrKey = pipe.key;
+    input.checked = qrSelected.has(pipe.key);
+    input.setAttribute('aria-label', `选择 ${pipe.name || pipe.code || '这个构件'}`);
+    input.addEventListener('change', () => {
+      if (input.checked) qrSelected.add(pipe.key);
+      else qrSelected.delete(pipe.key);
+      updateQrSelection();
+    });
+
+    const text = document.createElement('span');
+    text.className = 'qr-pipe-text';
+    const name = document.createElement('span');
+    name.className = 'qr-pipe-name';
+    name.textContent = pipe.name || pipe.code || '未命名构件';
+    const meta = document.createElement('span');
+    meta.className = 'qr-pipe-meta';
+    const codeText = pipe.code && pipe.code !== '资料里没有' ? pipe.code : '资料里没有编号';
+    meta.textContent = [codeText, pipe.system, pipe.type]
+      .filter((part, index, list) => part && list.indexOf(part) === index)
+      .join(' · ');
+    text.append(name, meta);
+
+    label.append(input, text);
+    item.append(label);
+    fragment.append(item);
+  }
+
+  qrPipeList.append(fragment);
+  if (qrEmpty) qrEmpty.hidden = qrPipes.length > 0;
+  updateQrSelection();
+}
+
+function setQrSelection(all) {
+  qrSelected = all
+    ? new Set(qrPipes.map((pipe) => pipe.key).filter(Boolean))
+    : new Set();
+  qrPipeList?.querySelectorAll('[data-qr-key]').forEach((input) => {
+    input.checked = all;
+  });
+  updateQrSelection();
+}
+
+function openQrPage() {
+  qrPipes = (viewer?.getPipeRecords?.() || []).filter((pipe) => pipe?.key);
+  qrSelected = new Set(qrPipes.map((pipe) => pipe.key));
+  setQrStatus('');
+  renderQrPipeList();
+  openPageLayer(qrLayer, qrPage, qrBack);
+}
+
+function closeQrPage() {
+  closePageLayer(qrLayer, qrEntry);
+}
+
+async function exportQrPdf() {
+  if (qrBusy) return;
+  const selected = qrPipes.filter((pipe) => qrSelected.has(pipe.key));
+  if (!selected.length) {
+    setQrStatus('先选至少一个构件。');
+    return;
+  }
+  if (selected.length > QR_EXPORT_LIMIT) {
+    setQrStatus(`一次最多生成 ${QR_EXPORT_LIMIT} 个，先少选一些。`);
+    return;
+  }
+
+  qrBusy = true;
+  updateQrSelection();
+  setQrStatus('正在生成…');
+
+  try {
+    const sheet = buildQrPrintSheet({
+      pipes: selected,
+      meta: {
+        projectName: projectName?.textContent?.trim() || modelState.name || '透视筑检',
+        modelLabel: modelState.prefix,
+        sourceLine: qrSourceLine(),
+        baseUrl: qrBaseUrl(),
+        modelKey: currentModelKey(),
+      },
+    });
+    await saveQrPrintSheetAsPdf(
+      sheet,
+      `透视筑检-交底二维码-${recordDateKey(Date.now())}.pdf`,
+    );
+    setQrStatus('已导出');
+  } catch (error) {
+    console.error('[qr] 二维码 PDF 导出失败', error);
+    setQrStatus('导出失败，请再试一次。');
+  } finally {
+    qrBusy = false;
+    updateQrSelection();
+    window.setTimeout(() => setQrStatus(''), 2500);
+  }
+}
+
 let updateChecking = false;
 
 function setAboutUpdateStatus(text) {
@@ -2819,6 +2979,14 @@ healthEntry?.addEventListener('click', () => {
   openHealthPage();
 });
 healthBack?.addEventListener('click', closeHealthPage);
+qrEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openQrPage();
+});
+qrBack?.addEventListener('click', closeQrPage);
+qrSelectAll?.addEventListener('click', () => setQrSelection(true));
+qrSelectNone?.addEventListener('click', () => setQrSelection(false));
+qrExport?.addEventListener('click', exportQrPdf);
 healthExport?.addEventListener('click', exportHealthPdf);
 healthCollisionList?.addEventListener('click', (event) => {
   const button = event.target.closest('[data-collision-key]');
@@ -3342,6 +3510,10 @@ document.addEventListener('keydown', (event) => {
     closeConfirmPage();
     return;
   }
+  if (qrLayer && !qrLayer.hidden) {
+    closeQrPage();
+    return;
+  }
   if (recordsLayer && !recordsLayer.hidden) {
     closeRecordsPage();
     return;
@@ -3364,6 +3536,42 @@ document.addEventListener('keydown', (event) => {
   deselectPipe();
 });
 
+/* ---------- 扫码链接:?pipe=构件key ---------- */
+
+function handlePipeDeepLink() {
+  if (deepLinkHandled) return;
+  deepLinkHandled = true;
+
+  let key = '';
+  let code = '';
+  let linkModel = '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    key = params.get('pipe') || '';
+    code = params.get('code') || '';
+    linkModel = params.get('model') || '';
+  } catch (error) {
+    key = '';
+  }
+  if ((!key && !code) || !viewer) return;
+
+  // 扫码默认回到透视模式,并把区域筛选放开,免得构件被藏起来
+  const perspectiveTab = tabs.find((tab) => tab.dataset.mode === '透视');
+  if (perspectiveTab && getActiveTab() !== perspectiveTab) setActiveTab(perspectiveTab);
+  setZoneFilter('all');
+
+  const detail = viewer.selectPipeByKey?.(key, code);
+  if (!detail) {
+    if (statusLine) {
+      statusLine.textContent = linkModel && linkModel !== currentModelKey()
+        ? `${modelState.prefix} · 这个码对应另一个模型，先打开同一个模型再扫`
+        : `${modelState.prefix} · 这个码对应的构件不在当前模型里`;
+    }
+    return;
+  }
+  openBriefingPage();
+}
+
 /* ---------- 启动 ---------- */
 
 if (appVersion) appVersion.textContent = APP_VERSION;
@@ -3385,7 +3593,7 @@ if (!viewer) {
   syncSectionControls();
   syncRoamViewUI();
   updateImportPage();
-  loadZones().finally(() => restoreLastModel());
+  loadZones().finally(() => restoreLastModel().finally(handlePipeDeepLink));
 }
 
 applyLowClearance(readLowClearance(), false);
