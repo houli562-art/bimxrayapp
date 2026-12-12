@@ -32,6 +32,7 @@ import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs';
 import QrCode from 'lucide/dist/esm/icons/qr-code.mjs';
 import ListChecks from 'lucide/dist/esm/icons/list-checks.mjs';
 import Volume2 from 'lucide/dist/esm/icons/volume-2.mjs';
+import Share2 from 'lucide/dist/esm/icons/share-2.mjs';
 
 // 只登记用到的图标，构建时直接写成静态 SVG，不让图标库进运行包。
 const ICONS = {
@@ -67,6 +68,7 @@ const ICONS = {
   'qr-code': QrCode,
   'list-checks': ListChecks,
   'volume-2': Volume2,
+  'share-2': Share2,
 };
 
 const SVG_ATTRS =

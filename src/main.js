@@ -31,7 +31,13 @@ import {
 } from './records.js';
 import { APP_VERSION } from './app-meta.js';
 import { compressPhotoFile, signatureDataUrl } from './proof-media.js';
-import { buildQrPrintSheet, saveQrPrintSheetAsPdf } from './qr-print.js';
+import {
+  buildQrPrintSheet,
+  makeQrCanvas,
+  qrPayloadForPipe,
+  saveQrPrintSheetAsPdf,
+} from './qr-print.js';
+import { shareCardImage } from './share-card.js';
 import changelog from './changelog.json';
 
 const root = document.documentElement;
@@ -124,6 +130,9 @@ const briefingPause = document.querySelector('#briefing-pause');
 const briefingReplay = document.querySelector('#briefing-replay');
 const briefingRate = document.querySelector('#briefing-rate');
 const briefingHeard = document.querySelector('#briefing-heard');
+const briefingShare = document.querySelector('#briefing-share');
+const briefingShareLabel = document.querySelector('#briefing-share-label');
+const briefingShareStatus = document.querySelector('#briefing-share-status');
 
 const recordsLayer = document.querySelector('#records-layer');
 const recordsPage = recordsLayer?.querySelector('.page');
@@ -886,6 +895,192 @@ function renderBriefingPage(detail) {
   renderBriefingRules(detail.system);
 }
 
+/* ---------- 交底长图:本机排版,交给系统分享菜单 ---------- */
+
+function shareFact(label, value, { low = false } = {}) {
+  const item = document.createElement('div');
+  item.className = 'share-fact';
+  const term = document.createElement('dt');
+  term.textContent = label;
+  const detail = document.createElement('dd');
+  detail.textContent = value || '资料里没有';
+  if (!value) detail.classList.add('is-missing');
+  if (low) detail.classList.add('is-low');
+  item.append(term, detail);
+  return item;
+}
+
+function buildBriefingShareCard(detail) {
+  const card = document.createElement('div');
+  card.className = 'share-card';
+  card.setAttribute('aria-hidden', 'true');
+
+  const head = document.createElement('div');
+  head.className = 'share-head';
+  const brand = document.createElement('div');
+  const appName = document.createElement('p');
+  appName.className = 'share-brand';
+  appName.textContent = '透视筑检';
+  const kind = document.createElement('p');
+  kind.className = 'share-kind';
+  kind.textContent = '现场交底卡';
+  brand.append(appName, kind);
+  const state = document.createElement('p');
+  state.className = 'share-state';
+  state.textContent = `状态：${briefingCurrentStatus}`;
+  head.append(brand, state);
+
+  const title = document.createElement('h1');
+  title.className = 'share-title';
+  title.textContent = detail.name || '未命名管线';
+
+  const sub = document.createElement('p');
+  sub.className = 'share-sub';
+  const modelName = projectName?.textContent?.trim() || modelState.name || '透视筑检';
+  sub.textContent = `模型：${modelName}`;
+
+  card.append(head, title, sub);
+
+  if (modelState.kind === 'sample' || modelState.kind === 'public') {
+    const sample = document.createElement('p');
+    sample.className = 'share-sample';
+    sample.textContent = modelState.kind === 'sample'
+      ? '教学样板 · 不是真实项目'
+      : '公开样板 · 不是真实项目';
+    card.append(sample);
+  }
+
+  const facts = document.createElement('dl');
+  facts.className = 'share-facts';
+  const hasClearance = Number.isFinite(detail.clearance) && detail.clearanceRelevant !== false;
+  facts.append(
+    shareFact('构件编号', detail.code || ''),
+    shareFact('系统', detail.system || ''),
+    shareFact('类型', detail.type || ''),
+    shareFact('管径', formatDiameter(detail)),
+    shareFact('标高', formatElevation(detail)),
+    shareFact('净高', hasClearance ? formatMeters(detail.clearance) : '', { low: Boolean(detail.low) }),
+  );
+  card.append(facts);
+
+  if (detail.low && Number.isFinite(detail.lowLimit)) {
+    const alarm = document.createElement('p');
+    alarm.className = 'share-alarm';
+    alarm.textContent = `净高报警：低于 ${detail.lowLimit.toFixed(2)} m，封板前先处理。`;
+    card.append(alarm);
+  }
+
+  const conflict = conflictText(detail);
+  if (conflict) {
+    const note = document.createElement('p');
+    note.className = 'share-conflict';
+    note.textContent = `资料提示：${conflict}`;
+    card.append(note);
+  }
+
+  const rulesSection = document.createElement('section');
+  rulesSection.className = 'share-rules';
+  const rulesTitle = document.createElement('h2');
+  rulesTitle.textContent = '禁止事项';
+  const rulesList = document.createElement('ul');
+  const ruleItems = briefingSample.rules?.[detail.system];
+  const rules = Array.isArray(ruleItems) && ruleItems.length ? ruleItems : null;
+  const list = rules || [briefingSample.fallback || '资料里没有这条管线的交底要点。'];
+  for (const rule of list) {
+    const item = document.createElement('li');
+    item.textContent = rule;
+    if (!rules) item.className = 'is-missing';
+    rulesList.append(item);
+  }
+  rulesSection.append(rulesTitle, rulesList);
+  card.append(rulesSection);
+
+  const qr = document.createElement('div');
+  qr.className = 'share-qr';
+  const qrCanvas = makeQrCanvas(qrPayloadForPipe(detail, {
+    baseUrl: qrBaseUrl(),
+    modelKey: currentModelKey(),
+  }));
+  qrCanvas.className = 'share-qr-canvas';
+  const qrText = document.createElement('div');
+  qrText.className = 'share-qr-text';
+  const qrTitle = document.createElement('strong');
+  qrTitle.textContent = '扫码打开交底卡';
+  const qrNote = document.createElement('p');
+  qrNote.textContent = '手机相机扫，会定位到这根构件；对方要先有同一模型。';
+  const qrGuide = document.createElement('p');
+  qrGuide.className = 'share-qr-guide';
+  qrGuide.textContent = '封板前看一次，装完再确认。';
+  qrText.append(qrTitle, qrNote, qrGuide);
+  qr.append(qrCanvas, qrText);
+  card.append(qr);
+
+  const warn = document.createElement('p');
+  warn.className = 'share-warn';
+  warn.textContent = '长图只含交底信息，不含照片、签字和本机记录。交底记录是过程证据，不证明安装合格，也不防篡改。';
+  card.append(warn);
+
+  const source = document.createElement('p');
+  source.className = 'share-source';
+  source.textContent = `模型来源：${qrSourceLine()}`;
+  card.append(source);
+
+  const now = new Date();
+  const foot = document.createElement('div');
+  foot.className = 'share-foot';
+  const from = document.createElement('span');
+  from.textContent = `来自透视筑检 · ${now.toLocaleDateString('zh-CN')}`;
+  const madeAt = document.createElement('span');
+  madeAt.textContent = `生成于 ${now.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })}`;
+  foot.append(from, madeAt);
+  card.append(foot);
+
+  return card;
+}
+
+function setBriefingShareStatus(text) {
+  if (!briefingShareStatus) return;
+  briefingShareStatus.textContent = text || '';
+  briefingShareStatus.hidden = !text;
+}
+
+function updateBriefingShareButton() {
+  if (!briefingShare) return;
+  briefingShare.disabled = !briefingShareReady || briefingShareBusy;
+  if (!briefingShareLabel) return;
+  if (briefingShareBusy) briefingShareLabel.textContent = '正在生成长图…';
+  else if (briefingShareError) briefingShareLabel.textContent = '记录读不出来';
+  else if (!briefingShareReady) briefingShareLabel.textContent = '正在读记录…';
+  else briefingShareLabel.textContent = '生成交底长图';
+}
+
+async function shareBriefingCard() {
+  if (!briefingShareReady || briefingShareBusy || !selectedPipeDetail) return;
+  briefingShareBusy = true;
+  updateBriefingShareButton();
+  setBriefingShareStatus('正在生成长图…');
+
+  try {
+    const card = buildBriefingShareCard(selectedPipeDetail);
+    const code = safeFilePart(selectedPipeDetail.code || selectedPipeDetail.name || '交底卡');
+    const filename = `透视筑检-交底卡-${code}-${recordDateKey(Date.now())}.png`;
+    const result = await shareCardImage(card, filename);
+    if (result === 'shared') setBriefingShareStatus('已打开分享，选微信或存相册。');
+    else if (result === 'downloaded') setBriefingShareStatus('这个浏览器不能直接分享，图片已下载。');
+    else setBriefingShareStatus('已取消，图没有发出去。');
+  } catch (error) {
+    console.error('[share] 交底长图生成失败', error);
+    setBriefingShareStatus('长图没生成，再试一次。');
+  } finally {
+    briefingShareBusy = false;
+    updateBriefingShareButton();
+  }
+}
+
 /* ---------- 语音交底:用浏览器自带的中文语音,不调用本项目服务器或付费服务 ---------- */
 
 const VOICE_RATES = [0.8, 1, 1.2];
@@ -1245,6 +1440,9 @@ if (voiceSupported) {
 
 let briefingRecordRun = 0;
 let briefingCurrentStatus = PIPE_STATUS.none;
+let briefingShareReady = false;
+let briefingShareBusy = false;
+let briefingShareError = false;
 let confirmStatus = PIPE_STATUS.briefed;
 
 // 现场照片和签字只在这次确认里有效,保存后跟着记录走
@@ -1544,7 +1742,10 @@ async function refreshBriefingRecords(detail = selectedPipeDetail) {
   if (!detail?.key || !briefingState) return;
   const run = ++briefingRecordRun;
   briefingVoiceRecordReady = false;
+  briefingShareReady = false;
+  briefingShareError = false;
   updateBriefingHeard();
+  updateBriefingShareButton();
 
   let records = null;
   try {
@@ -1553,10 +1754,13 @@ async function refreshBriefingRecords(detail = selectedPipeDetail) {
     if (run !== briefingRecordRun) return;
     briefingCurrentStatus = PIPE_STATUS.none;
     briefingVoiceRecordReady = false;
+    briefingShareReady = false;
+    briefingShareError = true;
     setBriefingAction(PIPE_STATUS.none, true);
     briefingState.textContent = '记录读不出来';
     renderBriefingHistory([]);
     updateBriefingHeard();
+    updateBriefingShareButton();
     return;
   }
   if (run !== briefingRecordRun) return;
@@ -1564,10 +1768,13 @@ async function refreshBriefingRecords(detail = selectedPipeDetail) {
   const status = pipeStatusFromRecords(records);
   briefingCurrentStatus = status;
   briefingVoiceRecordReady = true;
+  briefingShareReady = true;
+  briefingShareError = false;
   briefingState.textContent = status;
   setBriefingAction(status);
   renderBriefingHistory(records);
   updateBriefingHeard();
+  updateBriefingShareButton();
 }
 
 function openConfirmPage(status) {
@@ -2998,6 +3205,10 @@ function openBriefingPage() {
   if (briefingConfirm) briefingConfirm.hidden = true;
   if (briefingHistory) briefingHistory.hidden = true;
   briefingRecordList?.replaceChildren();
+  briefingShareReady = false;
+  briefingShareError = false;
+  setBriefingShareStatus('');
+  updateBriefingShareButton();
   openPageLayer(briefingLayer, briefingPage, briefingBack);
   refreshBriefingRecords(selectedPipeDetail);
 }
@@ -3592,6 +3803,7 @@ briefingHeard?.addEventListener('click', () => {
   if (briefingCurrentStatus !== PIPE_STATUS.none || !briefingVoiceRecordReady) return;
   openConfirmPage(PIPE_STATUS.briefed);
 });
+briefingShare?.addEventListener('click', shareBriefingCard);
 briefingConfirm?.addEventListener('click', () => {
   if (!selectedPipeDetail) return;
   if (briefingCurrentStatus === PIPE_STATUS.briefed) {

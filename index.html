@@ -389,6 +389,15 @@
             <p class="briefing-confirm-warn">记录只存在本机，是过程记录，不是合格证明。</p>
           </div>
 
+          <section class="briefing-share" aria-labelledby="briefing-share-title">
+            <h3 class="briefing-section" id="briefing-share-title">发给现场</h3>
+            <button class="briefing-share-button" id="briefing-share" type="button" disabled>
+              <span data-icon="share-2" aria-hidden="true"></span>
+              <span id="briefing-share-label">正在读记录…</span>
+            </button>
+            <p class="briefing-share-status" id="briefing-share-status" aria-live="polite" hidden></p>
+          </section>
+
           <section class="briefing-history" id="briefing-history" hidden aria-labelledby="briefing-history-title">
             <h3 class="briefing-section" id="briefing-history-title">这个构件的记录</h3>
             <ul class="record-list" id="briefing-record-list"></ul>

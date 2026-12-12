@@ -16,7 +16,7 @@ export function qrPayloadForPipe(pipe, { baseUrl, modelKey } = {}) {
   return url.toString();
 }
 
-function makeQrCanvas(text) {
+export function makeQrCanvas(text) {
   // 边距 4 个模块,给扫码器留白;M 级纠错,贴纸有点脏也能扫
   const qr = encode(text, { ecc: 'M', border: 4 });
   const modulePx = Math.max(4, Math.ceil(QR_TARGET_PX / qr.size));
