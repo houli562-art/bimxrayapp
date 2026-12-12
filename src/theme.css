@@ -1,17 +1,17 @@
 :root {
   /* 底色与面板 */
-  --bg-page: #ffffff;
-  --bg-app: #ffffff;
-  --side-menu-surface: rgba(255, 255, 255, 0.97);
-  --bg-stage-top: #ffffff;
-  --bg-stage-bottom: #f7f9f9;
-  --stage-shade-top: rgba(0, 0, 0, 0.03);
+  --bg-page: #e8ebed;
+  --bg-app: #eef1f3;
+  --side-menu-surface: rgba(243, 246, 248, 0.95);
+  --bg-stage-top: #eef1f3;
+  --bg-stage-bottom: #dce2e7;
+  --stage-shade-top: rgba(54, 72, 86, 0.1);
   --stage-shade-bottom: rgba(255, 255, 255, 0.5);
 
   /* 玻璃 */
   --glass-surface: rgba(255, 255, 255, 0.55);
   --glass-surface-strong: rgba(255, 255, 255, 0.85);
-  --glass-surface-opaque: #ffffff;
+  --glass-surface-opaque: #f4f6f7;
   --glass-border: rgba(255, 255, 255, 0.78);
   --glass-highlight: rgba(255, 255, 255, 0.9);
   --glass-fill-rgb: 255, 255, 255;
@@ -26,9 +26,9 @@
   --liquid-blur: 16px;
 
   /* 液态玻璃:WebGL 渲染用的颜色,仍然是变量,改这里就能换玻璃 */
-  --glass-env-top-rgb: 255, 255, 255;
-  --glass-env-bottom-rgb: 239, 243, 244;
-  --glass-tint-rgb: 255, 255, 255;
+  --glass-env-top-rgb: 240, 244, 247;
+  --glass-env-bottom-rgb: 206, 214, 220;
+  --glass-tint-rgb: 241, 244, 246;
   --glass-highlight-rgb: 255, 255, 255;
   --glass-optics-opacity: 0.4;
 
@@ -39,12 +39,12 @@
   --thumb-sheen-soft: rgba(255, 255, 255, 0.16);
 
   /* 文字 */
-  --text-primary: #0f1419;
-  --text-secondary: #536471;
-  --text-muted: #536471;
+  --text-primary: #222222;
+  --text-secondary: #555555;
+  --text-muted: #7d7d7d;
   --text-faint: #9a9a9a;
-  --text-tab-inactive: #536471;
-  --text-on-glass: #0f1419;
+  --text-tab-inactive: #6b6b6b;
+  --text-on-glass: #222222;
 
   /* 唯一的强调色:净高报警红 */
   --accent-alarm: #b4443a;
@@ -59,9 +59,9 @@
   --pipe-electrical: #a39b8f;
 
   /* 分隔线与描边 */
-  --line-soft: #eff3f4;
+  --line-soft: rgba(0, 0, 0, 0.06);
   --grid-line: rgba(0, 0, 0, 0.035);
-  --focus-ring: #0f1419;
+  --focus-ring: #222222;
   --sheet-backdrop: rgba(24, 28, 30, 0.24);
 
   /* 圆角 */
@@ -80,7 +80,7 @@
   --shadow-inset-highlight: inset 0 1px 0 var(--glass-inner-top);
 
   /* 主题色卡 */
-  --swatch-silver: linear-gradient(135deg, #ffffff, #eff3f4);
+  --swatch-silver: linear-gradient(135deg, #f7f9fa, #d6dde2);
   --swatch-warm: linear-gradient(135deg, #f7f2ea, #d8cbba);
   --swatch-mist: linear-gradient(135deg, #eef4f8, #cddae4);
   --swatch-ink: linear-gradient(135deg, #4c545a, #1e2226);
