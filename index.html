@@ -191,6 +191,11 @@
               <span class="side-menu-major-label">交底二维码</span>
               <span class="side-menu-major-value">打印</span>
             </button>
+            <button class="side-menu-major" id="scan-entry" type="button">
+              <span class="side-menu-major-icon" data-icon="scan" aria-hidden="true"></span>
+              <span class="side-menu-major-label">扫码定位</span>
+              <span class="side-menu-major-value">摄像头</span>
+            </button>
           </section>
         </div>
         <div class="side-menu-foot">
@@ -525,6 +530,36 @@
             <button class="page-action" id="qr-export" type="button" disabled>生成 A4 二维码 PDF</button>
             <p class="qr-status" id="qr-status" aria-live="polite"></p>
           </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="page-layer scan-layer" id="scan-layer" hidden>
+      <section class="page scan-page" role="dialog" aria-modal="true" aria-labelledby="scan-title" tabindex="-1">
+        <header class="page-head">
+          <button class="page-back" id="scan-back" type="button" aria-label="返回">
+            <span data-icon="chevron-left" aria-hidden="true"></span>
+          </button>
+          <h2 class="page-title" id="scan-title">扫码定位</h2>
+          <span class="page-head-spacer" aria-hidden="true"></span>
+        </header>
+
+        <div class="page-body scan-body">
+          <div class="scan-viewport">
+            <video id="scan-video" playsinline muted aria-label="摄像头画面"></video>
+            <span class="scan-frame" aria-hidden="true"></span>
+            <p class="scan-hint">把二维码放进框里，不用对得很准。</p>
+          </div>
+
+          <p class="scan-status" id="scan-status" aria-live="polite">正在打开摄像头…</p>
+
+          <div class="scan-actions">
+            <button class="scan-retry" id="scan-retry" type="button" hidden>再扫一次</button>
+            <button class="scan-file-button" id="scan-file-button" type="button">从相册选二维码图片</button>
+            <input id="scan-file-input" type="file" accept="image/*" hidden>
+          </div>
+
+          <p class="scan-note">扫本应用打印的交底二维码，或者只写了构件编号的码。画面只在本机识别，不上传；扫完会打开这根构件的交底卡。</p>
         </div>
       </section>
     </div>

@@ -36,6 +36,18 @@ async function cacheIndexAssets(cache) {
     await Promise.all(
       Array.from(urls).map((url) => cache.add(url).catch(() => {})),
     );
+
+    // 扫码组件是点开扫码页才加载的分块,第一次在线打开时顺手存下来,
+    // 这样只联网打开过一次,之后飞行模式也能扫码。
+    await Promise.all(Array.from(urls).filter((url) => /\.js(\?|$)/.test(url)).map(async (url) => {
+      try {
+        const script = await fetch(url);
+        if (!script.ok) return;
+        const text = await script.text();
+        const match = text.match(/jsQR-[A-Za-z0-9_-]+\.js/);
+        if (match) await cache.add(new URL(match[0], url).href);
+      } catch (error) {}
+    }));
   } catch (error) {}
 }
 

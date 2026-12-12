@@ -101,7 +101,7 @@
 
 ## Part 4:部署和落地(plan/part4-deploy.md)
 - [x] 4.1 离线可用(PWA) — 结果:新增 `public/manifest.webmanifest` 和手写的 `public/sw.js`,不引入新依赖。第一次联网打开后,把页面、带哈希的 JS/CSS、两个字体文件、图标和 `data/zones.json` 存进本机缓存;页面请求走网络优先(在线时能拿到新版),脚本、样式、字体和数据走缓存优先(没网也能开)。更新时底部弹出「有新版本,刷新后使用」,点「刷新」发 `SKIP_WAITING` 并重载,点「稍后」关掉;第一次安装不弹。`index.html` 加了 manifest 和 iOS 主屏名称,`src/main.js` 只在正式构建里注册 Service Worker,开发时不注册。`npm run build` 通过(JS 794.60 KB / gzip 209.97 KB,CSS 60.27 KB / gzip 11.53 KB),`dist/manifest.webmanifest`、`dist/sw.js` 都在。没有跑无头浏览器,断网首开、iPhone 加到主屏和更新提示待手机验收。
-- [ ] 4.2 应用内扫码 + 二维码兼容两种内容
+- [x] 4.2 应用内扫码 + 二维码兼容两种内容 — 结果:侧边面板「模型」组新增「扫码定位」。打开后调用后置摄像头,把二维码放进框里自动识别;优先用系统 `BarcodeDetector`(Android Chrome),不支持时动态加载 Apache-2.0 的 `jsqr` 1.4.0,系统识别的机型不会下载这块代码。扫到链接会取 `pipe` / `code` / `model`,只写了构件编号的码也能按编号在本机找;找到后自动切回透视、放开区域筛选、选中构件并打开交底卡,找不到就留在扫码页说清原因并可「再扫一次」。摄像头权限被拒、没有摄像头、被其他应用占用、图片里没码都有大白话提示。另有「从相册选二维码图片」,用同一套识别逻辑。画面只在本机画到 canvas 再识别,不截屏、不上传;关页面或切走时停掉摄像头。`jsqr` 许可全文放在 `public/jsqr-LICENSE.txt`,已记入 `docs/依赖清单.md`。`npm run build` 通过(JS 800.54 KB / gzip 212.12 KB,CSS 61.50 KB / gzip 11.84 KB,jsQR 单独分块 129.94 KB / gzip 47.47 KB)。没有跑无头浏览器,飞行模式下实际扫码、iPhone 相机权限和相册图片识别待手机验收。
 - [ ] 4.3 托管对比、访问实测表、现场使用说明、离线包方案(只写文档)
 - [ ] 4.4 界面显示版本号
 

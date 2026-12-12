@@ -38,6 +38,7 @@ import {
   saveQrPrintSheetAsPdf,
 } from './qr-print.js';
 import { shareCardImage } from './share-card.js';
+import { cameraSupported, preloadQrDecoder, scanImageFile, startQrScan } from './qr-scan.js';
 import changelog from './changelog.json';
 
 const root = document.documentElement;
@@ -176,6 +177,19 @@ const qrSelectAll = document.querySelector('#qr-select-all');
 const qrSelectNone = document.querySelector('#qr-select-none');
 const qrExport = document.querySelector('#qr-export');
 const qrStatus = document.querySelector('#qr-status');
+
+const scanLayer = document.querySelector('#scan-layer');
+const scanPage = scanLayer?.querySelector('.page');
+const scanBack = document.querySelector('#scan-back');
+const scanEntry = document.querySelector('#scan-entry');
+const scanVideo = document.querySelector('#scan-video');
+const scanStatus = document.querySelector('#scan-status');
+const scanRetry = document.querySelector('#scan-retry');
+const scanFileButton = document.querySelector('#scan-file-button');
+const scanFileInput = document.querySelector('#scan-file-input');
+let scanSession = null;
+let scanRun = 0;
+let scanBusy = false;
 
 const confirmLayer = document.querySelector('#confirm-layer');
 const confirmPage = confirmLayer?.querySelector('.page');
@@ -3487,6 +3501,161 @@ function closeQrPage() {
   closePageLayer(qrLayer, qrEntry);
 }
 
+/* ---------- 应用内扫码 ---------- */
+
+function setScanStatus(text) {
+  if (scanStatus) scanStatus.textContent = text || '';
+}
+
+function parseQrText(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw, window.location.href);
+    const key = url.searchParams.get('pipe') || '';
+    const code = url.searchParams.get('code') || '';
+    const linkModel = url.searchParams.get('model') || '';
+    if (key || code) return { key, code, linkModel };
+  } catch (error) {}
+  // 只写了构件编号的码,整段就是编号
+  if (raw.length <= 64 && !/[\r\n]/.test(raw)) {
+    return { key: '', code: raw, linkModel: '' };
+  }
+  return null;
+}
+
+function locatePipeFromLink({ key = '', code = '', linkModel = '' } = {}) {
+  if (!viewer) {
+    return { detail: null, reason: '这台设备不支持 3D 预览，换个新一点的浏览器试试。' };
+  }
+  if (!key && !code) {
+    return { detail: null, reason: '这个码里没有构件信息。' };
+  }
+  // 扫码默认回到透视模式,并把区域筛选放开,免得构件被藏起来
+  const perspectiveTab = tabs.find((tab) => tab.dataset.mode === '透视');
+  if (perspectiveTab && getActiveTab() !== perspectiveTab) setActiveTab(perspectiveTab);
+  setZoneFilter('all');
+
+  const detail = viewer.selectPipeByKey?.(key, code);
+  if (!detail) {
+    const reason = linkModel && linkModel !== currentModelKey()
+      ? `${modelState.prefix} · 这个码对应另一个模型，先打开同一个模型再扫`
+      : `${modelState.prefix} · 这个码对应的构件不在当前模型里`;
+    return { detail: null, reason };
+  }
+  return { detail, reason: '' };
+}
+
+function focusPipeFromLink(link) {
+  const result = locatePipeFromLink(link);
+  if (result.detail) openBriefingPage();
+  else if (statusLine) statusLine.textContent = result.reason;
+  return result;
+}
+
+function stopScanCamera() {
+  scanRun += 1;
+  scanSession?.stop();
+  scanSession = null;
+  scanBusy = false;
+}
+
+function startScanCamera() {
+  stopScanCamera();
+  const run = scanRun;
+  if (scanRetry) scanRetry.hidden = true;
+  setScanStatus('正在打开摄像头…');
+  if (!cameraSupported()) {
+    setScanStatus('这台设备不能打开摄像头。可以从相册选一张二维码图片。');
+    if (scanRetry) scanRetry.hidden = false;
+    return;
+  }
+  scanBusy = true;
+  startQrScan({
+    video: scanVideo,
+    onCode: (text) => {
+      if (run === scanRun) handleScannedText(text);
+    },
+    onError: (message) => {
+      if (run !== scanRun) return;
+      scanBusy = false;
+      setScanStatus(message);
+      if (scanRetry) scanRetry.hidden = false;
+    },
+  }).then((session) => {
+    if (run !== scanRun || scanLayer?.hidden) {
+      session.stop();
+      return;
+    }
+    scanSession = session;
+  }).catch(() => {
+    if (run !== scanRun) return;
+    scanBusy = false;
+    setScanStatus('摄像头没打开。可以检查权限，或从相册选一张二维码图片。');
+    if (scanRetry) scanRetry.hidden = false;
+  });
+}
+
+function handleScannedText(text) {
+  if (!scanBusy) return;
+  scanBusy = false;
+  stopScanCamera();
+
+  const link = parseQrText(text);
+  if (!link) {
+    setScanStatus('这个码里没有构件信息。扫本应用打印的交底码，或者只写了构件编号的码。');
+    if (scanRetry) scanRetry.hidden = false;
+    return;
+  }
+
+  const result = locatePipeFromLink(link);
+  if (!result.detail) {
+    setScanStatus(result.reason);
+    if (scanRetry) scanRetry.hidden = false;
+    return;
+  }
+
+  closeScanPage(false);
+  openBriefingPage();
+}
+
+async function handleScanFile(file) {
+  if (!file) return;
+  stopScanCamera();
+  const run = scanRun;
+  scanBusy = true;
+  if (scanRetry) scanRetry.hidden = true;
+  setScanStatus('正在认这张图片…');
+  try {
+    const text = await scanImageFile(file);
+    if (run !== scanRun) return;
+    handleScannedText(text);
+  } catch (error) {
+    if (run !== scanRun) return;
+    scanBusy = false;
+    setScanStatus(error?.message || '这张图片没有认出二维码，换一张清楚一点的。');
+    if (scanRetry) scanRetry.hidden = false;
+  }
+}
+
+function openScanPage() {
+  if (!scanLayer) return;
+  setScanStatus('正在打开摄像头…');
+  if (scanRetry) scanRetry.hidden = true;
+  openPageLayer(scanLayer, scanPage, scanBack);
+  startScanCamera();
+}
+
+function closeScanPage(restoreFocus = true) {
+  stopScanCamera();
+  setScanStatus('');
+  if (scanRetry) scanRetry.hidden = true;
+  if (scanFileInput) scanFileInput.value = '';
+  closePageLayer(scanLayer, restoreFocus ? scanEntry : null);
+}
+
+window.addEventListener('pagehide', stopScanCamera);
+
 async function exportQrPdf() {
   if (qrBusy) return;
   const selected = qrPipes.filter((pipe) => qrSelected.has(pipe.key));
@@ -4053,6 +4222,18 @@ qrEntry?.addEventListener('click', () => {
   openQrPage();
 });
 qrBack?.addEventListener('click', closeQrPage);
+scanEntry?.addEventListener('click', () => {
+  closeSideMenu(false);
+  openScanPage();
+});
+scanBack?.addEventListener('click', () => closeScanPage());
+scanRetry?.addEventListener('click', startScanCamera);
+scanFileButton?.addEventListener('click', () => scanFileInput?.click());
+scanFileInput?.addEventListener('change', () => {
+  const file = scanFileInput.files?.[0];
+  scanFileInput.value = '';
+  handleScanFile(file);
+});
 qrSelectAll?.addEventListener('click', () => setQrSelection(true));
 qrSelectNone?.addEventListener('click', () => setQrSelection(false));
 qrExport?.addEventListener('click', exportQrPdf);
@@ -4589,6 +4770,10 @@ document.addEventListener('keydown', (event) => {
     closeConfirmPage();
     return;
   }
+  if (scanLayer && !scanLayer.hidden) {
+    closeScanPage();
+    return;
+  }
   if (qrLayer && !qrLayer.hidden) {
     closeQrPage();
     return;
@@ -4632,23 +4817,8 @@ function handlePipeDeepLink() {
   } catch (error) {
     key = '';
   }
-  if ((!key && !code) || !viewer) return;
-
-  // 扫码默认回到透视模式,并把区域筛选放开,免得构件被藏起来
-  const perspectiveTab = tabs.find((tab) => tab.dataset.mode === '透视');
-  if (perspectiveTab && getActiveTab() !== perspectiveTab) setActiveTab(perspectiveTab);
-  setZoneFilter('all');
-
-  const detail = viewer.selectPipeByKey?.(key, code);
-  if (!detail) {
-    if (statusLine) {
-      statusLine.textContent = linkModel && linkModel !== currentModelKey()
-        ? `${modelState.prefix} · 这个码对应另一个模型，先打开同一个模型再扫`
-        : `${modelState.prefix} · 这个码对应的构件不在当前模型里`;
-    }
-    return;
-  }
-  openBriefingPage();
+  if (!key && !code) return;
+  focusPipeFromLink({ key, code, linkModel });
 }
 
 /* ---------- 离线缓存 ---------- */
@@ -4703,6 +4873,13 @@ updateReload?.addEventListener('click', async () => {
 });
 
 if (import.meta.env.PROD) registerServiceWorker();
+
+// 空闲时预取扫码组件,第一次断网扫码也能用
+if ('requestIdleCallback' in window) {
+  window.requestIdleCallback(preloadQrDecoder, { timeout: 6000 });
+} else {
+  window.setTimeout(preloadQrDecoder, 3000);
+}
 
 /* ---------- 启动 ---------- */
 

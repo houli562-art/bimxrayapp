@@ -2200,6 +2200,101 @@ body.is-roaming {
   text-align: center;
 }
 
+/* ---------- 扫码定位 ---------- */
+
+.scan-body {
+  padding-top: 4px;
+}
+
+.scan-viewport {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  max-height: 54vh;
+  border-radius: var(--radius-card);
+  background: #171b1e;
+}
+
+.scan-viewport video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scan-frame {
+  position: absolute;
+  inset: 14% 12%;
+  border: 2px solid rgba(255, 255, 255, 0.82);
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.scan-hint {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  left: 0;
+  margin: 0;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.scan-status {
+  min-height: 22px;
+  margin: 14px 0 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.scan-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.scan-file-button,
+.scan-retry {
+  min-height: 48px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scan-file-button {
+  border: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.scan-retry {
+  border: 0;
+  background: var(--text-primary);
+  color: #ffffff;
+}
+
+.scan-file-button:active,
+.scan-retry:active {
+  opacity: 0.7;
+}
+
+.scan-note {
+  margin: 18px 0 0;
+  padding-bottom: calc(16px + var(--safe-bottom));
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
 /* A4 二维码打印页:放在屏幕外,只给 PDF 用 */
 .qr-print-sheet {
   position: absolute;
