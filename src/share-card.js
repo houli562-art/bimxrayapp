@@ -43,6 +43,11 @@ export async function shareCardImage(card, filename) {
   document.body.append(card);
 
   try {
+    await Promise.all(
+      Array.from(card.querySelectorAll('img')).map((image) => (
+        image.decode ? image.decode().catch(() => {}) : Promise.resolve()
+      )),
+    );
     const { default: html2canvas } = await import('html2canvas');
     const canvas = await html2canvas(card, {
       scale: 2,

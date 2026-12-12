@@ -133,6 +133,9 @@ const briefingHeard = document.querySelector('#briefing-heard');
 const briefingShare = document.querySelector('#briefing-share');
 const briefingShareLabel = document.querySelector('#briefing-share-label');
 const briefingShareStatus = document.querySelector('#briefing-share-status');
+const recordSharePrompt = document.querySelector('#record-share-prompt');
+const recordShareButton = document.querySelector('#record-share-button');
+const recordShareStatus = document.querySelector('#record-share-status');
 
 const recordsLayer = document.querySelector('#records-layer');
 const recordsPage = recordsLayer?.querySelector('.page');
@@ -1081,6 +1084,154 @@ async function shareBriefingCard() {
   }
 }
 
+/* ---------- 装好了:把安装确认卡发到群,发送动作仍由人完成 ---------- */
+
+function setRecordShareStatus(text) {
+  if (!recordShareStatus) return;
+  recordShareStatus.textContent = text || '';
+  recordShareStatus.hidden = !text;
+}
+
+function syncRecordSharePrompt(records = []) {
+  const latest = records
+    .slice()
+    .reverse()
+    .find((record) => !record.voided && record.status === PIPE_STATUS.confirmed) || null;
+  recordShareTarget = latest;
+  if (recordSharePrompt) recordSharePrompt.hidden = !latest;
+  if (recordShareButton && !recordShareBusy) {
+    recordShareButton.disabled = !latest;
+    recordShareButton.textContent = '发到群';
+  }
+  if (!latest) setRecordShareStatus('');
+}
+
+function buildRecordShareCard(record) {
+  const card = document.createElement('div');
+  card.className = 'share-card';
+  card.setAttribute('aria-hidden', 'true');
+
+  const head = document.createElement('div');
+  head.className = 'share-head';
+  const brand = document.createElement('div');
+  const appName = document.createElement('p');
+  appName.className = 'share-brand';
+  appName.textContent = '透视筑检';
+  const kind = document.createElement('p');
+  kind.className = 'share-kind';
+  kind.textContent = '安装确认';
+  brand.append(appName, kind);
+  const state = document.createElement('p');
+  state.className = 'share-state';
+  state.textContent = '状态：已确认';
+  head.append(brand, state);
+
+  const title = document.createElement('h1');
+  title.className = 'share-title';
+  title.textContent = record.pipeName || '未命名构件';
+
+  const sub = document.createElement('p');
+  sub.className = 'share-sub';
+  sub.textContent = record.pipeCode ? `构件编号 ${record.pipeCode}` : '构件编号：资料里没有';
+
+  card.append(head, title, sub);
+
+  if (modelState.kind === 'sample' || modelState.kind === 'public') {
+    const sample = document.createElement('p');
+    sample.className = 'share-sample';
+    sample.textContent = modelState.kind === 'sample'
+      ? '教学样板 · 不是真实项目'
+      : '公开样板 · 不是真实项目';
+    card.append(sample);
+  }
+
+  if (record.photo) {
+    const photo = document.createElement('img');
+    photo.className = 'share-proof-photo';
+    photo.src = record.photo;
+    photo.alt = '现场照片';
+    card.append(photo);
+  } else {
+    const noPhoto = document.createElement('p');
+    noPhoto.className = 'share-record-note';
+    noPhoto.textContent = '这条记录没有留现场照片。';
+    card.append(noPhoto);
+  }
+
+  const facts = document.createElement('dl');
+  facts.className = 'share-facts';
+  facts.append(
+    shareFact('状态', record.status || ''),
+    shareFact('系统', record.pipeSystem || ''),
+    shareFact('确认人', record.actor || ''),
+    shareFact('确认时间', formatRecordTime(record.createdAt)),
+  );
+  card.append(facts);
+
+  if (record.note) {
+    const note = document.createElement('p');
+    note.className = 'share-record-note';
+    note.textContent = `备注：${record.note}`;
+    card.append(note);
+  }
+
+  const warn = document.createElement('p');
+  warn.className = 'share-warn';
+  warn.textContent = '这是一条存在本机的过程记录，不证明安装合格，也不防篡改。';
+  card.append(warn);
+
+  const sendNote = document.createElement('p');
+  sendNote.className = 'share-send-note';
+  sendNote.textContent = '发到群里要你自己点发送。';
+  card.append(sendNote);
+
+  const now = new Date();
+  const foot = document.createElement('div');
+  foot.className = 'share-foot';
+  const from = document.createElement('span');
+  from.textContent = `来自透视筑检 · ${now.toLocaleDateString('zh-CN')}`;
+  const madeAt = document.createElement('span');
+  madeAt.textContent = `生成于 ${now.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })}`;
+  foot.append(from, madeAt);
+  card.append(foot);
+
+  return card;
+}
+
+async function shareRecordToGroup() {
+  if (recordShareBusy || !recordShareTarget) return;
+  recordShareBusy = true;
+  if (recordShareButton) {
+    recordShareButton.disabled = true;
+    recordShareButton.textContent = '正在生成…';
+  }
+  setRecordShareStatus('正在生成确认卡…');
+
+  try {
+    const record = recordShareTarget;
+    const card = buildRecordShareCard(record);
+    const code = safeFilePart(record.pipeCode || record.pipeName || '安装确认');
+    const filename = `透视筑检-安装确认-${code}-${recordDateKey(record.createdAt || Date.now())}.png`;
+    const result = await shareCardImage(card, filename);
+    if (result === 'shared') setRecordShareStatus('已打开分享，选群后自己点发送。');
+    else if (result === 'downloaded') setRecordShareStatus('浏览器不能直接分享，图片已下载，自己发到群里。');
+    else setRecordShareStatus('已取消，图没有发出去。');
+  } catch (error) {
+    console.error('[share] 安装确认卡生成失败', error);
+    setRecordShareStatus('卡片没生成，再试一次。');
+  } finally {
+    recordShareBusy = false;
+    if (recordShareButton) {
+      recordShareButton.disabled = !recordShareTarget;
+      recordShareButton.textContent = '发到群';
+    }
+  }
+}
+
 /* ---------- 语音交底:用浏览器自带的中文语音,不调用本项目服务器或付费服务 ---------- */
 
 const VOICE_RATES = [0.8, 1, 1.2];
@@ -1443,6 +1594,8 @@ let briefingCurrentStatus = PIPE_STATUS.none;
 let briefingShareReady = false;
 let briefingShareBusy = false;
 let briefingShareError = false;
+let recordShareTarget = null;
+let recordShareBusy = false;
 let confirmStatus = PIPE_STATUS.briefed;
 
 // 现场照片和签字只在这次确认里有效,保存后跟着记录走
@@ -1759,6 +1912,7 @@ async function refreshBriefingRecords(detail = selectedPipeDetail) {
     setBriefingAction(PIPE_STATUS.none, true);
     briefingState.textContent = '记录读不出来';
     renderBriefingHistory([]);
+    syncRecordSharePrompt([]);
     updateBriefingHeard();
     updateBriefingShareButton();
     return;
@@ -1773,6 +1927,7 @@ async function refreshBriefingRecords(detail = selectedPipeDetail) {
   briefingState.textContent = status;
   setBriefingAction(status);
   renderBriefingHistory(records);
+  syncRecordSharePrompt(records);
   updateBriefingHeard();
   updateBriefingShareButton();
 }
@@ -3208,6 +3363,7 @@ function openBriefingPage() {
   briefingShareReady = false;
   briefingShareError = false;
   setBriefingShareStatus('');
+  syncRecordSharePrompt([]);
   updateBriefingShareButton();
   openPageLayer(briefingLayer, briefingPage, briefingBack);
   refreshBriefingRecords(selectedPipeDetail);
@@ -3804,6 +3960,7 @@ briefingHeard?.addEventListener('click', () => {
   openConfirmPage(PIPE_STATUS.briefed);
 });
 briefingShare?.addEventListener('click', shareBriefingCard);
+recordShareButton?.addEventListener('click', shareRecordToGroup);
 briefingConfirm?.addEventListener('click', () => {
   if (!selectedPipeDetail) return;
   if (briefingCurrentStatus === PIPE_STATUS.briefed) {
