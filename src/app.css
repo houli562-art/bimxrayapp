@@ -5252,29 +5252,6 @@ body.is-roaming {
   overflow-y: auto;
 }
 
-@media (max-height: 640px) {
-  .start-inner {
-    gap: 26px;
-    padding-top: calc(var(--safe-top) + 18px);
-    padding-bottom: calc(var(--safe-bottom) + 20px);
-  }
-
-  .start-icon {
-    width: 58px;
-    height: 58px;
-    border-radius: 17px;
-  }
-
-  .start-title {
-    margin-top: 16px;
-    font-size: 26px;
-  }
-
-  .start-card {
-    min-height: 64px;
-  }
-}
-
 .start-hero {
   display: flex;
   flex-direction: column;
@@ -5367,6 +5344,29 @@ body.is-roaming {
 .start-card-chevron svg {
   width: 18px;
   height: 18px;
+}
+
+@media (max-height: 640px) {
+  .start-inner {
+    gap: 26px;
+    padding-top: calc(var(--safe-top) + 18px);
+    padding-bottom: calc(var(--safe-bottom) + 20px);
+  }
+
+  .start-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 17px;
+  }
+
+  .start-title {
+    margin-top: 16px;
+    font-size: 26px;
+  }
+
+  .start-card {
+    min-height: 64px;
+  }
 }
 
 @keyframes start-rise {
