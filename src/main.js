@@ -1659,6 +1659,8 @@ let chatPending = false;
 let chatCloseTimer = 0;
 let chatReturnFocus = null;
 let chatHistory = [];
+let chatFrozenHeight = 0;
+let chatKeyboardFrame = 0;
 
 function syncAiStatus() {
   if (!aiStatus) return;
@@ -1939,11 +1941,66 @@ function clearChatMessages() {
   }
 }
 
+function setChatKeyboardInset(value) {
+  if (!chatPanel) return;
+  chatPanel.style.setProperty('--chat-keyboard', `${Math.max(0, Math.round(value))}px`);
+}
+
+// 只把输入栏抬到键盘上方,聊天标题和内容区不跟着整块上移
+function syncChatKeyboard() {
+  chatKeyboardFrame = 0;
+  if (!chatPanel) return;
+  if (!chatLayer || chatLayer.hidden || !chatLayer.classList.contains('is-open')) {
+    setChatKeyboardInset(0);
+    return;
+  }
+  const viewport = window.visualViewport;
+  if (!viewport) {
+    setChatKeyboardInset(0);
+    return;
+  }
+  const panelRect = chatPanel.getBoundingClientRect();
+  const viewportBottom = viewport.offsetTop + viewport.height;
+  const overlap = panelRect.bottom - viewportBottom;
+  const maxInset = panelRect.height * 0.62;
+  setChatKeyboardInset(Math.min(Math.max(0, overlap), maxInset));
+}
+
+function scheduleChatKeyboardSync() {
+  if (chatKeyboardFrame) return;
+  chatKeyboardFrame = window.requestAnimationFrame(syncChatKeyboard);
+}
+
+// iOS 弹键盘时会把整个页面往上顶,这里拉住页面,只让输入栏自己抬
+function resetChatPageScroll() {
+  if (!chatLayer || chatLayer.hidden) return;
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+  if (document.body.scrollTop) document.body.scrollTop = 0;
+}
+
+// 聊天打开期间固定外壳高度,防止键盘弹出时 100dvh 变化把整屏重新居中
+function freezeChatAppHeight() {
+  if (!appShell || chatFrozenHeight) return;
+  const height = appShell.getBoundingClientRect().height;
+  if (!height) return;
+  chatFrozenHeight = height;
+  appShell.style.height = `${Math.round(height)}px`;
+}
+
+function releaseChatAppHeight() {
+  if (!appShell || !chatFrozenHeight) return;
+  appShell.style.height = '';
+  chatFrozenHeight = 0;
+}
+
 function openChatDrawer(returnFocus = null) {
   if (!chatLayer) return;
   window.clearTimeout(chatCloseTimer);
   chatReturnFocus = returnFocus || document.activeElement;
   closeSideMenu(false);
+  freezeChatAppHeight();
+  setChatKeyboardInset(0);
   chatLayer.hidden = false;
   void chatLayer.offsetWidth;
   chatLayer.classList.add('is-open');
@@ -1952,7 +2009,10 @@ function openChatDrawer(returnFocus = null) {
   syncChatContext();
   syncChatEmpty();
   syncPetLayerVisibility();
-  window.setTimeout(() => chatInput?.focus({ preventScroll: true }), 320);
+  window.setTimeout(() => {
+    chatInput?.focus({ preventScroll: true });
+    scheduleChatKeyboardSync();
+  }, 320);
 }
 
 function closeChatDrawer(restoreFocus = true) {
@@ -1961,7 +2021,13 @@ function closeChatDrawer(restoreFocus = true) {
   appShell?.classList.remove('is-chat-open');
   window.clearTimeout(chatCloseTimer);
   chatCloseTimer = window.setTimeout(() => {
-    if (!chatLayer.classList.contains('is-open')) chatLayer.hidden = true;
+    if (!chatLayer.classList.contains('is-open')) {
+      chatLayer.hidden = true;
+      setChatKeyboardInset(0);
+      window.setTimeout(() => {
+        if (!chatLayer.classList.contains('is-open')) releaseChatAppHeight();
+      }, 140);
+    }
     syncPetLayerVisibility();
     if (petTutorialPending) maybeStartPetTutorial();
   }, 380);
@@ -2077,6 +2143,26 @@ chatInput?.addEventListener('input', () => {
   chatInput.style.height = 'auto';
   chatInput.style.height = `${Math.min(chatInput.scrollHeight, 120)}px`;
 });
+
+function syncChatKeyboardAndScroll() {
+  resetChatPageScroll();
+  scheduleChatKeyboardSync();
+}
+
+chatInput?.addEventListener('focus', () => {
+  syncChatKeyboardAndScroll();
+  window.setTimeout(syncChatKeyboardAndScroll, 120);
+  window.setTimeout(syncChatKeyboardAndScroll, 320);
+  window.setTimeout(syncChatKeyboardAndScroll, 600);
+});
+
+chatInput?.addEventListener('blur', () => {
+  window.setTimeout(scheduleChatKeyboardSync, 100);
+});
+
+window.visualViewport?.addEventListener('resize', syncChatKeyboardAndScroll);
+window.visualViewport?.addEventListener('scroll', syncChatKeyboardAndScroll);
+window.addEventListener('resize', scheduleChatKeyboardSync);
 
 chatClear?.addEventListener('click', () => {
   if (chatHasMessages() && !window.confirm('清空这次对话？')) return;
@@ -4978,14 +5064,18 @@ async function restoreLastModel() {
   }
 }
 
-/* ---------- 开屏选择模型 ---------- */
+/* ---------- 开屏欢迎 ---------- */
 
 let startHandled = false;
 let petTutorialPending = false;
+let startCloseTimer = 0;
 
 function showStartScreen() {
   if (!startLayer || !startPage) return;
   startHandled = false;
+  window.clearTimeout(startCloseTimer);
+  startLayer.classList.remove('is-leaving');
+  appShell?.classList.remove('is-start-leaving');
   startLayer.hidden = false;
   void startLayer.offsetWidth;
   startLayer.classList.add('is-open');
@@ -4995,13 +5085,18 @@ function showStartScreen() {
 
 function closeStartScreen() {
   if (!startLayer || startLayer.hidden) return;
-  startLayer.classList.remove('is-open');
-  window.setTimeout(() => {
-    if (!startLayer.classList.contains('is-open')) startLayer.hidden = true;
+  if (startLayer.classList.contains('is-leaving')) return;
+  startLayer.classList.add('is-leaving');
+  appShell?.classList.add('is-start-leaving');
+  window.clearTimeout(startCloseTimer);
+  startCloseTimer = window.setTimeout(() => {
+    startLayer.hidden = true;
+    startLayer.classList.remove('is-open', 'is-leaving');
+    appShell?.classList.remove('is-start-leaving');
     syncPetLayerVisibility();
     maybeStartPetTutorial();
     menuButton?.focus({ preventScroll: true });
-  }, 460);
+  }, 480);
 }
 
 function tutorialBlocked() {

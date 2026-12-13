@@ -3,7 +3,7 @@
 <head>
   <!-- 界面图标：Lucide（ISC，部分源自 Feather，MIT），许可全文见 /lucide-LICENSE.txt -->
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
   <meta name="theme-color" content="#EEF1F3">
   <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml">
   <link rel="manifest" href="%BASE_URL%manifest.webmanifest">
@@ -154,27 +154,41 @@
 
     <div class="page-layer start-layer" id="start-layer" hidden>
       <section class="page start-page" role="dialog" aria-modal="true" aria-labelledby="start-title" tabindex="-1">
-        <header class="page-head">
-          <span class="page-head-spacer" aria-hidden="true"></span>
-          <h2 class="page-title" id="start-title">选择模型</h2>
-          <span class="page-head-spacer" aria-hidden="true"></span>
-        </header>
-        <div class="page-body start-body">
-          <div class="settings-menu">
-            <button class="settings-row start-row" id="start-import" type="button">
-              <span class="settings-row-icon" data-icon="upload" aria-hidden="true"></span>
-              <span class="settings-row-label">导入模型</span>
-              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+        <div class="start-inner">
+          <div class="start-hero">
+            <img class="start-icon" src="%BASE_URL%icon.svg" alt="">
+            <h2 class="start-title" id="start-title">
+              <span>欢迎</span>
+              <span>来到透视筑检</span>
+            </h2>
+          </div>
+          <div class="start-options">
+            <button class="start-card" id="start-import" type="button">
+              <span class="start-card-icon">
+                <span data-icon="upload" aria-hidden="true"></span>
+              </span>
+              <span class="start-card-label">导入模型</span>
+              <span class="start-card-chevron">
+                <span data-icon="chevron-right" aria-hidden="true"></span>
+              </span>
             </button>
-            <button class="settings-row start-row" id="start-public" type="button">
-              <span class="settings-row-icon" data-icon="package" aria-hidden="true"></span>
-              <span class="settings-row-label">公开模板</span>
-              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            <button class="start-card" id="start-public" type="button">
+              <span class="start-card-icon">
+                <span data-icon="package" aria-hidden="true"></span>
+              </span>
+              <span class="start-card-label">公开模板</span>
+              <span class="start-card-chevron">
+                <span data-icon="chevron-right" aria-hidden="true"></span>
+              </span>
             </button>
-            <button class="settings-row start-row" id="start-teaching" type="button">
-              <span class="settings-row-icon" data-icon="book-open" aria-hidden="true"></span>
-              <span class="settings-row-label">教学样板</span>
-              <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
+            <button class="start-card" id="start-teaching" type="button">
+              <span class="start-card-icon">
+                <span data-icon="book-open" aria-hidden="true"></span>
+              </span>
+              <span class="start-card-label">教学样板</span>
+              <span class="start-card-chevron">
+                <span data-icon="chevron-right" aria-hidden="true"></span>
+              </span>
             </button>
           </div>
         </div>
