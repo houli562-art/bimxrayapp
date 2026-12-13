@@ -1660,6 +1660,7 @@ let chatCloseTimer = 0;
 let chatReturnFocus = null;
 let chatHistory = [];
 let chatFrozenHeight = 0;
+let chatFrozenBodyHeight = 0;
 let chatKeyboardFrame = 0;
 
 function syncAiStatus() {
@@ -1979,19 +1980,28 @@ function resetChatPageScroll() {
   if (document.body.scrollTop) document.body.scrollTop = 0;
 }
 
-// 聊天打开期间固定外壳高度,防止键盘弹出时 100dvh 变化把整屏重新居中
+// 聊天打开期间固定外壳和页面高度,防止键盘弹出时 100dvh 变化把整屏重新居中
 function freezeChatAppHeight() {
   if (!appShell || chatFrozenHeight) return;
   const height = appShell.getBoundingClientRect().height;
   if (!height) return;
   chatFrozenHeight = height;
   appShell.style.height = `${Math.round(height)}px`;
+  const bodyHeight = document.body.getBoundingClientRect().height;
+  if (bodyHeight) {
+    chatFrozenBodyHeight = bodyHeight;
+    document.body.style.height = `${Math.round(bodyHeight)}px`;
+  }
 }
 
 function releaseChatAppHeight() {
   if (!appShell || !chatFrozenHeight) return;
   appShell.style.height = '';
   chatFrozenHeight = 0;
+  if (chatFrozenBodyHeight) {
+    document.body.style.height = '';
+    chatFrozenBodyHeight = 0;
+  }
 }
 
 function openChatDrawer(returnFocus = null) {
