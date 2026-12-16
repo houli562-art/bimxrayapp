@@ -1281,21 +1281,12 @@
         </header>
 
         <div class="page-body">
-          <div class="section-tabs import-tabs" role="tablist" aria-label="模型信息">
-            <button class="section-tab is-active" id="import-tab-current" type="button" role="tab" aria-selected="true" aria-controls="import-panel-current" data-import-tab="current">当前</button>
-            <button class="section-tab" id="import-tab-source" type="button" role="tab" aria-selected="false" aria-controls="import-panel-source" data-import-tab="source">来源</button>
-            <button class="section-tab" id="import-tab-count" type="button" role="tab" aria-selected="false" aria-controls="import-panel-count" data-import-tab="count">构件</button>
-          </div>
-          <div class="import-panel" id="import-panel-current" role="tabpanel" aria-labelledby="import-tab-current">
-            <p class="import-value" id="import-current-name">教学样板</p>
-          </div>
-          <div class="import-panel" id="import-panel-source" role="tabpanel" aria-labelledby="import-tab-source" hidden>
-            <p class="import-value" id="import-current-source">自制教学样板，不是真实项目</p>
-            <p class="import-attribution" id="import-attribution" hidden></p>
-          </div>
-          <div class="import-panel" id="import-panel-count" role="tabpanel" aria-labelledby="import-tab-count" hidden>
-            <p class="import-value" id="import-current-count">--</p>
-          </div>
+          <dl class="import-current">
+            <div class="import-row"><dt>当前</dt><dd id="import-current-name">教学样板</dd></div>
+            <div class="import-row"><dt>来源</dt><dd id="import-current-source">自制教学样板，不是真实项目</dd></div>
+            <div class="import-row"><dt>构件</dt><dd id="import-current-count">--</dd></div>
+          </dl>
+          <p class="import-attribution" id="import-attribution" hidden></p>
 
           <div class="import-actions">
             <button class="page-action" id="import-choose" type="button">

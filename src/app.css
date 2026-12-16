@@ -4375,22 +4375,33 @@ body.is-roaming {
 
 /* ---------- 模型文件 ---------- */
 
-.import-tabs .section-tab {
-  min-height: 44px;
+.import-current {
+  margin: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.import-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.import-row dt {
+  flex: none;
+  color: var(--text-muted);
   font-size: 13px;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
 }
 
-.import-panel {
-  min-height: 54px;
-  padding: 14px 0 4px;
-}
-
-.import-value {
+.import-row dd {
   margin: 0;
   color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
@@ -4403,9 +4414,37 @@ body.is-roaming {
 
 .import-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin-top: 18px;
+}
+
+.import-actions .page-action {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.import-actions .page-action svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 350px) {
+  .import-actions .page-action {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 2px;
+    font-size: 11px;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .import-progress {
