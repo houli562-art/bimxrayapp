@@ -501,6 +501,12 @@ const importProgressText = document.querySelector('#import-progress-text');
 const importCancel = document.querySelector('#import-cancel');
 const importError = document.querySelector('#import-error');
 const importCacheNote = document.querySelector('#import-cache-note');
+const importTabButtons = Array.from(document.querySelectorAll('[data-import-tab]'));
+const importPanels = {
+  current: document.querySelector('#import-panel-current'),
+  source: document.querySelector('#import-panel-source'),
+  count: document.querySelector('#import-panel-count'),
+};
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -4733,6 +4739,18 @@ function setImportBusy(busy) {
   updateImportPage();
 }
 
+function showImportPanel(name) {
+  const target = importPanels[name] ? name : 'current';
+  for (const button of importTabButtons) {
+    const active = button.dataset.importTab === target;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+  }
+  for (const [key, panel] of Object.entries(importPanels)) {
+    if (panel) panel.hidden = key !== target;
+  }
+}
+
 function updateImportPage() {
   const sampleNow = modelState.kind === 'sample';
   const count = sampleNow
@@ -5188,6 +5206,9 @@ importEntry?.addEventListener('click', () => {
 });
 importBack?.addEventListener('click', closeImportPage);
 importChoose?.addEventListener('click', () => importInput?.click());
+for (const button of importTabButtons) {
+  button.addEventListener('click', () => showImportPanel(button.dataset.importTab));
+}
 importSampleButton?.addEventListener('click', openPublicSample);
 importRestoreSample?.addEventListener('click', restoreTeachingSample);
 importCancel?.addEventListener('click', cancelImport);

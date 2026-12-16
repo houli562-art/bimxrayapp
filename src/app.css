@@ -4375,33 +4375,22 @@ body.is-roaming {
 
 /* ---------- 模型文件 ---------- */
 
-.import-current {
-  margin: 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.import-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.import-row dt {
-  flex: none;
-  color: var(--text-muted);
+.import-tabs .section-tab {
+  min-height: 44px;
   font-size: 13px;
-  letter-spacing: 0.5px;
+  letter-spacing: 1px;
 }
 
-.import-row dd {
+.import-panel {
+  min-height: 54px;
+  padding: 14px 0 4px;
+}
+
+.import-value {
   margin: 0;
   color: var(--text-primary);
-  font-size: 13px;
-  line-height: 1.55;
-  text-align: right;
+  font-size: 14px;
+  line-height: 1.65;
   overflow-wrap: anywhere;
 }
 
