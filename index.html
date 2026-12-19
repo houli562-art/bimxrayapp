@@ -320,11 +320,37 @@
           <input type="checkbox" id="chat-include-pipe" checked>
           <span id="chat-context-label">带上选中的管线</span>
         </label>
-        <form class="chat-composer" id="chat-form">
-          <textarea class="chat-input" id="chat-input" rows="1" maxlength="2000" enterkeyhint="send"
-            aria-label="问 AI 助手" placeholder="问一个 BIM、交底或本应用的问题"></textarea>
-          <button class="chat-send" id="chat-send" type="submit">发送</button>
-        </form>
+        <div class="chat-compose">
+          <div class="chat-model-sheet" id="chat-model-sheet" hidden>
+            <div class="chat-model-head">
+              <span class="chat-model-title">选择模型</span>
+              <button class="chat-model-settings" id="chat-model-settings" type="button">去设置</button>
+              <button class="chat-model-close" id="chat-model-close" type="button" aria-label="关闭模型列表">
+                <span data-icon="close" aria-hidden="true"></span>
+              </button>
+            </div>
+            <p class="chat-model-status" id="chat-model-status" role="status"></p>
+            <div class="chat-model-list" id="chat-model-list" role="listbox" aria-label="模型列表"></div>
+          </div>
+          <form class="chat-composer" id="chat-form">
+            <div class="chat-attachments" id="chat-attachments" hidden></div>
+            <textarea class="chat-input" id="chat-input" rows="1" maxlength="2000" enterkeyhint="send"
+              aria-label="问 AI 助手" placeholder="问一个 BIM、交底或本应用的问题"></textarea>
+            <p class="chat-file-note" id="chat-file-note" hidden role="status"></p>
+            <div class="chat-tools">
+              <button class="chat-tool" id="chat-attach" type="button" aria-label="添加文件">
+                <span data-icon="paperclip" aria-hidden="true"></span>
+              </button>
+              <input id="chat-file-input" type="file" multiple hidden
+                accept="image/*,.pdf,.docx,.xlsx,.pptx,.txt,.md,.json,.csv,.xml,.html,.htm,.css,.js,.mjs,.ts,.py,.log" />
+              <button class="chat-model-button" id="chat-model-button" type="button" aria-haspopup="listbox" aria-expanded="false">
+                <span class="chat-model-name" id="chat-model-name">未配置模型</span>
+                <span class="chat-model-chevron" data-icon="chevron-up" aria-hidden="true"></span>
+              </button>
+              <button class="chat-send" id="chat-send" type="submit">发送</button>
+            </div>
+          </form>
+        </div>
       </aside>
     </div>
 

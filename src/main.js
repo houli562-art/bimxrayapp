@@ -56,6 +56,7 @@ import {
   saveAiConfig,
 } from './chat.js';
 import { answerFromFaq } from './local-ai.js';
+import { MAX_CHAT_FILES, MAX_CHAT_FILE_BYTES, prepareChatFile } from './chat-files.js';
 
 const root = document.documentElement;
 const appShell = document.querySelector('.app');
@@ -78,6 +79,17 @@ const chatForm = document.querySelector('#chat-form');
 const chatInput = document.querySelector('#chat-input');
 const chatSend = document.querySelector('#chat-send');
 const chatClear = document.querySelector('#chat-clear');
+const chatAttach = document.querySelector('#chat-attach');
+const chatFileInput = document.querySelector('#chat-file-input');
+const chatAttachmentsWrap = document.querySelector('#chat-attachments');
+const chatFileNote = document.querySelector('#chat-file-note');
+const chatModelButton = document.querySelector('#chat-model-button');
+const chatModelName = document.querySelector('#chat-model-name');
+const chatModelSheet = document.querySelector('#chat-model-sheet');
+const chatModelListEl = document.querySelector('#chat-model-list');
+const chatModelStatus = document.querySelector('#chat-model-status');
+const chatModelClose = document.querySelector('#chat-model-close');
+const chatModelSettings = document.querySelector('#chat-model-settings');
 const chatContext = document.querySelector('#chat-context');
 const chatIncludePipe = document.querySelector('#chat-include-pipe');
 const chatContextLabel = document.querySelector('#chat-context-label');
@@ -1662,8 +1674,14 @@ let chatHistory = [];
 let chatFrozenHeight = 0;
 let chatFrozenBodyHeight = 0;
 let chatKeyboardFrame = 0;
+let chatAttachments = [];
+let chatModelList = [];
+let chatModelListEndpoint = '';
+let chatModelLoading = false;
+let chatFilesBusy = false;
 
 function syncAiStatus() {
+  syncChatModelLabel();
   if (!aiStatus) return;
   if (isAiConfigured(aiConfig)) {
     aiStatus.textContent = `已启用：${aiConfig.model}。`;
@@ -1788,6 +1806,8 @@ function saveAiSettings() {
     if (aiStatus) aiStatus.textContent = '保存失败：浏览器不允许写本机存储。';
     return;
   }
+  chatModelList = [];
+  chatModelListEndpoint = '';
   syncAiStatus();
   syncChatEmpty();
   if (aiStatus) aiStatus.textContent = '已保存并启用。';
@@ -1869,6 +1889,8 @@ function clearAiKey() {
     saveAiConfig(aiConfig);
   } catch (error) {}
   if (aiKey) aiKey.value = '';
+  chatModelList = [];
+  chatModelListEndpoint = '';
   syncAiStatus();
   syncChatEmpty();
   if (aiStatus) aiStatus.textContent = 'Key 已清除。';
@@ -1919,13 +1941,243 @@ function scrollChatToBottom() {
   chatBody.scrollTop = chatBody.scrollHeight;
 }
 
-function appendChatMessage(role, text, { pending = false, error = false } = {}) {
+function syncChatModelLabel() {
+  if (!chatModelName) return;
+  chatModelName.textContent = aiConfig.model || '未配置模型';
+}
+
+function setChatModelStatus(text) {
+  if (!chatModelStatus) return;
+  chatModelStatus.textContent = text || '';
+}
+
+function closeChatModelSheet() {
+  if (!chatModelSheet) return;
+  chatModelSheet.hidden = true;
+  chatModelButton?.setAttribute('aria-expanded', 'false');
+}
+
+function renderChatModelList(models) {
+  if (!chatModelListEl) return;
+  chatModelListEl.replaceChildren();
+  for (const id of models) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'chat-model-option';
+    option.setAttribute('role', 'option');
+    const active = id === aiConfig.model;
+    option.classList.toggle('is-active', active);
+    option.setAttribute('aria-selected', active ? 'true' : 'false');
+    option.textContent = id;
+    option.addEventListener('click', () => selectChatModel(id));
+    chatModelListEl.append(option);
+  }
+}
+
+async function loadChatModels() {
+  if (chatModelLoading) return;
+  const endpoint = String(aiConfig.endpoint || '').trim();
+  const key = String(aiConfig.key || '').trim();
+  if (!endpoint || !key) {
+    chatModelListEndpoint = '';
+    renderChatModelList([]);
+    setChatModelStatus('先到 设置 → AI 助手 → API 配置 填接口地址和 Key。');
+    return;
+  }
+  if (chatModelList.length && chatModelListEndpoint === endpoint) {
+    renderChatModelList(chatModelList);
+    setChatModelStatus(`共 ${chatModelList.length} 个。`);
+    return;
+  }
+  chatModelLoading = true;
+  renderChatModelList([]);
+  setChatModelStatus('正在拉取模型列表…');
+  try {
+    const models = await fetchModels({ endpoint, key });
+    chatModelList = models;
+    chatModelListEndpoint = endpoint;
+    renderChatModelList(models);
+    setChatModelStatus(`共 ${models.length} 个。`);
+  } catch (error) {
+    chatModelList = [];
+    chatModelListEndpoint = '';
+    setChatModelStatus(error?.message || '拉取失败。');
+  } finally {
+    chatModelLoading = false;
+  }
+}
+
+function openChatModelSheet() {
+  if (!chatModelSheet) return;
+  chatModelSheet.hidden = false;
+  chatModelButton?.setAttribute('aria-expanded', 'true');
+  loadChatModels();
+}
+
+function selectChatModel(id) {
+  try {
+    aiConfig = saveAiConfig({ ...aiConfig, model: id });
+  } catch (error) {}
+  if (aiModel) aiModel.value = id;
+  syncAiStatus();
+  closeChatModelSheet();
+  chatInput?.focus({ preventScroll: true });
+}
+
+function goAiSettingsFromChat() {
+  closeChatModelSheet();
+  closeChatDrawer(false);
+  openSettings();
+  showAiSettings();
+}
+
+function setChatFileNote(text) {
+  if (!chatFileNote) return;
+  chatFileNote.textContent = text || '';
+  chatFileNote.hidden = !text;
+}
+
+function makeRemoveIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.6');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of ['M18 6 6 18', 'm6 6 12 12']) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function renderChatAttachments() {
+  if (!chatAttachmentsWrap) return;
+  chatAttachmentsWrap.replaceChildren();
+  chatAttachmentsWrap.hidden = chatAttachments.length === 0;
+  for (const item of chatAttachments) {
+    const chip = document.createElement('div');
+    chip.className = 'chat-attachment';
+    if (item.kind === 'image' && item.dataUrl) {
+      const thumb = document.createElement('img');
+      thumb.src = item.dataUrl;
+      thumb.alt = '';
+      chip.append(thumb);
+    }
+    const name = document.createElement('span');
+    name.className = 'chat-attachment-name';
+    name.textContent = item.name;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'chat-attachment-remove';
+    remove.setAttribute('aria-label', `移除 ${item.name}`);
+    remove.append(makeRemoveIcon());
+    remove.addEventListener('click', () => {
+      chatAttachments = chatAttachments.filter((entry) => entry.id !== item.id);
+      renderChatAttachments();
+      setChatFileNote('');
+    });
+    chip.append(name, remove);
+    chatAttachmentsWrap.append(chip);
+  }
+}
+
+function clearChatAttachments() {
+  chatAttachments = [];
+  renderChatAttachments();
+  setChatFileNote('');
+}
+
+async function handleChatFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length || chatFilesBusy) return;
+  const remaining = MAX_CHAT_FILES - chatAttachments.length;
+  if (remaining <= 0) {
+    setChatFileNote(`一次最多 ${MAX_CHAT_FILES} 个文件。`);
+    return;
+  }
+  const queue = files.slice(0, remaining);
+  chatFilesBusy = true;
+  setChatFileNote('正在读取文件…');
+  const errors = [];
+  for (const file of queue) {
+    if (file.size > MAX_CHAT_FILE_BYTES) {
+      errors.push(`${file.name} 超过 20 MB。`);
+      continue;
+    }
+    try {
+      const item = await prepareChatFile(file);
+      chatAttachments.push(item);
+    } catch (error) {
+      errors.push(`${file.name}：${error?.message || '读不出来。'}`);
+    }
+  }
+  chatFilesBusy = false;
+  renderChatAttachments();
+  if (files.length > queue.length) errors.push(`一次最多 ${MAX_CHAT_FILES} 个文件，多的没有加。`);
+  setChatFileNote(errors.join(' '));
+}
+
+function formatAttachmentContext(attachments) {
+  let budget = 40000;
+  const blocks = [];
+  for (const item of attachments) {
+    if (item.kind !== 'text' || !item.text) continue;
+    const chunk = String(item.text).slice(0, Math.min(budget, 40000));
+    if (!chunk) continue;
+    budget -= chunk.length;
+    blocks.push(`附件「${item.name}」：\n${chunk}`);
+    if (budget <= 0) break;
+  }
+  return blocks.join('\n\n');
+}
+
+function buildUserContent(text, attachments = []) {
+  const images = attachments.filter((item) => item.kind === 'image' && item.dataUrl);
+  const context = formatAttachmentContext(attachments);
+  const combined = [text || '', context].filter(Boolean).join('\n\n') || '请阅读并分析这些附件。';
+  if (!images.length) return combined;
+  return [
+    { type: 'text', text: combined },
+    ...images.map((item) => ({ type: 'image_url', image_url: { url: item.dataUrl } })),
+  ];
+}
+
+function appendChatMessage(role, text, { pending = false, error = false, attachments = [] } = {}) {
   if (!chatMessages) return null;
-  const bubble = document.createElement('p');
+  const bubble = document.createElement('div');
   bubble.className = `chat-msg is-${role}`;
   if (pending) bubble.classList.add('is-pending');
   if (error) bubble.classList.add('is-error');
-  bubble.textContent = text;
+  if (attachments.length) {
+    const list = document.createElement('div');
+    list.className = 'chat-msg-files';
+    for (const item of attachments) {
+      if (item.kind === 'image' && item.dataUrl) {
+        const image = document.createElement('img');
+        image.className = 'chat-msg-image';
+        image.src = item.dataUrl;
+        image.alt = item.name || '图片';
+        list.append(image);
+      } else {
+        const chip = document.createElement('span');
+        chip.className = 'chat-msg-file';
+        chip.textContent = item.name;
+        list.append(chip);
+      }
+    }
+    bubble.append(list);
+  }
+  if (text) {
+    const body = document.createElement('p');
+    body.className = 'chat-msg-text';
+    body.textContent = text;
+    bubble.append(body);
+  }
   chatMessages.append(bubble);
   syncChatEmpty();
   scrollChatToBottom();
@@ -1935,6 +2187,7 @@ function appendChatMessage(role, text, { pending = false, error = false } = {}) 
 function clearChatMessages() {
   if (chatMessages) chatMessages.replaceChildren();
   chatHistory = [];
+  clearChatAttachments();
   syncChatEmpty();
   if (chatInput) {
     chatInput.value = '';
@@ -2017,6 +2270,8 @@ function openChatDrawer(returnFocus = null) {
   appShell?.classList.add('is-chat-open');
   hidePetBubble();
   syncChatContext();
+  syncChatModelLabel();
+  closeChatModelSheet();
   syncChatEmpty();
   syncPetLayerVisibility();
   window.setTimeout(() => {
@@ -2028,6 +2283,7 @@ function openChatDrawer(returnFocus = null) {
 function closeChatDrawer(restoreFocus = true) {
   if (!chatLayer || chatLayer.hidden) return;
   chatLayer.classList.remove('is-open');
+  closeChatModelSheet();
   appShell?.classList.remove('is-chat-open');
   window.clearTimeout(chatCloseTimer);
   chatCloseTimer = window.setTimeout(() => {
@@ -2047,13 +2303,13 @@ function closeChatDrawer(restoreFocus = true) {
   }
 }
 
-function buildChatMessages(text) {
+function buildChatMessages(text, attachments = []) {
   const messages = [{ role: 'system', content: CHAT_SYSTEM_PROMPT }];
   if (chatIncludePipe?.checked && selectedPipeDetail) {
     messages.push({ role: 'system', content: buildPipeContext(selectedPipeDetail) });
   }
   const history = chatHistory.slice(-12);
-  messages.push(...history, { role: 'user', content: text });
+  messages.push(...history, { role: 'user', content: buildUserContent(text, attachments) });
   return messages;
 }
 
@@ -2082,10 +2338,21 @@ async function sendLocalChat(text) {
 async function sendChat() {
   if (chatPending) return;
   const text = chatInput?.value.trim() || '';
-  if (!text) return;
+  const attachments = chatAttachments.slice();
+  if (!text && !attachments.length) return;
 
   const offline = navigator.onLine === false;
   if (offline || !isAiConfigured(aiConfig)) {
+    if (attachments.length) {
+      appendChatMessage(
+        'ai',
+        offline
+          ? '没网，附件现在分析不了，联网后再试。'
+          : '附件要先用 AI 接口：到「设置 → AI 助手 → API 配置」填接口和 Key。',
+        { error: true },
+      );
+      return;
+    }
     chatPending = true;
     if (chatSend) chatSend.disabled = true;
     if (chatInput) {
@@ -2105,27 +2372,33 @@ async function sendChat() {
 
   chatPending = true;
   if (chatSend) chatSend.disabled = true;
+  const userContent = buildUserContent(text, attachments);
   if (chatInput) {
     chatInput.value = '';
     chatInput.style.height = '';
   }
-  appendChatMessage('user', text);
+  clearChatAttachments();
+  appendChatMessage('user', text, { attachments });
   const pendingBubble = appendChatMessage('ai', '正在想…', { pending: true });
 
   try {
     const content = await chatCompletion({
       config: aiConfig,
-      messages: buildChatMessages(text),
+      messages: buildChatMessages(text, attachments),
     });
     pendingBubble?.remove();
     appendChatMessage('ai', content);
-    chatHistory.push({ role: 'user', content: text }, { role: 'assistant', content });
+    chatHistory.push({ role: 'user', content: userContent }, { role: 'assistant', content });
     if (chatHistory.length > 24) chatHistory = chatHistory.slice(-24);
   } catch (error) {
     pendingBubble?.remove();
     const reason = error?.message || '接口没回话。';
     appendChatMessage('ai', reason, { error: true });
     if (chatInput && !chatInput.value) chatInput.value = text;
+    if (attachments.length && !chatAttachments.length) {
+      chatAttachments = attachments;
+      renderChatAttachments();
+    }
   } finally {
     chatPending = false;
     if (chatSend) chatSend.disabled = false;
@@ -2152,6 +2425,35 @@ chatInput?.addEventListener('input', () => {
   if (!chatInput) return;
   chatInput.style.height = 'auto';
   chatInput.style.height = `${Math.min(chatInput.scrollHeight, 120)}px`;
+});
+
+chatAttach?.addEventListener('click', () => chatFileInput?.click());
+
+chatFileInput?.addEventListener('change', () => {
+  const files = chatFileInput.files;
+  chatFileInput.value = '';
+  handleChatFiles(files);
+});
+
+chatModelButton?.addEventListener('click', () => {
+  if (!chatModelSheet) return;
+  if (chatModelSheet.hidden) openChatModelSheet();
+  else closeChatModelSheet();
+});
+
+chatModelClose?.addEventListener('click', () => {
+  closeChatModelSheet();
+  chatModelButton?.focus({ preventScroll: true });
+});
+
+chatModelSettings?.addEventListener('click', goAiSettingsFromChat);
+
+chatPanel?.addEventListener('click', (event) => {
+  if (!chatModelSheet || chatModelSheet.hidden) return;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest('#chat-model-sheet') || target.closest('#chat-model-button')) return;
+  closeChatModelSheet();
 });
 
 function syncChatKeyboardAndScroll() {
@@ -7774,6 +8076,11 @@ settingsLayer?.querySelectorAll('[data-close-settings]').forEach((button) => {
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (startLayer && !startLayer.hidden) return;
+  if (chatModelSheet && !chatModelSheet.hidden) {
+    closeChatModelSheet();
+    chatModelButton?.focus({ preventScroll: true });
+    return;
+  }
   if (cameraOpen) {
     closeCameraMode();
     return;

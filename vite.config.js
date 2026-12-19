@@ -11,6 +11,8 @@ import Calculator from 'lucide/dist/esm/icons/calculator.mjs';
 import Close from 'lucide/dist/esm/icons/x.mjs';
 import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide/dist/esm/icons/chevron-right.mjs';
+import ChevronUp from 'lucide/dist/esm/icons/chevron-up.mjs';
+import Paperclip from 'lucide/dist/esm/icons/paperclip.mjs';
 import Palette from 'lucide/dist/esm/icons/palette.mjs';
 import ClipboardList from 'lucide/dist/esm/icons/clipboard-list.mjs';
 import Smartphone from 'lucide/dist/esm/icons/smartphone.mjs';
@@ -78,6 +80,8 @@ const ICONS = {
   sparkles: Sparkles,
   'circle-help': CircleHelp,
   'message-circle': MessageCircle,
+  paperclip: Paperclip,
+  'chevron-up': ChevronUp,
 };
 
 const SVG_ATTRS =

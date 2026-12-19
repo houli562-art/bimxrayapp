@@ -1850,6 +1850,9 @@ export function initViewer(container) {
       // 多材质数组里的每一块都要挂裁切面,不能只改第一个
       clone.clippingPlanes = [clipPlane];
       if (role === 'shell') {
+        // 部分导出模型的默认材质金属度为 1、粗糙度很低，旋转时会一闪一闪；外壳也改成哑光
+        if ('metalness' in clone) clone.metalness = Math.min(clone.metalness ?? 0, 0.02);
+        if ('roughness' in clone) clone.roughness = Math.max(clone.roughness ?? 0, 0.9);
         clone.userData = {
           ...(clone.userData || {}),
           baseOpacity: clone.opacity,
@@ -1860,6 +1863,9 @@ export function initViewer(container) {
       } else if (pipeCategory) {
         const entry = PIPE_COLOR_VARS[pipeCategory] || PIPE_COLOR_VARS.other;
         if (clone.color?.copy) clone.color.copy(cssColor(entry[0], entry[1]));
+        // 导入模型默认金属度是 1，会一闪一闪的；管线改成哑光色
+        if ('metalness' in clone) clone.metalness = 0.06;
+        if ('roughness' in clone) clone.roughness = 0.72;
         clone.userData = { ...(clone.userData || {}), pipeCategory };
         pipeMaterials.push(clone);
       }
