@@ -52,8 +52,6 @@ function recordLine(record, index) {
   parts.push(`标高：${Number.isFinite(record?.elevation) ? numberText(record.elevation) : '资料里没有'}`);
   parts.push(`净高：${Number.isFinite(record?.clearance) ? numberText(record.clearance) : '资料里没有'}`);
   parts.push(`材质：${record?.material || '资料里没有'}`);
-  if (typeof record?.ifcType === 'string' && record.ifcType) parts.push(`IFC类型：${record.ifcType}`);
-  if (Array.isArray(record?.conflicts) && record.conflicts.length) parts.push('资料冲突：有');
   return parts.join('｜');
 }
 

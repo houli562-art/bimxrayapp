@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DEFAULT_LOW_CLEARANCE } from './model-health.js';
+import { localizeComponentName, localizeMaterialName } from './component-names.js';
 import {
   deriveFloorLevels,
   importedElementType,
@@ -1042,9 +1043,6 @@ export function initViewer(container) {
       : null;
     const clearance = floor === null ? null : box.min.y - floor;
     const diameter = Number.isFinite(element.diameter) ? element.diameter : null;
-    const geometryDiameter = type === '圆管' && Number.isFinite(element.geometryMinExtent)
-      ? element.geometryMinExtent
-      : null;
     // 低于楼层顶面的构件(穿过楼板、埋在找平层里)不算净高不足;
     // 竖向立管的最低点在楼面;离楼面不到 0.3 m 的贴地构件也不算“净高”
     const size = box.getSize(new THREE.Vector3());
@@ -1061,23 +1059,18 @@ export function initViewer(container) {
       id: object.uuid,
       key: `imported:${stableCode || object.name || object.uuid}`,
       code: stableCode || '资料里没有',
-      name: element.name || object.userData.name || object.name || '',
+      name: localizeComponentName(element.name || object.userData.name || object.name || ''),
       system: element.system || '',
       type,
-      // 资料里的管径和几何量出的分开存,界面上两个都显示,不替用户挑
+      // 管径、标高只认资料(属性表)里的值;资料里没有就留空,界面显示“资料里没有”
       diameter,
-      geometryDiameter,
       width: Number.isFinite(element.width) ? element.width : null,
       height: Number.isFinite(element.height) ? element.height : null,
       // 按模型几何量得,近似值;单位按模型(通常为米),不替用户换算
       length: Math.max(size.x, size.y, size.z),
-      material: element.material || null,
+      material: localizeMaterialName(element.material) || null,
       zoneId: object.userData.zoneId || null,
       elevation: Number.isFinite(element.elevation) ? element.elevation : null,
-      geometryElevation: Number.isFinite(element.geometryCenterElevation)
-        ? element.geometryCenterElevation
-        : null,
-      conflicts: Array.isArray(element.conflicts) ? element.conflicts : [],
       ifcType: ifcType || null,
       storey: element.storey || null,
       floorTop: floor,
@@ -2173,8 +2166,8 @@ export function initViewer(container) {
       root.userData.elementRecord = record;
       root.userData.importedElement = true;
       root.userData.pipeInfo = record
-        ? { name: record.name || '', system: record.system || '' }
-        : { name: root.userData?.name || root.name || '', system: '' };
+        ? { name: localizeComponentName(record.name || ''), system: record.system || '' }
+        : { name: localizeComponentName(root.userData?.name || root.name || ''), system: '' };
 
       root.traverse((child) => {
         if (!child.isMesh) return;

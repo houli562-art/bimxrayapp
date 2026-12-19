@@ -198,8 +198,6 @@ const pipeDiameter = document.querySelector('#pipe-diameter');
 const pipeElevation = document.querySelector('#pipe-elevation');
 const pipeClearance = document.querySelector('#pipe-clearance');
 const pipeAlarm = document.querySelector('#pipe-alarm');
-const pipeConflictRow = document.querySelector('#pipe-conflict-row');
-const pipeConflict = document.querySelector('#pipe-conflict');
 const pipeBriefing = document.querySelector('#pipe-briefing');
 const pipeCost = document.querySelector('#pipe-cost');
 const pipeCostOpen = document.querySelector('#pipe-cost-open');
@@ -214,8 +212,6 @@ const briefingDiameter = document.querySelector('#briefing-diameter');
 const briefingElevation = document.querySelector('#briefing-elevation');
 const briefingClearance = document.querySelector('#briefing-clearance');
 const briefingAlarm = document.querySelector('#briefing-alarm');
-const briefingConflictRow = document.querySelector('#briefing-conflict-row');
-const briefingConflict = document.querySelector('#briefing-conflict');
 const briefingList = document.querySelector('#briefing-list');
 const briefingState = document.querySelector('#briefing-state');
 const briefingConfirm = document.querySelector('#briefing-confirm');
@@ -1019,6 +1015,14 @@ function formatMillimeters(value) {
   return `${Math.round(value * 1000)} mm`;
 }
 
+function displayModelName(name) {
+  const text = String(name || '');
+  if (!text) return '';
+  return text
+    .replace(/Duplex\s+Apartment/gi, '双拼公寓')
+    .replace(/\bDuplex\b/gi, '双拼公寓');
+}
+
 function formatDiameter(detail) {
   if (detail.type === '矩形风管') {
     if (Number.isFinite(detail.width) && Number.isFinite(detail.height)) {
@@ -1028,46 +1032,13 @@ function formatDiameter(detail) {
   }
 
   const property = Number.isFinite(detail.diameter) ? detail.diameter : null;
-  const geometry = Number.isFinite(detail.geometryDiameter) ? detail.geometryDiameter : null;
   if (!detail.imported) return formatMeters(property);
-  if (property !== null && geometry !== null) {
-    return Math.abs(property - geometry) > 0.002
-      ? `资料 ${formatMillimeters(property)} / 几何 ${formatMillimeters(geometry)}`
-      : formatMillimeters(property);
-  }
-  if (property !== null) return formatMillimeters(property);
-  if (geometry !== null) return `资料里没有 / 几何 ${formatMillimeters(geometry)}`;
-  return '';
+  return property !== null ? formatMillimeters(property) : '';
 }
 
 function formatElevation(detail) {
   const property = Number.isFinite(detail.elevation) ? detail.elevation : null;
-  const geometry = Number.isFinite(detail.geometryElevation) ? detail.geometryElevation : null;
-  if (!detail.imported) return formatMeters(property);
-  if (property !== null && geometry !== null) {
-    return Math.abs(property - geometry) > 0.03
-      ? `资料 ${property.toFixed(2)} m / 几何 ${geometry.toFixed(2)} m`
-      : formatMeters(property);
-  }
-  if (property !== null) return formatMeters(property);
-  if (geometry !== null) return `资料里没有 / 几何 ${formatMeters(geometry)}`;
-  return '';
-}
-
-function conflictText(detail) {
-  if (!detail.imported || !Array.isArray(detail.conflicts) || detail.conflicts.length === 0) {
-    return '';
-  }
-  return detail.conflicts.join('；');
-}
-
-function renderConflict(row, element, detail) {
-  const text = conflictText(detail);
-  if (row) row.hidden = !text;
-  if (element) {
-    element.hidden = !text;
-    element.textContent = text;
-  }
+  return formatMeters(property);
 }
 
 function renderPipeCard(detail) {
@@ -1075,7 +1046,6 @@ function renderPipeCard(detail) {
   setPipeValue(pipeSystem, detail.system);
   setPipeValue(pipeDiameter, formatDiameter(detail));
   setPipeValue(pipeElevation, formatElevation(detail));
-  renderConflict(pipeConflictRow, pipeConflict, detail);
 
   const hasClearance = Number.isFinite(detail.clearance);
   setPipeValue(pipeClearance, formatMeters(detail.clearance));
@@ -1984,9 +1954,6 @@ function buildPipeContext(detail) {
     `净高：${Number.isFinite(detail.clearance) ? formatMeters(detail.clearance) : missing}`,
     `构件编号：${detail.code || missing}`,
   ];
-  if (detail.imported) {
-    lines.push('注意：导入模型的资料值和几何量得值可能对不上，以页面显示为准。');
-  }
   return lines.join('\n');
 }
 
@@ -2992,7 +2959,6 @@ function renderBriefingPage(detail) {
   setPipeValue(briefingSystem, detail.system);
   setPipeValue(briefingDiameter, formatDiameter(detail));
   setPipeValue(briefingElevation, formatElevation(detail));
-  renderConflict(briefingConflictRow, briefingConflict, detail);
 
   const hasClearance = Number.isFinite(detail.clearance);
   setPipeValue(briefingClearance, formatMeters(detail.clearance));
@@ -3080,14 +3046,6 @@ function buildBriefingShareCard(detail) {
     alarm.className = 'share-alarm';
     alarm.textContent = `净高报警：低于 ${detail.lowLimit.toFixed(2)} m，封板前先处理。`;
     card.append(alarm);
-  }
-
-  const conflict = conflictText(detail);
-  if (conflict) {
-    const note = document.createElement('p');
-    note.className = 'share-conflict';
-    note.textContent = `资料提示：${conflict}`;
-    card.append(note);
   }
 
   const rulesSection = document.createElement('section');
@@ -3379,30 +3337,12 @@ function speechDiameter(detail) {
   }
 
   const property = Number.isFinite(detail.diameter) ? detail.diameter : null;
-  const geometry = Number.isFinite(detail.geometryDiameter) ? detail.geometryDiameter : null;
-  if (!detail.imported) return property === null ? '资料里没有' : speechMillimeters(property);
-  if (property !== null && geometry !== null) {
-    return Math.abs(property - geometry) > 0.002
-      ? `资料 ${speechMillimeters(property)}，几何量出来 ${speechMillimeters(geometry)}`
-      : speechMillimeters(property);
-  }
-  if (property !== null) return speechMillimeters(property);
-  if (geometry !== null) return `资料里没有，几何量出来 ${speechMillimeters(geometry)}`;
-  return '资料里没有';
+  return property === null ? '资料里没有' : speechMillimeters(property);
 }
 
 function speechElevation(detail) {
   const property = Number.isFinite(detail.elevation) ? detail.elevation : null;
-  const geometry = Number.isFinite(detail.geometryElevation) ? detail.geometryElevation : null;
-  if (!detail.imported) return property === null ? '资料里没有' : `${property.toFixed(2)} 米`;
-  if (property !== null && geometry !== null) {
-    return Math.abs(property - geometry) > 0.03
-      ? `资料 ${property.toFixed(2)} 米，几何量出来 ${geometry.toFixed(2)} 米`
-      : `${property.toFixed(2)} 米`;
-  }
-  if (property !== null) return `${property.toFixed(2)} 米`;
-  if (geometry !== null) return `资料里没有，几何量出来 ${geometry.toFixed(2)} 米`;
-  return '资料里没有';
+  return property === null ? '资料里没有' : `${property.toFixed(2)} 米`;
 }
 
 function speechClearance(detail) {
@@ -3435,10 +3375,6 @@ function buildBriefingVoiceSegments(detail) {
     for (const rule of items) segments.push(rule);
   } else {
     segments.push(briefingSample.fallback || '资料里没有这条管线的交底要点。');
-  }
-
-  if (detail.imported && Array.isArray(detail.conflicts) && detail.conflicts.length) {
-    segments.push('资料值和模型量出来的值有对不上的地方，请核对卡片上的提示。');
   }
 
   segments.push('语音只是辅助，不能代替书面交底和签字。');
@@ -4762,9 +4698,9 @@ function updateHealthIntro() {
   if (!healthIntro) return;
   const tail = '只查命名、低净高、缺失属性和疑似碰撞，结果要人工复核；不生成管径、标高。';
   if (modelState.kind === 'public') {
-    healthIntro.textContent = `公开样板 Duplex Apartment（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
+    healthIntro.textContent = `公开样板双拼公寓（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
   } else if (modelState.kind === 'file') {
-    healthIntro.textContent = `本机导入的 ${modelState.fileName || '模型文件'}。模型来源和许可请自行确认。${tail}`;
+    healthIntro.textContent = `本机导入的 ${displayModelName(modelState.fileName) || '模型文件'}。模型来源和许可请自行确认。${tail}`;
   } else {
     healthIntro.textContent = `教学样板，不是真实项目。${tail}`;
   }
@@ -4776,9 +4712,9 @@ function updateIssuesIntro() {
   if (!issuesIntro) return;
   const tail = '只列低净高、疑似碰撞和缺失属性，点条目回模型定位；结果要人工复核。';
   if (modelState.kind === 'public') {
-    issuesIntro.textContent = `公开样板 Duplex Apartment（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
+    issuesIntro.textContent = `公开样板双拼公寓（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
   } else if (modelState.kind === 'file') {
-    issuesIntro.textContent = `本机导入的 ${modelState.fileName || '模型文件'}。模型来源和许可请自行确认。${tail}`;
+    issuesIntro.textContent = `本机导入的 ${displayModelName(modelState.fileName) || '模型文件'}。模型来源和许可请自行确认。${tail}`;
   } else {
     issuesIntro.textContent = `教学样板，不是真实项目。${tail}`;
   }
@@ -5118,7 +5054,7 @@ function updateImportPage() {
   if (importSummary) {
     importSummary.textContent = sampleNow
       ? '教学样板'
-      : (modelState.kind === 'public' ? '公开样板' : (modelState.fileName || '导入模型'));
+      : (modelState.kind === 'public' ? '公开样板' : (displayModelName(modelState.fileName) || '导入模型'));
   }
   const locked = importBusy || restoringModel || locateBusy || !viewer;
   if (importChoose) importChoose.disabled = locked;
@@ -5176,7 +5112,7 @@ function startImportAiAnalysis(run) {
     return;
   }
 
-  const fileName = modelState.fileName || modelState.name || '';
+  const fileName = displayModelName(modelState.fileName || modelState.name || '');
   const modelInfo = viewer?.getModelInfo?.() || null;
   const records = viewer?.getPipeRecords?.() || [];
   const threshold = lowClearanceLimit;
@@ -5225,7 +5161,7 @@ function renderLibraryList(errorText = '') {
     item.className = 'about-item import-library-item';
 
     const title = document.createElement('h4');
-    title.textContent = meta.fileName || '导入模型';
+    title.textContent = displayModelName(meta.fileName) || '导入模型';
 
     const detail = document.createElement('p');
     detail.textContent = meta.location?.address
@@ -5282,7 +5218,7 @@ function libraryMetaText(modelId) {
   const meta = libraryModels.find((item) => item.id === modelId);
   return {
     kind: 'file',
-    name: meta?.fileName || '导入模型',
+    name: displayModelName(meta?.fileName) || '导入模型',
     prefix: '导入模型',
     source: '本机文件 · 来源和许可请自行确认',
     attribution: null,
@@ -5342,7 +5278,7 @@ async function registerModelLocation(id) {
     });
     if (!updated) throw new Error('模型库里找不到这个模型，可能已经被删了。');
     await refreshLibrary();
-    setLocateStatus(`已给「${updated.fileName || '导入模型'}」登记当前位置：${point.address}。以后在登记点 ${DEFAULT_MATCH_RADIUS} 米内点「位置自动适配」会打开它。位置匹配仅作示意，有误差，不能当施工放线依据。`);
+    setLocateStatus(`已给「${displayModelName(updated.fileName) || '导入模型'}」登记当前位置：${point.address}。以后在登记点 ${DEFAULT_MATCH_RADIUS} 米内点「位置自动适配」会打开它。位置匹配仅作示意，有误差，不能当施工放线依据。`);
   } catch (error) {
     console.warn('[locate] 登记位置没完成', error);
     setLocateStatus(`登记位置没完成：${error?.message || '未知原因'}`);
@@ -5355,7 +5291,7 @@ async function registerModelLocation(id) {
 
 async function removeLibraryModel(meta) {
   if (!meta || importBusy || restoringModel || locateBusy) return;
-  const name = meta.fileName || '导入模型';
+  const name = displayModelName(meta.fileName) || '导入模型';
   if (typeof window.confirm === 'function' && !window.confirm(`从本机模型库删掉「${name}」？删了以后要重新导入。`)) return;
   try {
     await deleteLibraryModel(meta.id);
@@ -5397,13 +5333,13 @@ async function autoAdaptLocation() {
     }
     if (!match) {
       const nearestText = nearest
-        ? `最近的是「${nearest.model.fileName || '导入模型'}」，距离${formatDistance(nearest.distance)}`
+        ? `最近的是「${displayModelName(nearest.model.fileName) || '导入模型'}」，距离${formatDistance(nearest.distance)}`
         : '';
       setLocateStatus(`当前位置：${point.address}。附近 ${DEFAULT_MATCH_RADIUS} 米内没有登记过的模型${nearestText ? `；${nearestText}` : ''}。位置匹配仅作示意，有误差。`);
       return;
     }
 
-    const modelName = match.model.fileName || '导入模型';
+    const modelName = displayModelName(match.model.fileName) || '导入模型';
     setLocateStatus(`已匹配「${modelName}」，距离${formatDistance(match.distance)}，正在打开…`);
     const record = await readLibraryModel(match.model.id);
     if (!record?.buffer) throw new Error('找到匹配的模型，但模型库里打不开它了。');
@@ -5450,7 +5386,7 @@ function resetSectionForModel() {
 function applyImportedResult(result, meta) {
   modelState = {
     kind: meta.kind,
-    name: meta.name || meta.fileName || '导入模型',
+    name: displayModelName(meta.name || meta.fileName) || '导入模型',
     prefix: meta.prefix || '导入模型',
     source: meta.source || '',
     attribution: meta.attribution || null,
@@ -5748,7 +5684,7 @@ async function restoreLastModel() {
     resetImportAi();
     applyImportedResult(result, {
       kind: 'file',
-      name: record.fileName || '导入模型',
+      name: displayModelName(record.fileName) || '导入模型',
       prefix: '导入模型',
       source: '本机文件 · 来源和许可请自行确认',
       attribution: null,

@@ -7,12 +7,12 @@
 export const MAX_IMPORT_BYTES = 60 * 1024 * 1024;
 
 export const PUBLIC_SAMPLE = {
-  name: 'Duplex Apartment',
+  name: '双拼公寓',
   prefix: '公开样板',
   modelUrl: 'models/duplex/duplex.glb',
   propertiesUrl: 'models/duplex/duplex.properties.json',
   source: 'buildingSMART 公开样板 · CC BY 4.0 · 不是真实项目',
-  attribution: 'Duplex Apartment · buildingSMART International · CC BY 4.0 · 非真实项目',
+  attribution: '双拼公寓 · buildingSMART International · CC BY 4.0 · 非真实项目',
   link: 'https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/main/IFC%202.3.0.1%20(IFC%202x3)/Duplex%20Apartment',
   note: '公开样板，不是真实项目。',
 };
