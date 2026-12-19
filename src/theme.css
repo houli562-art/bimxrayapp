@@ -53,10 +53,13 @@
   --signature-paper: #ffffff;
   --signature-ink: #1d1f22;
 
-  /* 管线数据颜色(教学样板用) */
-  --pipe-water: #94a3ab;
-  --pipe-hvac: #849790;
-  --pipe-electrical: #a39b8f;
+  /* 管线数据颜色:给水、排水、暖通、电气、消防、其他 */
+  --pipe-water: #6f9ec4;
+  --pipe-drain: #b08a5f;
+  --pipe-hvac: #6ea68e;
+  --pipe-electrical: #9c8bc0;
+  --pipe-fire: #d08a45;
+  --pipe-other: #8d93a6;
 
   /* 分隔线与描边 */
   --line-soft: rgba(0, 0, 0, 0.06);
@@ -233,9 +236,12 @@ html.font-serif {
 
   --accent-alarm: #e28a80;
 
-  --pipe-water: #7d95a2;
-  --pipe-hvac: #7d918a;
-  --pipe-electrical: #a99f90;
+  --pipe-water: #7fa9cc;
+  --pipe-drain: #c29a6c;
+  --pipe-hvac: #82b8a0;
+  --pipe-electrical: #b0a0d0;
+  --pipe-fire: #e0aa6a;
+  --pipe-other: #9aa0b2;
 
   --line-soft: rgba(255, 255, 255, 0.1);
   --grid-line: rgba(255, 255, 255, 0.05);

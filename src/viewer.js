@@ -39,6 +39,26 @@ function addEdges(mesh, material) {
   return edges;
 }
 
+const PIPE_COLOR_VARS = {
+  water: ['--pipe-water', '#6f9ec4'],
+  drain: ['--pipe-drain', '#b08a5f'],
+  hvac: ['--pipe-hvac', '#6ea68e'],
+  electrical: ['--pipe-electrical', '#9c8bc0'],
+  fire: ['--pipe-fire', '#d08a45'],
+  other: ['--pipe-other', '#8d93a6'],
+};
+
+function pipeCategoryForSystem(system) {
+  const text = String(system || '').trim();
+  if (!text) return '';
+  if (text.includes('消防')) return 'fire';
+  if (text.includes('给水') || text.includes('热水') || text.includes('中水')) return 'water';
+  if (text.includes('排水') || text.includes('污水') || text.includes('废水') || text.includes('雨水')) return 'drain';
+  if (text.includes('暖通') || text.includes('空调') || text.includes('通风') || text.includes('采暖') || text.includes('风')) return 'hvac';
+  if (text.includes('电气') || text.includes('强电') || text.includes('弱电') || text.includes('电')) return 'electrical';
+  return 'other';
+}
+
 export function initViewer(container) {
   if (!container) return null;
 
@@ -85,6 +105,7 @@ export function initViewer(container) {
   const floorMaterial = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 });
   const edgeMaterial = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.26 });
   const waterMaterial = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.12 });
+  const drainMaterial = new THREE.MeshStandardMaterial({ roughness: 0.58, metalness: 0.08 });
   const hvacMaterial = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.05 });
   const electricalMaterial = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.2 });
 
@@ -101,6 +122,7 @@ export function initViewer(container) {
   let shellTransparent = false;
   const sampleShellMaterials = [wallMaterial, floorMaterial];
   let importedShellMaterials = [];
+  let importedPipeMaterials = [];
 
   function setShellTransparent(next) {
     if (next === shellTransparent) return;
@@ -148,6 +170,7 @@ export function initViewer(container) {
     floorMaterial,
     edgeMaterial,
     waterMaterial,
+    drainMaterial,
     hvacMaterial,
     electricalMaterial,
   ]) {
@@ -549,7 +572,7 @@ export function initViewer(container) {
   }
 
   // 排水:左侧一根粗一点的立管贴墙走
-  const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 4.6, 18), waterMaterial);
+  const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 4.6, 18), drainMaterial);
   drain.rotation.x = Math.PI / 2;
   drain.position.set(-3.15, 2.5, 0);
   model.add(drain);
@@ -1683,9 +1706,14 @@ export function initViewer(container) {
   function refreshTheme() {
     wallMaterial.color.copy(cssColor('--bg-stage-top', '#eef1f3'));
     floorMaterial.color.copy(cssColor('--bg-stage-bottom', '#dce2e7'));
-    waterMaterial.color.copy(cssColor('--pipe-water', '#94a3ab'));
-    hvacMaterial.color.copy(cssColor('--pipe-hvac', '#849790'));
-    electricalMaterial.color.copy(cssColor('--pipe-electrical', '#a39b8f'));
+    waterMaterial.color.copy(cssColor('--pipe-water', '#6f9ec4'));
+    drainMaterial.color.copy(cssColor('--pipe-drain', '#b08a5f'));
+    hvacMaterial.color.copy(cssColor('--pipe-hvac', '#6ea68e'));
+    electricalMaterial.color.copy(cssColor('--pipe-electrical', '#9c8bc0'));
+    for (const material of importedPipeMaterials) {
+      const entry = PIPE_COLOR_VARS[material.userData?.pipeCategory] || PIPE_COLOR_VARS.other;
+      material.color.copy(cssColor(entry[0], entry[1]));
+    }
     for (const material of schematicMaterials) {
       material.color.copy(material.userData.base.color);
     }
@@ -1811,10 +1839,11 @@ export function initViewer(container) {
 
     const materialCache = new Map();
     const shellMaterials = [];
+    const pipeMaterials = [];
 
-    function prepareMaterial(material, role) {
+    function prepareMaterial(material, role, pipeCategory = '') {
       if (!material) return material;
-      const key = `${material.uuid}|${role}`;
+      const key = `${material.uuid}|${role}|${pipeCategory}`;
       if (materialCache.has(key)) return materialCache.get(key);
 
       const clone = material.clone();
@@ -1828,6 +1857,11 @@ export function initViewer(container) {
           baseDepthWrite: clone.depthWrite,
         };
         shellMaterials.push(clone);
+      } else if (pipeCategory) {
+        const entry = PIPE_COLOR_VARS[pipeCategory] || PIPE_COLOR_VARS.other;
+        if (clone.color?.copy) clone.color.copy(cssColor(entry[0], entry[1]));
+        clone.userData = { ...(clone.userData || {}), pipeCategory };
+        pipeMaterials.push(clone);
       }
       materialCache.set(key, clone);
       return clone;
@@ -1849,6 +1883,7 @@ export function initViewer(container) {
 
       const role = String(record?.role || root.userData?.role || '').toLowerCase();
       const isMep = role === 'mep';
+      const pipeCategory = isMep ? pipeCategoryForSystem(record?.system) : '';
       if (record) matchedProperties += 1;
       if (isMep) pickables.push(root);
       else shellCount += 1;
@@ -1867,9 +1902,9 @@ export function initViewer(container) {
 
         const materialRole = isMep ? 'mep' : 'shell';
         if (Array.isArray(child.material)) {
-          child.material = child.material.map((material) => prepareMaterial(material, materialRole));
+          child.material = child.material.map((material) => prepareMaterial(material, materialRole, pipeCategory));
         } else {
-          child.material = prepareMaterial(child.material, materialRole);
+          child.material = prepareMaterial(child.material, materialRole, pipeCategory);
         }
       });
 
@@ -1905,6 +1940,7 @@ export function initViewer(container) {
 
     shellTransparent = false;
     importedShellMaterials = shellMaterials;
+    importedPipeMaterials = pipeMaterials;
     imported = {
       group,
       pickables,
