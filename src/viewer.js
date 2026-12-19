@@ -252,6 +252,15 @@ export function initViewer(container) {
   renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
   renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
+  // 电脑上按住 Ctrl(或 Mac 的 ⌘、触控板捏合)滚轮时交给浏览器放大/缩小页面,
+  // 不拦成模型缩放;普通滚轮仍然缩放模型
+  container.addEventListener(
+    'wheel',
+    (event) => {
+      if (event.ctrlKey || event.metaKey) event.stopPropagation();
+    },
+    { capture: true, passive: true },
+  );
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 90);
