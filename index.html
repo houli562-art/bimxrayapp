@@ -1342,6 +1342,29 @@
 
           <p class="import-error" id="import-error" hidden role="alert"></p>
           <p class="import-note" id="import-cache-note" hidden></p>
+
+          <section class="about-section" id="import-ai" hidden aria-labelledby="import-ai-title">
+            <h3 class="about-section-title" id="import-ai-title">AI 分析</h3>
+            <p class="import-ai-status" id="import-ai-status" role="status"></p>
+            <p class="import-ai-result" id="import-ai-result" hidden></p>
+            <p class="import-note">只把模型属性和体检摘要发给你配置的 AI 接口，不发照片、签字和交底记录。AI 分析仅供参考，不能代替图纸、规范和现场核对；资料里没有的不会编。</p>
+          </section>
+
+          <section class="import-locate" aria-labelledby="import-locate-title">
+            <h3 class="about-section-title" id="import-locate-title">按位置找模型</h3>
+            <button class="page-action" id="import-locate" type="button" disabled>
+              <span data-icon="map-pin" aria-hidden="true"></span>
+              <span>位置自动适配</span>
+            </button>
+            <p class="import-note" id="import-locate-status" role="status" hidden></p>
+            <p class="import-note">位置匹配仅作示意，有误差，不能当施工放线依据。需要先允许浏览器定位，并在设置 → AI 助手 → MCP 配置 填好高德 MCP 地址。</p>
+          </section>
+
+          <section class="about-section" aria-labelledby="import-library-title">
+            <h3 class="about-section-title" id="import-library-title">本机模型库</h3>
+            <p class="health-note" id="import-library-note">模型存在这台手机的浏览器里，清浏览器数据会丢。</p>
+            <ul class="about-list" id="import-library-list"></ul>
+          </section>
         </div>
       </section>
     </div>

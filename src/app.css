@@ -4798,6 +4798,64 @@ body.is-roaming {
   display: none;
 }
 
+.import-ai-status {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.import-ai-result {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--glass-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.import-ai-result[hidden] {
+  display: none;
+}
+
+.import-locate {
+  margin-top: 24px;
+}
+
+.import-locate .page-action {
+  margin-top: 10px;
+}
+
+.import-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-top: 4px;
+}
+
+.import-library-actions .page-text {
+  justify-self: auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0;
+  font-size: 12px;
+}
+
+.import-library-actions .page-text:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.import-library-current {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 /* 导出 PDF 时用的白色排版页,放在屏幕外,不参与正常界面 */
 .about-print-sheet {
   position: absolute;

@@ -18,8 +18,10 @@ export const PUBLIC_SAMPLE = {
 };
 
 const DB_NAME = 'bimxray-models';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'last';
+const LIBRARY_STORE = 'library';
+const LIBRARY_DATA_STORE = 'libraryData';
 const LAST_KEY = 'last';
 
 export function fileExtension(name) {
@@ -179,7 +181,7 @@ export function importedElementType(element = {}) {
   return '其他';
 }
 
-/* ---------- 上次导入的模型(只存一份,存在浏览器本地) ---------- */
+/* ---------- 本机模型库(存在浏览器 IndexedDB) ---------- */
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -193,22 +195,153 @@ function openDatabase() {
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'id' });
       }
+      if (!db.objectStoreNames.contains(LIBRARY_STORE)) {
+        db.createObjectStore(LIBRARY_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(LIBRARY_DATA_STORE)) {
+        db.createObjectStore(LIBRARY_DATA_STORE, { keyPath: 'id' });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('打不开本地缓存。'));
   });
 }
 
+function requestResult(request, message) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error(message));
+  });
+}
+
+function transactionDone(tx, message) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error(message));
+    tx.onabort = () => reject(tx.error || new Error(message));
+  });
+}
+
+/** 同一个文件名和大小视为同一个模型,重复导入时更新文件内容,保留已登记的位置。 */
+export function libraryModelId(fileName, size) {
+  return `${String(fileName || '导入模型')}|${Number(size) || 0}`;
+}
+
+export async function saveImportedModel({ buffer, properties = null, fileName = '', savedAt = Date.now() } = {}) {
+  const id = libraryModelId(fileName, buffer?.byteLength || 0);
+  const db = await openDatabase();
+  try {
+    let savedMeta = null;
+    const tx = db.transaction([STORE_NAME, LIBRARY_STORE, LIBRARY_DATA_STORE], 'readwrite');
+    const library = tx.objectStore(LIBRARY_STORE);
+    const existingRequest = library.get(id);
+    existingRequest.onsuccess = () => {
+      const existing = existingRequest.result || null;
+      savedMeta = {
+        id,
+        fileName: fileName || '导入模型',
+        size: buffer?.byteLength || 0,
+        savedAt,
+        location: existing?.location || null,
+      };
+      library.put(savedMeta);
+      tx.objectStore(LIBRARY_DATA_STORE).put({ id, buffer, properties: properties || null });
+      tx.objectStore(STORE_NAME).put({ id: LAST_KEY, modelId: id });
+    };
+    await transactionDone(tx, '模型没存进本机模型库。');
+    return savedMeta;
+  } catch (error) {
+    if (error?.name === 'QuotaExceededError') {
+      throw new Error('手机存储空间不够，模型没存进本机模型库。先删掉不用的模型再试。');
+    }
+    throw error;
+  } finally {
+    db.close();
+  }
+}
+
+export async function listLibraryModels() {
+  const db = await openDatabase();
+  try {
+    const tx = db.transaction(LIBRARY_STORE, 'readonly');
+    const all = await requestResult(tx.objectStore(LIBRARY_STORE).getAll(), '读不到本机模型库。');
+    return (Array.isArray(all) ? all : []).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  } finally {
+    db.close();
+  }
+}
+
+export async function readLibraryModel(id) {
+  const db = await openDatabase();
+  try {
+    const tx = db.transaction([LIBRARY_STORE, LIBRARY_DATA_STORE], 'readonly');
+    const metaRequest = tx.objectStore(LIBRARY_STORE).get(id);
+    const dataRequest = tx.objectStore(LIBRARY_DATA_STORE).get(id);
+    const [meta, data] = await Promise.all([
+      requestResult(metaRequest, '读不到这个模型。'),
+      requestResult(dataRequest, '读不到这个模型。'),
+    ]);
+    if (!meta || !data?.buffer) return null;
+    return { ...meta, ...data, modelId: id };
+  } finally {
+    db.close();
+  }
+}
+
+export async function updateLibraryLocation(id, location) {
+  const db = await openDatabase();
+  try {
+    let updated = null;
+    const tx = db.transaction(LIBRARY_STORE, 'readwrite');
+    const store = tx.objectStore(LIBRARY_STORE);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const meta = request.result;
+      if (!meta) return;
+      updated = { ...meta, location: location || null };
+      store.put(updated);
+    };
+    await transactionDone(tx, '位置没保存上。');
+    return updated;
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteLibraryModel(id) {
+  const db = await openDatabase();
+  try {
+    const tx = db.transaction([STORE_NAME, LIBRARY_STORE, LIBRARY_DATA_STORE], 'readwrite');
+    tx.objectStore(LIBRARY_STORE).delete(id);
+    tx.objectStore(LIBRARY_DATA_STORE).delete(id);
+    const last = tx.objectStore(STORE_NAME);
+    const request = last.get(LAST_KEY);
+    request.onsuccess = () => {
+      if (request.result?.modelId === id) last.delete(LAST_KEY);
+    };
+    await transactionDone(tx, '删不掉这个模型。');
+  } finally {
+    db.close();
+  }
+}
+
+export async function setLastModelId(id) {
+  const db = await openDatabase();
+  try {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put({ id: LAST_KEY, modelId: id });
+    await transactionDone(tx, '没记下当前模型。');
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveLastModel(record) {
   const db = await openDatabase();
   try {
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({ ...record, id: LAST_KEY });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error || new Error('模型没存进本地缓存。'));
-      tx.onabort = () => reject(tx.error || new Error('模型没存进本地缓存。'));
-    });
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put({ ...record, id: LAST_KEY });
+    await transactionDone(tx, '模型没存进本地缓存。');
   } finally {
     db.close();
   }
@@ -217,12 +350,25 @@ export async function saveLastModel(record) {
 export async function readLastModel() {
   const db = await openDatabase();
   try {
-    return await new Promise((resolve, reject) => {
+    let pointer;
+    {
       const tx = db.transaction(STORE_NAME, 'readonly');
-      const request = tx.objectStore(STORE_NAME).get(LAST_KEY);
-      request.onsuccess = () => resolve(request.result || null);
-      request.onerror = () => reject(request.error || new Error('读不到上次的模型。'));
-    });
+      pointer = await requestResult(tx.objectStore(STORE_NAME).get(LAST_KEY), '读不到上次的模型。');
+    }
+    if (!pointer) return null;
+    if (!pointer.modelId) {
+      // 旧版本直接把整份模型存在 last 里,继续能读
+      return pointer.buffer ? pointer : null;
+    }
+    const tx = db.transaction([LIBRARY_STORE, LIBRARY_DATA_STORE], 'readonly');
+    const metaRequest = tx.objectStore(LIBRARY_STORE).get(pointer.modelId);
+    const dataRequest = tx.objectStore(LIBRARY_DATA_STORE).get(pointer.modelId);
+    const [meta, data] = await Promise.all([
+      requestResult(metaRequest, '读不到上次的模型。'),
+      requestResult(dataRequest, '读不到上次的模型。'),
+    ]);
+    if (!data?.buffer) return null;
+    return { ...data, fileName: meta?.fileName || data.fileName || '', modelId: pointer.modelId };
   } finally {
     db.close();
   }
@@ -231,13 +377,9 @@ export async function readLastModel() {
 export async function clearLastModel() {
   const db = await openDatabase();
   try {
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(LAST_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error || new Error('清不掉本地缓存。'));
-      tx.onabort = () => reject(tx.error || new Error('清不掉本地缓存。'));
-    });
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).delete(LAST_KEY);
+    await transactionDone(tx, '清不掉本地缓存。');
   } finally {
     db.close();
   }

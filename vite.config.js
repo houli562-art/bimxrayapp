@@ -13,6 +13,7 @@ import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs';
 import ChevronRight from 'lucide/dist/esm/icons/chevron-right.mjs';
 import ChevronUp from 'lucide/dist/esm/icons/chevron-up.mjs';
 import Paperclip from 'lucide/dist/esm/icons/paperclip.mjs';
+import MapPin from 'lucide/dist/esm/icons/map-pin.mjs';
 import Palette from 'lucide/dist/esm/icons/palette.mjs';
 import ClipboardList from 'lucide/dist/esm/icons/clipboard-list.mjs';
 import Smartphone from 'lucide/dist/esm/icons/smartphone.mjs';
@@ -82,6 +83,7 @@ const ICONS = {
   'message-circle': MessageCircle,
   paperclip: Paperclip,
   'chevron-up': ChevronUp,
+  'map-pin': MapPin,
 };
 
 const SVG_ATTRS =

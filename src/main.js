@@ -12,13 +12,25 @@ import {
   MAX_IMPORT_BYTES,
   PUBLIC_SAMPLE,
   clearLastModel,
+  deleteLibraryModel,
   fetchArrayBufferWithProgress,
+  listLibraryModels,
   parsePropertySidecar,
   pickModelFiles,
   readFileArrayBuffer,
   readLastModel,
-  saveLastModel,
+  readLibraryModel,
+  saveImportedModel,
+  setLastModelId,
+  updateLibraryLocation,
 } from './model-import.js';
+import {
+  DEFAULT_MATCH_RADIUS,
+  formatDistance,
+  locateWithAmapMcp,
+  matchModelByLocation,
+} from './location.js';
+import { analyzeImportedModel } from './model-ai.js';
 import {
   PIPE_STATUS,
   clearRecords,
@@ -513,6 +525,13 @@ const importProgressText = document.querySelector('#import-progress-text');
 const importCancel = document.querySelector('#import-cancel');
 const importError = document.querySelector('#import-error');
 const importCacheNote = document.querySelector('#import-cache-note');
+const importAi = document.querySelector('#import-ai');
+const importAiStatus = document.querySelector('#import-ai-status');
+const importAiResult = document.querySelector('#import-ai-result');
+const importLocate = document.querySelector('#import-locate');
+const importLocateStatus = document.querySelector('#import-locate-status');
+const importLibraryNote = document.querySelector('#import-library-note');
+const importLibraryList = document.querySelector('#import-library-list');
 
 const THEME_KEY = 'bimxray-theme';
 const FONT_KEY = 'bimxray-font';
@@ -572,6 +591,7 @@ let modelState = {
   source: '自制教学样板,不是真实项目',
   attribution: null,
   fileName: null,
+  libraryId: null,
   mepCount: 0,
   elementCount: 0,
 };
@@ -581,6 +601,10 @@ let restoringModel = false;
 let importRun = 0;
 let importAbort = null;
 let importCloseTimer = 0;
+let importAiRun = 0;
+let locateBusy = false;
+let libraryModels = [];
+let libraryLoading = false;
 // 导入成功后的说明(没有属性表、没识别到机电)关掉页面再进来还要看得到
 let importNotice = '';
 
@@ -5058,11 +5082,321 @@ function updateImportPage() {
       ? '教学样板'
       : (modelState.kind === 'public' ? '公开样板' : (modelState.fileName || '导入模型'));
   }
-  const locked = importBusy || restoringModel || !viewer;
+  const locked = importBusy || restoringModel || locateBusy || !viewer;
   if (importChoose) importChoose.disabled = locked;
   // 已经是公开样板时不再重复下载 17 MB
   if (importSampleButton) importSampleButton.disabled = locked || modelState.kind === 'public';
   if (importRestoreSample) importRestoreSample.disabled = locked;
+  if (importLocate) importLocate.disabled = locked || locateBusy || libraryLoading || !libraryModels.length;
+}
+
+/* ---------- 导入后的 AI 分析、本机模型库、按位置找模型 ---------- */
+
+function setImportAiStatus(text) {
+  if (importAiStatus) importAiStatus.textContent = text || '';
+}
+
+function setImportAiResult(text) {
+  if (!importAiResult) return;
+  importAiResult.hidden = !text;
+  importAiResult.textContent = text || '';
+}
+
+function resetImportAi() {
+  importAiRun += 1;
+  if (importAi) importAi.hidden = true;
+  setImportAiStatus('');
+  setImportAiResult('');
+}
+
+function setLocateStatus(text) {
+  if (!importLocateStatus) return;
+  importLocateStatus.hidden = !text;
+  importLocateStatus.textContent = text || '';
+}
+
+function friendlyAiError(error) {
+  const message = String(error?.message || '').trim();
+  if (!message) return '未知原因，稍后再试。';
+  if (error?.name === 'AbortError' || /abort/i.test(message)) return '等了 60 秒 AI 接口还没回话，稍后再导入试一次。';
+  return message;
+}
+
+function startImportAiAnalysis(run) {
+  importAiRun += 1;
+  const aiRun = importAiRun;
+  if (importAi) importAi.hidden = false;
+  setImportAiResult('');
+
+  const config = readAiConfig();
+  if (!isAiConfigured(config)) {
+    setImportAiStatus('还没启用 AI 接口，这次没有分析。到「设置 → AI 助手 → API 配置」填好后再导入。');
+    return;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setImportAiStatus('现在没有网络，AI 分析没开始。联网后重新导入这个模型。');
+    return;
+  }
+
+  const fileName = modelState.fileName || modelState.name || '';
+  const modelInfo = viewer?.getModelInfo?.() || null;
+  const records = viewer?.getPipeRecords?.() || [];
+  const threshold = lowClearanceLimit;
+
+  setImportAiStatus('AI 分析中…');
+  analyzeImportedModel({ config, fileName, modelInfo, records, threshold })
+    .then((content) => {
+      if (aiRun !== importAiRun || run !== importRun) return;
+      const text = String(content || '').trim();
+      if (!text) {
+        setImportAiStatus('AI 接口没有返回内容，稍后再导入试一次。');
+        return;
+      }
+      setImportAiStatus('分析完成。');
+      setImportAiResult(text);
+    })
+    .catch((error) => {
+      if (aiRun !== importAiRun || run !== importRun) return;
+      console.warn('[import] AI 分析失败', error);
+      setImportAiStatus(`AI 分析没完成：${friendlyAiError(error)}`);
+    });
+}
+
+function renderLibraryList(errorText = '') {
+  if (!importLibraryList) return;
+  importLibraryList.replaceChildren();
+  const addEmpty = (text) => {
+    const item = document.createElement('li');
+    item.className = 'about-item';
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    item.append(paragraph);
+    importLibraryList.append(item);
+  };
+  if (errorText) {
+    addEmpty(`模型库读不出来：${errorText}`);
+    return;
+  }
+  if (!libraryModels.length) {
+    addEmpty('还没有保存的模型。点上面「选择本机文件」导入一次，模型会存到这里。');
+    return;
+  }
+
+  for (const meta of libraryModels) {
+    const item = document.createElement('li');
+    item.className = 'about-item import-library-item';
+
+    const title = document.createElement('h4');
+    title.textContent = meta.fileName || '导入模型';
+
+    const detail = document.createElement('p');
+    detail.textContent = meta.location?.address
+      ? `登记位置：${meta.location.address}`
+      : '登记位置：还没登记';
+
+    const actions = document.createElement('div');
+    actions.className = 'import-library-actions';
+    const locked = importBusy || restoringModel || locateBusy;
+
+    if (meta.id === modelState.libraryId) {
+      const current = document.createElement('span');
+      current.className = 'import-library-current';
+      current.textContent = '当前已打开';
+      actions.append(current);
+    }
+
+    const makeButton = (label, handler) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'page-text';
+      button.textContent = label;
+      button.disabled = locked;
+      button.addEventListener('click', handler);
+      actions.append(button);
+    };
+
+    makeButton('打开', () => openLibraryModel(meta.id));
+    makeButton(meta.location ? '重新登记位置' : '登记当前位置', () => registerModelLocation(meta.id));
+    makeButton('删除', () => removeLibraryModel(meta));
+
+    item.append(title, detail, actions);
+    importLibraryList.append(item);
+  }
+}
+
+async function refreshLibrary() {
+  libraryLoading = true;
+  updateImportPage();
+  try {
+    libraryModels = await listLibraryModels();
+    renderLibraryList();
+  } catch (error) {
+    console.warn('[library] 读不到模型库', error);
+    libraryModels = [];
+    renderLibraryList(error?.message || '未知原因');
+  } finally {
+    libraryLoading = false;
+    updateImportPage();
+  }
+}
+
+function libraryMetaText(modelId) {
+  const meta = libraryModels.find((item) => item.id === modelId);
+  return {
+    kind: 'file',
+    name: meta?.fileName || '导入模型',
+    prefix: '导入模型',
+    source: '本机文件 · 来源和许可请自行确认',
+    attribution: null,
+    fileName: meta?.fileName || null,
+    libraryId: modelId,
+  };
+}
+
+async function openLibraryModel(id) {
+  if (!viewer || importBusy || restoringModel || locateBusy) return;
+  restoringModel = true;
+  setImportError('');
+  updateImportPage();
+  renderLibraryList();
+  try {
+    const record = await readLibraryModel(id);
+    if (!record?.buffer) throw new Error('模型库里找不到这个模型了，可能已经被删掉。');
+    const result = await viewer.loadImportedModel({
+      buffer: record.buffer,
+      properties: record.properties || null,
+      fileName: record.fileName || '',
+    });
+    resetImportAi();
+    applyImportedResult(result, libraryMetaText(id));
+    setImportNotice('');
+    setImportCacheNote('已存到本机模型库，下次打开不用重新选文件。');
+    await setLastModelId(id).catch(() => {});
+  } catch (error) {
+    console.warn('[library] 打不开模型', error);
+    setImportError(`打开没有完成：${error?.message || '未知原因'}`);
+  } finally {
+    restoringModel = false;
+    renderLibraryList();
+    updateImportPage();
+    if (statusLine) statusLine.textContent = activeStatusText();
+  }
+}
+
+async function registerModelLocation(id) {
+  if (locateBusy) return;
+  const meta = libraryModels.find((item) => item.id === id);
+  if (!meta) return;
+  locateBusy = true;
+  setImportError('');
+  setLocateStatus('正在获取当前位置…');
+  renderLibraryList();
+  updateImportPage();
+  try {
+    const config = readAiConfig();
+    const point = await locateWithAmapMcp(config.mcp);
+    const updated = await updateLibraryLocation(id, {
+      lng: point.lng,
+      lat: point.lat,
+      address: point.address,
+      radiusMeters: DEFAULT_MATCH_RADIUS,
+      registeredAt: Date.now(),
+    });
+    if (!updated) throw new Error('模型库里找不到这个模型，可能已经被删了。');
+    await refreshLibrary();
+    setLocateStatus(`已给「${updated.fileName || '导入模型'}」登记当前位置：${point.address}。以后在登记点 ${DEFAULT_MATCH_RADIUS} 米内点「位置自动适配」会打开它。位置匹配仅作示意，有误差，不能当施工放线依据。`);
+  } catch (error) {
+    console.warn('[locate] 登记位置没完成', error);
+    setLocateStatus(`登记位置没完成：${error?.message || '未知原因'}`);
+  } finally {
+    locateBusy = false;
+    renderLibraryList();
+    updateImportPage();
+  }
+}
+
+async function removeLibraryModel(meta) {
+  if (!meta || importBusy || restoringModel || locateBusy) return;
+  const name = meta.fileName || '导入模型';
+  if (typeof window.confirm === 'function' && !window.confirm(`从本机模型库删掉「${name}」？删了以后要重新导入。`)) return;
+  try {
+    await deleteLibraryModel(meta.id);
+    if (modelState.libraryId === meta.id) {
+      modelState.libraryId = null;
+      setImportCacheNote('当前模型已从本机模型库删掉，下次打开要重新导入。');
+    }
+    await refreshLibrary();
+    setLocateStatus('');
+  } catch (error) {
+    console.warn('[library] 删不掉模型', error);
+    setImportError(`删除没有完成：${error?.message || '未知原因'}`);
+  }
+  renderLibraryList();
+  updateImportPage();
+}
+
+async function autoAdaptLocation() {
+  if (!viewer || locateBusy || importBusy || restoringModel) return;
+  locateBusy = true;
+  setImportError('');
+  setLocateStatus('正在获取当前位置…');
+  renderLibraryList();
+  updateImportPage();
+  try {
+    const config = readAiConfig();
+    const point = await locateWithAmapMcp(config.mcp);
+    setLocateStatus(`当前位置：${point.address}。正在本机模型库里找登记在这里的模型…`);
+    try {
+      libraryModels = await listLibraryModels();
+    } catch (error) {
+      // 读不到就用进来时那份列表
+    }
+    renderLibraryList();
+    const { match, nearest, withLocationCount } = matchModelByLocation(libraryModels, point, DEFAULT_MATCH_RADIUS);
+    if (!withLocationCount) {
+      setLocateStatus(`当前位置：${point.address}。模型库里还没有登记位置的模型，先导入模型再点「登记当前位置」。`);
+      return;
+    }
+    if (!match) {
+      const nearestText = nearest
+        ? `最近的是「${nearest.model.fileName || '导入模型'}」，距离${formatDistance(nearest.distance)}`
+        : '';
+      setLocateStatus(`当前位置：${point.address}。附近 ${DEFAULT_MATCH_RADIUS} 米内没有登记过的模型${nearestText ? `；${nearestText}` : ''}。位置匹配仅作示意，有误差。`);
+      return;
+    }
+
+    const modelName = match.model.fileName || '导入模型';
+    setLocateStatus(`已匹配「${modelName}」，距离${formatDistance(match.distance)}，正在打开…`);
+    const record = await readLibraryModel(match.model.id);
+    if (!record?.buffer) throw new Error('找到匹配的模型，但模型库里打不开它了。');
+
+    restoringModel = true;
+    updateImportPage();
+    try {
+      const result = await viewer.loadImportedModel({
+        buffer: record.buffer,
+        properties: record.properties || null,
+        fileName: record.fileName || '',
+      });
+      resetImportAi();
+      applyImportedResult(result, libraryMetaText(match.model.id));
+      setImportNotice('');
+      setImportCacheNote('已存到本机模型库，下次打开不用重新选文件。');
+      await setLastModelId(match.model.id).catch(() => {});
+    } finally {
+      restoringModel = false;
+    }
+    const registered = match.model.location?.address;
+    setLocateStatus(`位置自动适配：已打开「${modelName}」，离登记位置${formatDistance(match.distance)}（${point.address}${registered ? `；登记的是：${registered}` : ''}）。位置匹配仅作示意，有误差，不能当施工放线依据。`);
+  } catch (error) {
+    console.warn('[locate] 位置自动适配没完成', error);
+    setLocateStatus(`位置自动适配没完成：${error?.message || '未知原因'}`);
+  } finally {
+    locateBusy = false;
+    renderLibraryList();
+    updateImportPage();
+    if (statusLine) statusLine.textContent = activeStatusText();
+  }
 }
 
 function resetSectionForModel() {
@@ -5083,6 +5417,7 @@ function applyImportedResult(result, meta) {
     source: meta.source || '',
     attribution: meta.attribution || null,
     fileName: meta.fileName || result.fileName || null,
+    libraryId: meta.libraryId || null,
     mepCount: result.mepCount,
     elementCount: result.elementCount,
   };
@@ -5170,13 +5505,16 @@ async function finishImport(run, { buffer, properties, fileName, meta, cache }) 
   }
 
   if (cache) {
-    setImportProgress(true, 96, '正在存到这台手机…');
+    setImportProgress(true, 96, '正在存到本机模型库…');
     try {
-      await saveLastModel({ buffer, properties, fileName, savedAt: Date.now() });
-      setImportCacheNote('已存到这台手机，下次打开不用重新选文件。');
+      const savedMeta = await saveImportedModel({ buffer, properties, fileName, savedAt: Date.now() });
+      modelState.libraryId = savedMeta.id;
+      setImportCacheNote('已存到本机模型库，下次打开不用重新选文件。');
+      await refreshLibrary();
     } catch (error) {
       console.warn('[import] 缓存失败', error);
-      setImportCacheNote('模型太大，没能存到手机；下次打开要重新选文件。');
+      modelState.libraryId = null;
+      setImportCacheNote(error?.message || '模型太大，没能存到手机；下次打开要重新选文件。');
     }
   } else {
     // 公开样板不存本机;顺手清掉上一份本机文件,保证“最多一份”
@@ -5184,10 +5522,18 @@ async function finishImport(run, { buffer, properties, fileName, meta, cache }) 
   }
 
   if (run !== importRun) return;
-  setImportProgress(true, 100, '完成');
+  setImportProgress(false);
   setImportBusy(false);
-
   window.clearTimeout(importCloseTimer);
+
+  if (meta.kind === 'file') {
+    renderLibraryList();
+    updateImportPage();
+    startImportAiAnalysis(run);
+    return;
+  }
+
+  resetImportAi();
   // 有“没有属性表 / 没识别到机电”的说明时留在页面上,让用户看完
   if (!importNotice) {
     importCloseTimer = window.setTimeout(() => {
@@ -5229,6 +5575,7 @@ async function importFromFiles(fileList) {
   const run = importRun;
   importAbort = new AbortController();
   importNotice = '';
+  resetImportAi();
   setImportError('');
   setImportCacheNote('');
   setImportBusy(true);
@@ -5277,6 +5624,7 @@ async function openPublicSample() {
   const run = importRun;
   importAbort = new AbortController();
   importNotice = '';
+  resetImportAi();
   setImportError('');
   setImportCacheNote('');
   setImportBusy(true);
@@ -5356,6 +5704,7 @@ async function restoreLastModel() {
       fileName: record.fileName || '',
     });
     if (modelState.kind !== 'sample') return;
+    resetImportAi();
     applyImportedResult(result, {
       kind: 'file',
       name: record.fileName || '导入模型',
@@ -5363,6 +5712,7 @@ async function restoreLastModel() {
       source: '本机文件 · 来源和许可请自行确认',
       attribution: null,
       fileName: record.fileName || null,
+      libraryId: record.modelId || null,
     });
     if (statusLine) statusLine.textContent = activeStatusText();
   } catch (error) {
@@ -5477,6 +5827,7 @@ function openImportPage() {
   if (!importBusy) setImportProgress(false);
   updateImportPage();
   openPageLayer(importLayer, importPage, importBack);
+  refreshLibrary();
 }
 
 function closeImportPage() {
@@ -5493,6 +5844,7 @@ importChoose?.addEventListener('click', () => importInput?.click());
 importSampleButton?.addEventListener('click', openPublicSample);
 importRestoreSample?.addEventListener('click', restoreTeachingSample);
 importCancel?.addEventListener('click', cancelImport);
+importLocate?.addEventListener('click', autoAdaptLocation);
 importInput?.addEventListener('change', () => {
   const files = importInput.files;
   importInput.value = '';

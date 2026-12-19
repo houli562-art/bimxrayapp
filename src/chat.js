@@ -91,7 +91,7 @@ async function requestJson(url, { key, timeout }) {
     });
   } catch (error) {
     if (error?.name === 'AbortError') {
-      throw new Error('接口 45 秒没回话，可能太慢或没网。');
+      throw new Error(`接口 ${Math.round(timeout / 1000)} 秒没回话，可能太慢或没网。`);
     }
     throw new Error('接口没连上：可能是没网、地址填错，或这个接口不允许网页直接调用（跨域）。');
   } finally {
@@ -140,7 +140,7 @@ export async function chatCompletion({ config, messages, timeout = 45000 }) {
     });
   } catch (error) {
     if (error?.name === 'AbortError') {
-      throw new Error('接口 45 秒没回话，可能太慢或没网。');
+      throw new Error(`接口 ${Math.round(timeout / 1000)} 秒没回话，可能太慢或没网。`);
     }
     throw new Error('接口没连上：可能是没网、地址填错，或这个接口不允许网页直接调用（跨域）。');
   } finally {
