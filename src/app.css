@@ -5008,6 +5008,10 @@ body.is-roaming {
   border-radius: var(--radius-tab);
 }
 
+.roam-view[hidden] {
+  display: none;
+}
+
 .roam-view-option {
   position: relative;
   min-height: 44px;

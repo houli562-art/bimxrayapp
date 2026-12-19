@@ -59,6 +59,176 @@ function pipeCategoryForSystem(system) {
   return 'other';
 }
 
+/* ---------- 导入模型:示例分区和漫游范围(公开样板 Duplex 用) ---------- */
+
+const ROAM_PLAYER_RADIUS = 0.2;
+const FLOOR_LABELS = ['一层', '二层', '三层', '四层', '五层', '六层', '七层', '八层'];
+
+function isDuplexModel(fileName, properties) {
+  const hints = [
+    fileName,
+    properties?.model?.file,
+    properties?.source?.name,
+    properties?.source?.link,
+    properties?.source?.attribution,
+  ].filter((value) => typeof value === 'string').join(' ').toLowerCase();
+  return hints.includes('duplex');
+}
+
+// 公开样板的示例分区:按构件中心离本层楼面的高度粗分,不是项目规范。
+// 吊顶附近的归 A(吊顶区),其余管件、末端、设备归 B(一般区域)。
+function importedZoneIdForHeight(centerY, floors) {
+  if (!Number.isFinite(centerY) || !Array.isArray(floors) || !floors.length) return 'general';
+  const floor = pickFloorBelow(floors, centerY);
+  if (floor === null) return 'general';
+  return centerY - floor >= 2.2 ? 'ceiling' : 'general';
+}
+
+function rectOverlapsBox(rect, box) {
+  return rect.maxX >= box.min.x && rect.minX <= box.max.x
+    && rect.maxZ >= box.min.z && rect.minZ <= box.max.z;
+}
+
+// 门洞在墙上:按墙的走向把门洞那段从碰撞矩形里切开,人能走过去
+function carveDoorFromRects(rects, doorBox) {
+  const result = [];
+  for (const rect of rects) {
+    if (!rectOverlapsBox(rect, doorBox)) {
+      result.push(rect);
+      continue;
+    }
+    const spanX = rect.maxX - rect.minX;
+    const spanZ = rect.maxZ - rect.minZ;
+    if (spanX <= spanZ) {
+      const cutMin = Math.max(rect.minZ, doorBox.min.z);
+      const cutMax = Math.min(rect.maxZ, doorBox.max.z);
+      if (cutMax > cutMin) {
+        if (cutMin > rect.minZ) result.push({ ...rect, maxZ: cutMin });
+        if (cutMax < rect.maxZ) result.push({ ...rect, minZ: cutMax });
+      } else {
+        result.push(rect);
+      }
+    } else {
+      const cutMin = Math.max(rect.minX, doorBox.min.x);
+      const cutMax = Math.min(rect.maxX, doorBox.max.x);
+      if (cutMax > cutMin) {
+        if (cutMin > rect.minX) result.push({ ...rect, maxX: cutMin });
+        if (cutMax < rect.maxX) result.push({ ...rect, minX: cutMax });
+      } else {
+        result.push(rect);
+      }
+    }
+  }
+  return result;
+}
+
+function findImportedRoamStart(bounds, obstacles, sideX = 0) {
+  const cx = (bounds.minX + bounds.maxX) / 2;
+  const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const pad = ROAM_PLAYER_RADIUS + 0.04;
+  const stepX = Math.max(0.25, (bounds.maxX - bounds.minX) / 40);
+  const stepZ = Math.max(0.25, (bounds.maxZ - bounds.minZ) / 40);
+  let best = null;
+  let bestScore = -Infinity;
+
+  for (let x = bounds.minX + pad; x <= bounds.maxX - pad; x += stepX) {
+    if (sideX && (x < cx ? -1 : 1) !== sideX) continue;
+    for (let z = bounds.minZ + pad; z <= bounds.maxZ - pad; z += stepZ) {
+      let clearance = Infinity;
+      for (const rect of obstacles) {
+        const dx = Math.max(rect.minX - x, 0, x - rect.maxX);
+        const dz = Math.max(rect.minZ - z, 0, z - rect.maxZ);
+        const distance = Math.hypot(dx, dz);
+        if (distance < clearance) clearance = distance;
+        if (clearance < pad) break;
+      }
+      if (clearance < pad) continue;
+      // 尽量站在开阔的房间中间,不要贴着墙或缩在过道角上
+      const score = Math.min(clearance, 2.5) - 0.04 * Math.hypot(x - cx, z - cz);
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, z };
+      }
+    }
+  }
+  if (!best) return null;
+  const dx = cx - best.x;
+  const dz = cz - best.z;
+  const yaw = Math.hypot(dx, dz) > 0.2 ? Math.atan2(-dx, -dz) : 0;
+  return { x: best.x, z: best.z, yaw };
+}
+
+// 从属性表和已有外壳构件推每一层能走的范围:楼板决定边界,墙体当障碍,门洞切开放行。
+function buildImportedRoamLayout(shellEntries, floors) {
+  if (!Array.isArray(shellEntries) || !Array.isArray(floors) || !floors.length) return null;
+  const walls = shellEntries.filter((entry) => /WALL/i.test(entry.ifcType));
+  const slabs = shellEntries.filter((entry) => (
+    /SLAB/i.test(entry.ifcType) && !/ROOF/i.test(`${entry.ifcType} ${entry.name || ''}`)
+  ));
+  const doors = shellEntries.filter((entry) => /DOOR/i.test(entry.ifcType));
+  const stairs = shellEntries.filter((entry) => /STAIR/i.test(entry.ifcType));
+  if (!walls.length || !slabs.length) return null;
+
+  const result = [];
+  let sideX = 0;
+  for (const y of floors) {
+    const slabsAt = slabs.filter((slab) => (
+      Math.abs(slab.box.max.y - y) <= 0.2 && slab.box.max.y - slab.box.min.y <= 0.5
+    ));
+    if (!slabsAt.length) continue;
+    const wallsAt = walls.filter((wall) => (
+      wall.box.min.y <= y + 0.35 && wall.box.max.y >= y + 1.0
+    ));
+    if (!wallsAt.length) continue;
+
+    const union = new THREE.Box3();
+    for (const slab of slabsAt) union.union(slab.box);
+    const bounds = {
+      minX: union.min.x + 0.12,
+      maxX: union.max.x - 0.12,
+      minZ: union.min.z + 0.12,
+      maxZ: union.max.z - 0.12,
+    };
+    if (bounds.maxX - bounds.minX < 1 || bounds.maxZ - bounds.minZ < 1) continue;
+
+    const doorsAt = doors.filter((door) => Math.abs(door.box.min.y - y) <= 0.35);
+    const obstacles = [];
+    for (const wall of wallsAt) {
+      let rects = [{ minX: wall.box.min.x, maxX: wall.box.max.x, minZ: wall.box.min.z, maxZ: wall.box.max.z }];
+      for (const door of doorsAt) rects = carveDoorFromRects(rects, door.box);
+      obstacles.push(...rects);
+    }
+    for (const stair of stairs) {
+      const touches = (stair.box.min.y <= y + 0.3 && stair.box.max.y >= y + 0.8)
+        || Math.abs(stair.box.max.y - y) <= 0.25
+        || Math.abs(stair.box.min.y - y) <= 0.25;
+      if (touches) {
+        obstacles.push({
+          minX: stair.box.min.x,
+          maxX: stair.box.max.x,
+          minZ: stair.box.min.z,
+          maxZ: stair.box.max.z,
+        });
+      }
+    }
+
+    // 联排/双拼样板有两户,换层时尽量留在同一户里,不要一下跳到隔壁
+    let start = findImportedRoamStart(bounds, obstacles, sideX);
+    if (!start && sideX) start = findImportedRoamStart(bounds, obstacles, 0);
+    if (!start) continue;
+    if (!sideX) {
+      const centerX = (bounds.minX + bounds.maxX) / 2;
+      sideX = start.x < centerX ? -1 : 1;
+    }
+    const nextFloor = floors.find((value) => value > y + 0.5);
+    const height = nextFloor ? Math.min(3.2, Math.max(2.4, nextFloor - y - 0.25)) : 2.8;
+    const label = FLOOR_LABELS[result.length] || `第 ${result.length + 1} 层`;
+    result.push({ y, label, bounds, obstacles, start, height });
+  }
+  if (!result.length) return null;
+  return { floors: result, floorIndex: 0 };
+}
+
 export function initViewer(container) {
   if (!container) return null;
 
@@ -209,6 +379,59 @@ export function initViewer(container) {
     start: { x: 1, z: 0.9, yaw: 0.7, pitch: 0.06 },
   };
 
+  function activeRoamFloor() {
+    if (!imported || !importedRoam || !importedRoam.floors.length) return null;
+    return importedRoam.floors[importedRoam.floorIndex] || importedRoam.floors[0];
+  }
+
+  function roamBaseY() {
+    return activeRoamFloor()?.y || 0;
+  }
+
+  function roamEyeY() {
+    return roamBaseY() + ROAM.eyeHeight;
+  }
+
+  function roamCeilingHeight() {
+    return activeRoamFloor()?.height || ROOM.height;
+  }
+
+  function importedBlockedAt(x, z) {
+    const floor = activeRoamFloor();
+    if (!floor) return false;
+    const radius = ROAM_PLAYER_RADIUS;
+    for (const rect of floor.obstacles) {
+      if (
+        x >= rect.minX - radius
+        && x <= rect.maxX + radius
+        && z >= rect.minZ - radius
+        && z <= rect.maxZ + radius
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function resetRoamToFloorStart() {
+    const floor = activeRoamFloor();
+    if (floor) {
+      roamPosition.set(floor.start.x, 0, floor.start.z);
+      roamYaw = roamTargetYaw = floor.start.yaw;
+      roamPitch = roamTargetPitch = ROAM.start.pitch;
+      roamThirdYaw = roamThirdTargetYaw = floor.start.yaw;
+      roamThirdPitch = roamThirdTargetPitch = ROAM.thirdPitch;
+      playerYaw = floor.start.yaw;
+    } else {
+      roamPosition.set(ROAM.start.x, 0, ROAM.start.z);
+      roamYaw = roamTargetYaw = ROAM.start.yaw;
+      roamPitch = roamTargetPitch = ROAM.start.pitch;
+      roamThirdYaw = roamThirdTargetYaw = ROAM.start.yaw;
+      roamThirdPitch = roamThirdTargetPitch = ROAM.thirdPitch;
+      playerYaw = ROAM.start.yaw;
+    }
+  }
+
   let roamOn = false;
   let cameraOverlayOn = false;
   let roamView = 'first';
@@ -244,7 +467,7 @@ export function initViewer(container) {
   }
 
   function clampPlayerToRoom() {
-    const { minX, maxX, minZ, maxZ } = ROAM.bounds;
+    const { minX, maxX, minZ, maxZ } = activeRoamFloor()?.bounds || ROAM.bounds;
     const nextX = THREE.MathUtils.clamp(roamPosition.x, minX, maxX);
     const nextZ = THREE.MathUtils.clamp(roamPosition.z, minZ, maxZ);
     // 顶到边界就把撞墙方向的速度清掉,松手后不会还“粘”在墙上
@@ -258,7 +481,8 @@ export function initViewer(container) {
 
   // 第三人称:相机沿“目标 → 后退方向”这条线找房间边界,避免穿墙
   function computeThirdCamera() {
-    thirdTarget.set(roamPosition.x, ROAM.thirdLookHeight, roamPosition.z);
+    const baseY = roamBaseY();
+    thirdTarget.set(roamPosition.x, baseY + ROAM.thirdLookHeight, roamPosition.z);
 
     const cosPitch = Math.cos(roamThirdPitch);
     thirdRay.set(
@@ -268,12 +492,13 @@ export function initViewer(container) {
     );
 
     let t = ROAM.thirdDistance;
-    const minX = -ROOM.width / 2 + 0.2;
-    const maxX = ROOM.width / 2 - 0.2;
-    const minZ = -ROOM.depth / 2 + 0.2;
-    const maxZ = ROOM.depth / 2 - 0.2;
-    const minY = 0.35;
-    const maxY = ROOM.height - 0.15;
+    const floorBounds = activeRoamFloor()?.bounds;
+    const minX = floorBounds ? floorBounds.minX + 0.08 : -ROOM.width / 2 + 0.2;
+    const maxX = floorBounds ? floorBounds.maxX - 0.08 : ROOM.width / 2 - 0.2;
+    const minZ = floorBounds ? floorBounds.minZ + 0.08 : -ROOM.depth / 2 + 0.2;
+    const maxZ = floorBounds ? floorBounds.maxZ - 0.08 : ROOM.depth / 2 - 0.2;
+    const minY = baseY + 0.35;
+    const maxY = baseY + roamCeilingHeight() - 0.15;
 
     if (thirdRay.x > 1e-4) t = Math.min(t, (maxX - thirdTarget.x) / thirdRay.x);
     if (thirdRay.x < -1e-4) t = Math.min(t, (minX - thirdTarget.x) / thirdRay.x);
@@ -297,7 +522,7 @@ export function initViewer(container) {
 
     camera.position.copy(thirdTarget).addScaledVector(thirdRay, roamThirdDistance);
     camera.lookAt(thirdTarget);
-    player.position.set(roamPosition.x, 0, roamPosition.z);
+    player.position.set(roamPosition.x, roamBaseY(), roamPosition.z);
     player.rotation.y = playerYaw;
     // 相机贴太近时把小人藏起来,免得看见模型内部
     player.visible = roamOn && roamView === 'third' && roamThirdDistance > 1.15;
@@ -319,7 +544,20 @@ export function initViewer(container) {
       .addScaledVector(roamRight, roamInputStrafeSmooth * ROAM.speed);
 
     roamVelocity.lerp(roamDesired, 1 - Math.exp(-ROAM.accel * dt));
+    const prevX = roamPosition.x;
+    const prevZ = roamPosition.z;
     roamPosition.addScaledVector(roamVelocity, dt);
+    if (activeRoamFloor()) {
+      // 导入模型按墙、楼梯的矩形碰撞走,分轴判断,贴着墙也能滑动
+      if (importedBlockedAt(roamPosition.x, prevZ)) {
+        roamPosition.x = prevX;
+        roamVelocity.x = 0;
+      }
+      if (importedBlockedAt(roamPosition.x, roamPosition.z)) {
+        roamPosition.z = prevZ;
+        roamVelocity.z = 0;
+      }
+    }
     clampPlayerToRoom();
 
     if (roamView === 'third') {
@@ -345,7 +583,7 @@ export function initViewer(container) {
       roamYaw += (roamTargetYaw - roamYaw) * turn;
       roamPitch += (roamTargetPitch - roamPitch) * turn;
 
-      camera.position.set(roamPosition.x, ROAM.eyeHeight, roamPosition.z);
+      camera.position.set(roamPosition.x, roamEyeY(), roamPosition.z);
       camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
       player.visible = false;
     }
@@ -369,7 +607,7 @@ export function initViewer(container) {
       roamPitch = roamTargetPitch = ROAM.start.pitch;
       player.visible = false;
       if (roamOn) {
-        camera.position.set(roamPosition.x, ROAM.eyeHeight, roamPosition.z);
+        camera.position.set(roamPosition.x, roamEyeY(), roamPosition.z);
         camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
       }
     }
@@ -377,9 +615,34 @@ export function initViewer(container) {
     renderer.render(scene, camera);
   }
 
+  // 导入模型能漫游时切换楼层;回到那层的安全起点
+  function setRoamFloor(index) {
+    if (!importedRoam || !importedRoam.floors.length) return false;
+    const next = Math.max(0, Math.min(importedRoam.floors.length - 1, Number(index) || 0));
+    if (next === importedRoam.floorIndex) return true;
+    importedRoam.floorIndex = next;
+    if (roamOn) {
+      roamInputForward = 0;
+      roamInputStrafe = 0;
+      roamInputForwardSmooth = 0;
+      roamInputStrafeSmooth = 0;
+      roamVelocity.set(0, 0, 0);
+      resetRoamToFloorStart();
+      if (roamView === 'third') {
+        applyThirdCamera();
+      } else {
+        camera.position.set(roamPosition.x, roamEyeY(), roamPosition.z);
+        camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
+        player.visible = false;
+      }
+      renderer.render(scene, camera);
+    }
+    return true;
+  }
+
   function setRoam(on) {
-    // 导入模型楼层和可走范围还没做,先不进漫游,免得走到墙里
-    if (on && imported) return;
+    // 导入模型要能从属性表推出楼板和墙,才允许漫游,免得走到墙里
+    if (on && imported && !importedRoam) return;
     if (on === roamOn) return;
     roamOn = on;
     roamDragPointer = null;
@@ -391,17 +654,12 @@ export function initViewer(container) {
 
     if (on) {
       controls.enabled = false;
-      roamPosition.set(ROAM.start.x, 0, ROAM.start.z);
-      roamYaw = roamTargetYaw = ROAM.start.yaw;
-      roamPitch = roamTargetPitch = ROAM.start.pitch;
-      roamThirdYaw = roamThirdTargetYaw = ROAM.start.yaw;
-      roamThirdPitch = roamThirdTargetPitch = ROAM.thirdPitch;
-      playerYaw = ROAM.start.yaw;
+      resetRoamToFloorStart();
 
       if (roamView === 'third') {
         applyThirdCamera();
       } else {
-        camera.position.set(roamPosition.x, ROAM.eyeHeight, roamPosition.z);
+        camera.position.set(roamPosition.x, roamEyeY(), roamPosition.z);
         camera.rotation.set(roamPitch, roamYaw, 0, 'YXZ');
         player.visible = false;
       }
@@ -582,6 +840,7 @@ export function initViewer(container) {
 
   // 导入的模型放在这里;为空时用上面的教学样板
   let imported = null;
+  let importedRoam = null;
 
   function activeGroup() {
     return imported ? imported.group : model;
@@ -591,24 +850,51 @@ export function initViewer(container) {
     return imported ? imported.pickables : pipePickables;
   }
 
-  /* ---------- 精细等级筛选:按 zones.json 的 A / B / C 控制管线显示 ---------- */
+  /* ---------- 精细等级筛选:按区域数据里的 A / B / C 控制管线显示 ---------- */
 
   // B 级只做示意:在 A+B 模式下用半透明材质,全部模式下恢复模型原样
-  const pipeBaseMaterials = new Map();
+  const ghostMaterialCache = new Map();
   const schematicMaterials = [];
 
-  for (const mesh of pipePickables) {
-    if (mesh.userData.zoneId !== 'general') continue;
-    const base = mesh.material;
+  function ghostMaterialFor(base) {
+    if (!base) return base;
+    if (ghostMaterialCache.has(base)) return ghostMaterialCache.get(base);
     const ghost = base.clone();
     ghost.transparent = true;
     ghost.opacity = 0.38;
     ghost.depthWrite = false;
     ghost.clippingPlanes = [clipPlane];
-    ghost.userData.base = base;
-    mesh.userData.ghostMaterial = ghost;
-    pipeBaseMaterials.set(mesh, base);
+    ghost.userData = { ...(ghost.userData || {}), base };
+    ghostMaterialCache.set(base, ghost);
     schematicMaterials.push(ghost);
+    return ghost;
+  }
+
+  // 记住原材质并做一份半透明示意材质;多材质数组逐个处理
+  function ensureZoneMaterials(object) {
+    const meshes = [];
+    if (object.isMesh) meshes.push(object);
+    else object.traverse((child) => { if (child.isMesh) meshes.push(child); });
+    for (const mesh of meshes) {
+      if (mesh.userData.zoneMaterialsReady) continue;
+      const material = mesh.material;
+      mesh.userData.zoneBaseMaterial = Array.isArray(material) ? material.slice() : material;
+      mesh.userData.zoneGhostMaterial = Array.isArray(material)
+        ? material.map((item) => ghostMaterialFor(item))
+        : ghostMaterialFor(material);
+      mesh.userData.zoneMaterialsReady = true;
+    }
+  }
+
+  function applyZoneMaterial(object, ghost) {
+    ensureZoneMaterials(object);
+    const apply = (mesh) => {
+      if (!mesh.userData.zoneMaterialsReady) return;
+      const next = ghost ? mesh.userData.zoneGhostMaterial : mesh.userData.zoneBaseMaterial;
+      if (mesh.material !== next) mesh.material = next;
+    };
+    if (object.isMesh) apply(object);
+    else object.traverse((child) => { if (child.isMesh) apply(child); });
   }
 
   let zoneLevels = null;
@@ -628,17 +914,11 @@ export function initViewer(container) {
   }
 
   function applyZoneFilter() {
-    for (const mesh of activePickables()) {
-      // 导入的模型没有分区数据,全部显示,不按教学样板的分区去猜
-      const visible = imported ? true : zoneLevelVisible(zoneLevelFor(mesh));
-      mesh.visible = visible;
-
-      if (mesh.userData.ghostMaterial) {
-        mesh.material =
-          zoneFilter === 'ab' && visible
-            ? mesh.userData.ghostMaterial
-            : pipeBaseMaterials.get(mesh);
-      }
+    for (const object of activePickables()) {
+      const level = zoneLevelFor(object);
+      const visible = zoneLevelVisible(level);
+      object.visible = visible;
+      applyZoneMaterial(object, visible && zoneFilter === 'ab' && level === 'B');
     }
 
     // 当前选中的管线被筛掉时,把信息卡一起收起来
@@ -651,7 +931,6 @@ export function initViewer(container) {
   }
 
   function setZoneLevels(zones) {
-    if (imported) return;
     const next = new Map();
     if (Array.isArray(zones)) {
       for (const zone of zones) {
@@ -665,11 +944,6 @@ export function initViewer(container) {
   }
 
   function setZoneFilter(mode) {
-    if (imported) {
-      zoneFilter = 'all';
-      applyZoneFilter();
-      return;
-    }
     zoneFilter = zoneLevels && (mode === 'a' || mode === 'ab') ? mode : 'all';
     applyZoneFilter();
   }
@@ -798,7 +1072,7 @@ export function initViewer(container) {
       // 按模型几何量得,近似值;单位按模型(通常为米),不替用户换算
       length: Math.max(size.x, size.y, size.z),
       material: element.material || null,
-      zoneId: null,
+      zoneId: object.userData.zoneId || null,
       elevation: Number.isFinite(element.elevation) ? element.elevation : null,
       geometryElevation: Number.isFinite(element.geometryCenterElevation)
         ? element.geometryCenterElevation
@@ -872,7 +1146,7 @@ export function initViewer(container) {
       on: roamOn,
       view: roamView,
       x: roamPosition.x,
-      y: ROAM.eyeHeight,
+      y: roamEyeY(),
       z: roamPosition.z,
     };
   }
@@ -887,7 +1161,7 @@ export function initViewer(container) {
       if (!candidate.mesh.visible) continue;
       const { sphere } = candidate;
       // 只提醒头顶的:低于视线的管子不套“小心头”
-      if (sphere.center.y < ROAM.eyeHeight - 0.15) continue;
+      if (sphere.center.y < roamEyeY() - 0.15) continue;
       const horizontal =
         Math.hypot(sphere.center.x - roamPosition.x, sphere.center.z - roamPosition.z)
         - sphere.radius;
@@ -1715,7 +1989,8 @@ export function initViewer(container) {
       material.color.copy(cssColor(entry[0], entry[1]));
     }
     for (const material of schematicMaterials) {
-      material.color.copy(material.userData.base.color);
+      const baseColor = material.userData?.base?.color;
+      if (material.color && baseColor) material.color.copy(baseColor);
     }
 
     const wall = wallMaterial.color;
@@ -1876,6 +2151,7 @@ export function initViewer(container) {
     const pickables = [];
     const shellMeshes = [];
     const elementBoxes = [];
+    const shellEntries = [];
     let matchedProperties = 0;
     let shellCount = 0;
 
@@ -1918,6 +2194,11 @@ export function initViewer(container) {
       if (!box.isEmpty()) {
         root.userData.elementBox = box;
         elementBoxes.push(box);
+        if (!isMep) {
+          const shellType = String(record?.ifcType || root.userData?.ifcType || '');
+          const shellName = String(record?.name || record?.objectType || root.userData?.name || '');
+          if (shellType) shellEntries.push({ ifcType: shellType, name: shellName, box });
+        }
       }
     }
 
@@ -1935,6 +2216,22 @@ export function initViewer(container) {
             : null,
         }));
     const floors = deriveFloorLevels(floorSource);
+
+    // 公开样板 Duplex:按构件离本层楼面的高度做示例分区(A 吊顶区 / B 一般区域)
+    const zoneProfile = isDuplexModel(fileName, properties) ? 'duplex' : null;
+    if (zoneProfile) {
+      for (const root of pickables) {
+        const box = root.userData.elementBox;
+        const record = root.userData.elementRecord;
+        const centerY = Number.isFinite(record?.geometryCenterElevation)
+          ? record.geometryCenterElevation
+          : (box ? box.getCenter(new THREE.Vector3()).y : NaN);
+        root.userData.zoneId = importedZoneIdForHeight(centerY, floors);
+      }
+    } else {
+      for (const root of pickables) root.userData.zoneId = null;
+    }
+    const nextRoam = buildImportedRoamLayout(shellEntries, floors);
 
     // 解析成功后再替换,避免失败时把原模型也弄丢
     clearSelection();
@@ -1955,7 +2252,11 @@ export function initViewer(container) {
       floors,
       fileName,
       elementCount: elementBoxes.length,
+      zoneProfile,
     };
+    importedRoam = nextRoam;
+    zoneLevels = null;
+    zoneFilter = 'all';
     activeShellPicks = shellMeshes.length ? shellMeshes : [];
     pipePickCandidates = buildPickCandidates();
 
@@ -1975,6 +2276,7 @@ export function initViewer(container) {
       propertyCount: matchedProperties,
       hasProperties: Boolean(sidecarElements),
       floors,
+      zoneProfile,
       bounds: {
         min: bounds.min.toArray().map((value) => Number(value.toFixed(3))),
         max: bounds.max.toArray().map((value) => Number(value.toFixed(3))),
@@ -2016,6 +2318,12 @@ export function initViewer(container) {
     setRoam,
     setRoamInput,
     setRoamView,
+    setRoamFloor,
+    getRoamFloors: () => (importedRoam?.floors || []).map((floor, index) => ({
+      index,
+      label: floor.label,
+    })),
+    getRoamFloorIndex: () => importedRoam?.floorIndex || 0,
     setZoneLevels,
     setZoneFilter,
     clearSelection,
@@ -2037,7 +2345,7 @@ export function initViewer(container) {
     selectPipeByKey,
     loadImportedModel,
     getModelInfo,
-    canRoam: () => !imported,
+    canRoam: () => !imported || Boolean(importedRoam?.floors?.length),
     sectionLimits,
   };
 }

@@ -1,0 +1,24 @@
+{
+  "model": "Duplex Apartment(公开样板,不是真实项目)",
+  "note": "公开样板的示例分区:按构件中心离本层楼面 2.2 米粗分,不是项目规范或精细建模标准。",
+  "zones": [
+    {
+      "id": "ceiling",
+      "name": "吊顶区",
+      "level": "A",
+      "description": "构件中心离本层楼面 2.2 米及以上的部分,示例归为 A。"
+    },
+    {
+      "id": "general",
+      "name": "一般区域",
+      "level": "B",
+      "description": "其余构件示例归为 B;查看 A+B 时按半透明示意。"
+    },
+    {
+      "id": "shell",
+      "name": "仅外壳区域",
+      "level": "C",
+      "description": "只看建筑外壳,不显示管线。"
+    }
+  ]
+}

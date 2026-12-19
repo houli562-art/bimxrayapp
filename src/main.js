@@ -125,6 +125,7 @@ const zoneFilterButtons = Array.from(document.querySelectorAll('[data-zone-filte
 const roamPad = document.querySelector('#roam-pad');
 const roamKnob = document.querySelector('#roam-knob');
 const roamHud = document.querySelector('#roam-hud');
+const roamFloors = document.querySelector('#roam-floors');
 const roamViewButtons = Array.from(document.querySelectorAll('[data-roam-view]'));
 const roamExit = document.querySelector('#roam-exit');
 const rotateHint = document.querySelector('#rotate-hint');
@@ -645,7 +646,7 @@ const ZONE_STATUS = {
 };
 
 function withZoneStatus(text) {
-  if (!text || modelState.kind !== 'sample' || !zonesData || zoneFilter === 'all') return text;
+  if (!text || !zonesData || zoneFilter === 'all') return text;
   const parts = text.split(' · ');
   parts.splice(1, 0, ZONE_STATUS[zoneFilter] || '');
   return parts.filter(Boolean).join(' · ');
@@ -886,13 +887,11 @@ function syncZoneFilterButtons() {
 
 function syncZoneFilterSummary() {
   if (!zoneFilterSummary) return;
-  if (modelState.kind !== 'sample') {
-    zoneFilterSummary.textContent = '导入模型不分区';
+  if (!zonesData) {
+    zoneFilterSummary.textContent = modelState.kind === 'sample' ? '尚未设置区域' : '导入模型不分区';
     return;
   }
-  zoneFilterSummary.textContent = zonesData
-    ? ZONE_LABELS[zoneFilter] || ZONE_LABELS.all
-    : '尚未设置区域';
+  zoneFilterSummary.textContent = ZONE_LABELS[zoneFilter] || ZONE_LABELS.all;
 }
 
 function setZoneOptionsOpen(open) {
@@ -902,7 +901,7 @@ function setZoneOptionsOpen(open) {
 }
 
 function setZoneFilter(mode) {
-  if (modelState.kind !== 'sample' || !zonesData) return;
+  if (!zonesData) return;
   zoneFilter = mode === 'a' || mode === 'ab' ? mode : 'all';
   syncZoneFilterButtons();
   syncZoneFilterSummary();
@@ -947,6 +946,45 @@ async function loadZones() {
     viewer?.setZoneLevels(null);
     if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = true;
     if (zoneFilterNote) zoneFilterNote.hidden = false;
+    syncZoneFilterSummary();
+    if (statusLine) statusLine.textContent = activeStatusText();
+  }
+}
+
+// 公开样板等导入模型:按 viewer 识别出的分区类型加载示例分区
+async function loadImportedZones(profile, token) {
+  if (!viewer || !profile) return;
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/${profile}-zones.json`, {
+      cache: 'no-cache',
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    const zones = Array.isArray(data?.zones) ? data.zones : [];
+    if (!zones.length) throw new Error('没有区域数据');
+    // 等待期间用户可能已经换了别的模型,这时不要再套旧分区
+    if (modelState !== token) return;
+
+    zonesData = data;
+    viewer.setZoneLevels(zones);
+    if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = false;
+    if (zoneFilterNote) {
+      zoneFilterNote.hidden = false;
+      zoneFilterNote.textContent = data.note || '示例分区,不是项目规范。';
+    }
+    setZoneFilter('all');
+    if (healthLayer && !healthLayer.hidden) renderHealthPage();
+  } catch (error) {
+    if (modelState !== token) return;
+    console.warn('[zones] 这个模型没有分区数据', error);
+    zonesData = null;
+    viewer?.setZoneLevels(null);
+    if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = true;
+    if (zoneFilterNote) {
+      zoneFilterNote.hidden = false;
+      zoneFilterNote.textContent = '这个模型没有精细等级分区。';
+    }
+    syncZoneFilterButtons();
     syncZoneFilterSummary();
     if (statusLine) statusLine.textContent = activeStatusText();
   }
@@ -5428,11 +5466,14 @@ function applyImportedResult(result, meta) {
   if (zoneFilterTabsWrap) zoneFilterTabsWrap.hidden = true;
   if (zoneFilterNote) {
     zoneFilterNote.hidden = false;
-    zoneFilterNote.textContent = '导入的模型没有精细等级分区。';
+    zoneFilterNote.textContent = result.zoneProfile
+      ? '正在读取示例分区…'
+      : '导入的模型没有精细等级分区。';
   }
   syncZoneFilterButtons();
   syncZoneFilterSummary();
   setZoneOptionsOpen(false);
+  if (result.zoneProfile) loadImportedZones(result.zoneProfile, modelState);
 
   collisionItems = [];
   collisionRun += 1;
@@ -7978,6 +8019,35 @@ roamViewButtons.forEach((button) => {
   });
 });
 
+// 导入模型有多个可走楼层时,在漫游界面显示楼层切换
+function syncRoamFloors() {
+  if (!roamFloors) return;
+  const floors = viewer?.getRoamFloors?.() || [];
+  const current = viewer?.getRoamFloorIndex?.() || 0;
+  if (floors.length <= 1) {
+    roamFloors.hidden = true;
+    roamFloors.replaceChildren();
+    return;
+  }
+  roamFloors.hidden = false;
+  roamFloors.replaceChildren();
+  floors.forEach((floor) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'roam-view-option';
+    button.setAttribute('role', 'radio');
+    const active = floor.index === current;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-checked', String(active));
+    button.textContent = floor.label;
+    button.addEventListener('click', () => {
+      viewer?.setRoamFloor?.(floor.index);
+      syncRoamFloors();
+    });
+    roamFloors.append(button);
+  });
+}
+
 function syncRotateHint() {
   if (!rotateHint) return;
   const roaming = appShell?.classList.contains('is-roaming');
@@ -8035,7 +8105,7 @@ roamExit?.addEventListener('click', () => {
 });
 
 function setRoamMode(on) {
-  const canRoam = Boolean(viewer);
+  const canRoam = Boolean(viewer) && (viewer.canRoam?.() ?? true);
   const active = on && canRoam;
 
   if (roamPad) {
@@ -8043,6 +8113,7 @@ function setRoamMode(on) {
     if (!active) resetRoamPad();
   }
   if (roamHud) roamHud.hidden = !active;
+  if (!active && roamFloors) roamFloors.hidden = true;
 
   appShell?.classList.toggle('is-roaming', active);
   document.body.classList.toggle('is-roaming', active);
@@ -8052,6 +8123,7 @@ function setRoamMode(on) {
     viewer?.setRoam(true);
     viewer?.setRoamView(roamView);
     syncRoamViewUI();
+    syncRoamFloors();
     startPetRoamWatch();
     enterRoamDisplay();
     // 剖切条如果已经开着,进漫游后同样会闲置收起
