@@ -8579,7 +8579,11 @@ async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   const base = import.meta.env.BASE_URL;
   try {
-    const registration = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+    const registration = await navigator.serviceWorker.register(`${base}sw.js`, {
+      scope: base,
+      updateViaCache: 'none',
+    });
+    registration.update?.().catch(() => {});
     const showUpdate = () => {
       // 第一次安装时页面还没有被旧缓存接管,不弹更新
       if (updateBanner && navigator.serviceWorker.controller) updateBanner.hidden = false;

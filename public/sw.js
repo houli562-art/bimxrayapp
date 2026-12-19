@@ -3,7 +3,7 @@
  * 更新时让用户点一次「刷新」,避免一直用旧版。
  */
 
-const CACHE = 'bimxray-shell-2026-12-18';
+const CACHE = 'bimxray-shell-2026-12-19';
 const scope = self.registration.scope;
 const core = [
   scope,
@@ -105,11 +105,11 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return;
 
-  // 页面本身走网络优先:在线时能拿到新版本,离线时退回缓存
+  // 页面本身走网络优先,并绕过浏览器 HTTP 缓存:新版本发布后刷新就能拿到新页面和新脚本
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: 'no-store' });
         putInCache(request, response.clone());
         return response;
       } catch (error) {
