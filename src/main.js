@@ -319,7 +319,6 @@ const confirmActor = document.querySelector('#confirm-actor');
 const confirmNote = document.querySelector('#confirm-note');
 const confirmError = document.querySelector('#confirm-error');
 const confirmSave = document.querySelector('#confirm-save');
-const confirmNoteHint = document.querySelector('#confirm-note-hint');
 const proofFields = document.querySelector('#proof-fields');
 const proofPhotoInput = document.querySelector('#proof-photo-input');
 const proofPhotoPick = document.querySelector('#proof-photo-pick');
@@ -2698,7 +2697,7 @@ function renderCostPage() {
   }
   if (costSource) {
     costSource.textContent = rule
-      ? `单价来源：${rule.priceSource || '未填写'}。没有来源的数字只作草稿，不能当结算依据。`
+      ? `单价来源：${rule.priceSource || '未填写（不作结算依据）'}`
       : '';
   }
 
@@ -2728,7 +2727,7 @@ function renderCostPage() {
     const missing = rework?.missing || [];
     costMissing.hidden = missing.length === 0;
     costMissing.textContent = missing.length
-      ? `还缺：${missing.join('、')}。缺的项没有算进去，不拿 0 或猜测值代替。`
+      ? `未计入：${missing.join('、')}`
       : '';
   }
   if (costTotal) {
@@ -2876,7 +2875,7 @@ function buildCostSheet() {
 
   const warn = document.createElement('p');
   warn.className = 'share-warn';
-  warn.textContent = '长度按模型几何量得，是近似值，不代替翻样和合同工程量。单价、工日、损耗率来自本机 cost-rules.json；没填的项不拿 0 或猜测值代替。只算直接费用，不含管理费、利润、规费、税金。估算仅供参考，以招标、定额、合同为准；不是预测会错几次，也不是「能省多少钱」。';
+  warn.textContent = '模型长度为近似值，单价等取自 cost-rules.json。仅估算直接费用，不含管理费、利润、规费、税金，以合同与核定工程量为准。';
   sheet.append(warn);
 
   const foot = document.createElement('p');
@@ -3302,7 +3301,7 @@ async function shareRecordToGroup() {
 /* ---------- 语音交底:用浏览器自带的中文语音,不调用本项目服务器或付费服务 ---------- */
 
 const VOICE_RATES = [0.8, 1, 1.2];
-const VOICE_CAPTION_IDLE = '点「朗读交底」开始，字幕会显示在这里。';
+const VOICE_CAPTION_IDLE = '点「朗读交底」开始。';
 
 let voiceSupported = false;
 try {
@@ -3419,18 +3418,19 @@ function updateBriefingHeard() {
 
 function refreshBriefingVoiceNote() {
   if (!briefingVoiceNote) return;
+  briefingVoiceNote.hidden = false;
   if (!voiceSupported) {
-    briefingVoiceNote.textContent = '这个浏览器不能朗读，请看文字交底。换一个浏览器可能可以。';
+    briefingVoiceNote.textContent = '浏览器不支持朗读，请查看文字交底。';
     return;
   }
   const voices = window.speechSynthesis.getVoices?.() || [];
   const hasChinese = voices.some((voice) => /^zh/i.test(voice.lang));
   if (voices.length > 0 && !hasChinese) {
     briefingVoiceNote.textContent =
-      '没有检测到中文语音，可能不会出声。请到手机系统设置里下载中文语音；字幕仍然可以看。';
+      '未检测到中文语音，请在系统设置中下载语音包。';
   } else {
-    briefingVoiceNote.textContent =
-      '第一次必须手动点按钮才会出声。朗读大约半分钟，可以暂停或重播。';
+    briefingVoiceNote.textContent = '';
+    briefingVoiceNote.hidden = true;
   }
 }
 
@@ -3499,8 +3499,9 @@ function finishBriefingVoice(run) {
     updateBriefingHeard();
     setBriefingCaption('没有听到朗读。请检查手机的中文语音设置；字幕仍然可以看。');
     if (briefingVoiceNote) {
+      briefingVoiceNote.hidden = false;
       briefingVoiceNote.textContent =
-        '没有出声。请到手机系统设置里下载中文语音，或换一个浏览器；文字交底不受影响。';
+        '未能出声，请检查系统中文语音包或更换浏览器。';
     }
     return;
   }
@@ -3563,8 +3564,9 @@ function speakBriefingSegment(run, index) {
     updateBriefingHeard();
     setBriefingCaption('朗读出错了，可以看上面的文字，或再点一次「朗读交底」。');
     if (briefingVoiceNote) {
+      briefingVoiceNote.hidden = false;
       briefingVoiceNote.textContent =
-        '朗读没有完成。请检查手机的中文语音设置；语音只是辅助，文字交底不受影响。';
+        '朗读未完成，请检查系统中文语音设置后重试。';
     }
   };
 
@@ -3587,8 +3589,9 @@ function speakBriefingSegment(run, index) {
     updateBriefingHeard();
     setBriefingCaption('没有听到朗读。请检查手机的中文语音设置；字幕仍然可以看。');
     if (briefingVoiceNote) {
+      briefingVoiceNote.hidden = false;
       briefingVoiceNote.textContent =
-        '没有出声。请到手机系统设置里下载中文语音，或换一个浏览器；文字交底不受影响。';
+        '未能出声，请检查系统中文语音包或更换浏览器。';
     }
   }, 4000);
 
@@ -4001,11 +4004,6 @@ function openConfirmPage(status) {
     confirmError.textContent = '';
   }
   if (confirmSave) confirmSave.disabled = false;
-  if (confirmNoteHint) {
-    confirmNoteHint.textContent = confirmStatus === PIPE_STATUS.confirmed
-      ? '保存后状态会变成已确认。'
-      : '保存后状态会变成已交底。';
-  }
 
   if (proofFields) proofFields.hidden = confirmStatus !== PIPE_STATUS.confirmed;
   resetProofFields();
@@ -4538,11 +4536,7 @@ function renderCollisionSection(hasViewer) {
     const meta = document.createElement('p');
     meta.textContent = `${item.a.system || '资料里没有'} / ${item.b.system || '资料里没有'}`;
 
-    const hint = document.createElement('p');
-    hint.className = 'health-action-hint';
-    hint.textContent = '点一下在模型里定位';
-
-    button.append(heading, meta, hint);
+    button.append(heading, meta);
     listItem.append(button);
     healthCollisionList.append(listItem);
   }
@@ -4696,13 +4690,13 @@ function closeHealthPage() {
 
 function updateHealthIntro() {
   if (!healthIntro) return;
-  const tail = '只查命名、低净高、缺失属性和疑似碰撞，结果要人工复核；不生成管径、标高。';
+  const tail = '结果需人工复核';
   if (modelState.kind === 'public') {
-    healthIntro.textContent = `公开样板双拼公寓（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
+    healthIntro.textContent = `公开样板（buildingSMART，CC BY 4.0） · ${tail}`;
   } else if (modelState.kind === 'file') {
-    healthIntro.textContent = `本机导入的 ${displayModelName(modelState.fileName) || '模型文件'}。模型来源和许可请自行确认。${tail}`;
+    healthIntro.textContent = `${displayModelName(modelState.fileName) || '导入模型'} · ${tail}`;
   } else {
-    healthIntro.textContent = `教学样板，不是真实项目。${tail}`;
+    healthIntro.textContent = `教学样板 · ${tail}`;
   }
 }
 
@@ -4710,13 +4704,13 @@ function updateHealthIntro() {
 
 function updateIssuesIntro() {
   if (!issuesIntro) return;
-  const tail = '只列低净高、疑似碰撞和缺失属性，点条目回模型定位；结果要人工复核。';
+  const tail = '点条目定位，结果需人工复核';
   if (modelState.kind === 'public') {
-    issuesIntro.textContent = `公开样板双拼公寓（buildingSMART，CC BY 4.0），不是真实项目。${tail}`;
+    issuesIntro.textContent = `公开样板（buildingSMART，CC BY 4.0） · ${tail}`;
   } else if (modelState.kind === 'file') {
-    issuesIntro.textContent = `本机导入的 ${displayModelName(modelState.fileName) || '模型文件'}。模型来源和许可请自行确认。${tail}`;
+    issuesIntro.textContent = `${displayModelName(modelState.fileName) || '导入模型'} · ${tail}`;
   } else {
-    issuesIntro.textContent = `教学样板，不是真实项目。${tail}`;
+    issuesIntro.textContent = `教学样板 · ${tail}`;
   }
 }
 
@@ -4756,11 +4750,6 @@ function appendIssueItem(list, { title, meta, issue, value, alarm = false, onLoc
     note.textContent = issue;
     button.append(note);
   }
-
-  const hint = document.createElement('p');
-  hint.className = 'health-action-hint';
-  hint.textContent = '点一下在模型里定位';
-  button.append(hint);
 
   button.addEventListener('click', onLocate);
   listItem.append(button);
@@ -4949,8 +4938,6 @@ function buildIssuesPrintSheet() {
   if (source) {
     const clone = source.cloneNode(true);
     clone.querySelector('.about-export')?.remove();
-    // 纸上看不到“点一下”,提示行去掉
-    clone.querySelectorAll('.health-action-hint').forEach((hint) => hint.remove());
     sheet.append(...clone.childNodes);
   }
   return sheet;
@@ -5104,7 +5091,7 @@ function startImportAiAnalysis(run) {
 
   const config = readAiConfig();
   if (!isAiConfigured(config)) {
-    setImportAiStatus('还没启用 AI 接口，这次没有分析。到「设置 → AI 助手 → API 配置」填好后再导入。');
+    setImportAiStatus('请在设置中配置 AI 接口后重新导入。');
     return;
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -5152,7 +5139,7 @@ function renderLibraryList(errorText = '') {
     return;
   }
   if (!libraryModels.length) {
-    addEmpty('还没有保存的模型。点上面「选择本机文件」导入一次，模型会存到这里。');
+    addEmpty('暂无模型，请选择本机文件导入。');
     return;
   }
 
@@ -5278,7 +5265,7 @@ async function registerModelLocation(id) {
     });
     if (!updated) throw new Error('模型库里找不到这个模型，可能已经被删了。');
     await refreshLibrary();
-    setLocateStatus(`已给「${displayModelName(updated.fileName) || '导入模型'}」登记当前位置：${point.address}。以后在登记点 ${DEFAULT_MATCH_RADIUS} 米内点「位置自动适配」会打开它。位置匹配仅作示意，有误差，不能当施工放线依据。`);
+    setLocateStatus(`已登记「${displayModelName(updated.fileName) || '导入模型'}」：${point.address}（匹配范围 ${DEFAULT_MATCH_RADIUS} m）。`);
   } catch (error) {
     console.warn('[locate] 登记位置没完成', error);
     setLocateStatus(`登记位置没完成：${error?.message || '未知原因'}`);
@@ -5361,7 +5348,7 @@ async function autoAdaptLocation() {
       restoringModel = false;
     }
     const registered = match.model.location?.address;
-    setLocateStatus(`位置自动适配：已打开「${modelName}」，离登记位置${formatDistance(match.distance)}（${point.address}${registered ? `；登记的是：${registered}` : ''}）。位置匹配仅作示意，有误差，不能当施工放线依据。`);
+    setLocateStatus(`已打开「${modelName}」，距登记点${formatDistance(match.distance)}（${point.address}${registered ? `；登记点：${registered}` : ''}）。`);
   } catch (error) {
     console.warn('[locate] 位置自动适配没完成', error);
     setLocateStatus(`位置自动适配没完成：${error?.message || '未知原因'}`);
@@ -6636,8 +6623,6 @@ function buildHealthPrintSheet() {
   if (source) {
     const clone = source.cloneNode(true);
     clone.querySelector('.about-export')?.remove();
-    // 纸上看不到“点一下”,提示行去掉
-    clone.querySelectorAll('.health-action-hint').forEach((hint) => hint.remove());
     sheet.append(...clone.childNodes);
   }
   return sheet;
@@ -6779,7 +6764,7 @@ function renderFaq() {
   if (!items.length) {
     const empty = document.createElement('p');
     empty.className = 'health-note';
-    empty.textContent = '问题列表是空的，可以在 public/data/pet-faq.json 里添加。';
+    empty.textContent = '暂无常见问题。';
     faqList.append(empty);
     return;
   }
@@ -6791,7 +6776,7 @@ function renderFaq() {
     question.textContent = item?.question || '未命名问题';
     const answer = document.createElement('p');
     answer.className = 'faq-answer';
-    answer.textContent = item?.answer || '这个问题的答案还没写，请在 public/data/pet-faq.json 里补上。';
+    answer.textContent = item?.answer || '暂无回答。';
     details.append(question, answer);
     faqList.append(details);
   }
@@ -7621,7 +7606,7 @@ function openCameraMode(anchor = null, { returnTo = null } = {}) {
   } else {
     setCameraStatus('还没选定位点，位置按模型默认点估算，只作参考。');
   }
-  setCameraHint('站定再转身看，不要边走边看。画面转得不准，先点「校准朝向」，或关掉陀螺仪用滑杆。');
+  setCameraHint('请站定查看；偏移时校准朝向或使用滑杆。');
 
   startCameraStream();
   startCameraGyro();

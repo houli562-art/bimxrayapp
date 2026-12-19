@@ -3014,7 +3014,6 @@ body.is-roaming {
   opacity: 0.82;
 }
 
-.record-share-note,
 .record-share-status {
   margin: 10px 0 0;
   color: var(--text-muted);
@@ -4548,12 +4547,6 @@ body.is-roaming {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.issues-disclaimer {
-  margin-top: 22px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-soft);
-}
-
 .health-stat {
   min-width: 0;
   padding: 12px 0 13px;
@@ -4648,10 +4641,6 @@ body.is-roaming {
 
 .health-collision:active {
   opacity: 0.6;
-}
-
-.health-collision .health-action-hint {
-  color: var(--text-faint);
 }
 
 .about-export-status {

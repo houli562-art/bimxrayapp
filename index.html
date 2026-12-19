@@ -413,7 +413,6 @@
               <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="round">圆体</button>
               <button class="font-option" type="button" role="radio" aria-checked="false" data-font-option="serif">明朝</button>
             </div>
-            <p class="sheet-note">首次使用会下载字体，之后不再下载。</p>
 
             <p class="sheet-label">毛玻璃(顶部渐隐栏)</p>
             <div class="glass-controls">
@@ -469,7 +468,7 @@
               <input class="glass-range" id="low-clearance-range" type="range" min="1.8" max="3" step="0.05" value="2.2"
                 aria-label="低净高报警阈值">
             </label>
-            <p class="sheet-note">默认 2.20 m。只用来报警和体检，不是项目规范。</p>
+            <p class="sheet-note">仅用于报警与体检，以项目规范为准。</p>
           </section>
           </div>
 
@@ -488,7 +487,6 @@
               <span class="settings-row-label">重看新手教程</span>
               <span class="settings-row-chevron" data-icon="chevron-right" aria-hidden="true"></span>
             </button>
-            <p class="sheet-note">语音默认关闭，只在本机朗读，不联网。手机没有中文语音时，到系统设置里下载中文语音包。</p>
           </section>
           </div>
 
@@ -621,19 +619,19 @@
 
           <section class="briefing-voice" aria-labelledby="briefing-voice-title">
             <h3 class="briefing-section" id="briefing-voice-title">语音交底</h3>
-            <p class="briefing-voice-note" id="briefing-voice-note">第一次必须手动点按钮才会出声。朗读大约半分钟，可以暂停或重播。</p>
+            <p class="briefing-voice-note" id="briefing-voice-note" role="status" hidden></p>
             <button class="briefing-listen" id="briefing-listen" type="button">
               <span data-icon="volume-2" aria-hidden="true"></span>
               <span id="briefing-listen-label">朗读交底</span>
             </button>
-            <p class="briefing-caption" id="briefing-caption" aria-live="polite">点「朗读交底」开始，字幕会显示在这里。</p>
+            <p class="briefing-caption" id="briefing-caption" aria-live="polite">点「朗读交底」开始。</p>
             <div class="briefing-voice-controls">
               <button class="briefing-voice-control" id="briefing-pause" type="button">暂停</button>
               <button class="briefing-voice-control" id="briefing-replay" type="button">重播</button>
               <button class="briefing-voice-control" id="briefing-rate" type="button">语速 1.0×</button>
             </div>
             <button class="briefing-heard" id="briefing-heard" type="button" hidden>我已听清</button>
-            <p class="briefing-voice-warn">语音只是辅助，不能代替书面交底和签字，也不是安全保障。</p>
+            <p class="briefing-voice-warn">语音辅助，请保留书面交底与签字。</p>
           </section>
 
           <section class="briefing-rules" aria-labelledby="briefing-rules-title">
@@ -655,7 +653,6 @@
           <section class="record-share-prompt" id="record-share-prompt" hidden aria-labelledby="record-share-title">
             <h3 class="briefing-section" id="record-share-title">安装确认</h3>
             <button class="record-share-button" id="record-share-button" type="button">发到群</button>
-            <p class="record-share-note">会打开手机分享菜单，最后要你自己点发送。</p>
             <p class="record-share-status" id="record-share-status" aria-live="polite" hidden></p>
           </section>
 
@@ -719,7 +716,7 @@
           <div class="records-empty" id="records-empty">
             <span class="records-empty-icon" data-icon="clipboard" aria-hidden="true"></span>
             <h3>还没有交底记录</h3>
-            <p>在交底卡上点「我已看懂」或「确认已安装」，记录会出现在这里。</p>
+            <p>打开构件的交底卡完成确认。</p>
             <button class="page-action" id="records-go" type="button">
               <span>回模型里点一根管线</span>
               <span data-icon="chevron-right" aria-hidden="true"></span>
@@ -748,7 +745,7 @@
               <button class="records-manage-button" id="records-restore" type="button">导入恢复</button>
               <input id="records-restore-input" type="file" accept=".json,application/json" hidden>
             </div>
-            <p class="records-backup-note">备份文件里有照片和签字，自己保存好，应用不会上传。</p>
+            <p class="records-backup-note">备份含照片和签字，请妥善保存。</p>
             <p class="records-backup-status" id="records-backup-status" aria-live="polite"></p>
             <button class="records-clear" id="records-clear" type="button">清空本机记录</button>
             <p class="records-clear-warn" id="records-clear-warn" hidden>再点一次，清空这台设备上的全部记录，不能恢复。</p>
@@ -768,7 +765,7 @@
         </header>
 
         <div class="page-body">
-          <p class="qr-intro">选要贴码的构件，生成 A4 PDF。打印后贴在管线旁，扫码就能打开这根构件的交底卡。</p>
+          <p class="qr-intro">选择构件，导出二维码 PDF。</p>
 
           <div class="qr-toolbar">
             <span class="qr-selected-count" id="qr-selected-count">已选 0 个构件</span>
@@ -779,7 +776,7 @@
           <ul class="qr-pipe-list" id="qr-pipe-list"></ul>
           <p class="qr-empty" id="qr-empty" hidden>当前模型里没有可以贴码的构件。</p>
 
-          <p class="qr-note">二维码里是网页链接，打印前先用手机扫一张试试。一次最多生成 120 个；教学样板导出的 PDF 会标「教学样板」。</p>
+          <p class="qr-note">每次最多 120 个，打印前请试扫。</p>
 
           <div class="qr-action">
             <button class="page-action" id="qr-export" type="button" disabled>生成 A4 二维码 PDF</button>
@@ -803,7 +800,7 @@
           <div class="scan-viewport">
             <video id="scan-video" playsinline muted aria-label="摄像头画面"></video>
             <span class="scan-frame" aria-hidden="true"></span>
-            <p class="scan-hint">把二维码放进框里，不用对得很准。</p>
+            <p class="scan-hint">将二维码对准取景框。</p>
           </div>
 
           <p class="scan-status" id="scan-status" aria-live="polite">正在打开摄像头…</p>
@@ -814,7 +811,7 @@
             <input id="scan-file-input" type="file" accept="image/*" hidden>
           </div>
 
-          <p class="scan-note">扫本应用打印的交底二维码，或者只写了构件编号的码。画面只在本机识别，不上传；扫完会打开这根构件的交底卡。</p>
+          <p class="scan-note">支持交底码、构件编号码和定位点码。</p>
         </div>
       </section>
     </div>
@@ -859,7 +856,7 @@
             </label>
           </section>
 
-          <p class="cost-note">长度取模型几何最长边，是近似值，不代替翻样和合同工程量。单价、工日、损耗率全部来自本机的 cost-rules.json；没填的项会写「缺」，不拿 0 或猜测值凑数。这里只算直接费用，不含管理费、利润、规费、税金。估算仅供参考，以招标、定额、合同为准；不是预测会错几次，也不是「能省多少钱」。</p>
+          <p class="cost-note">模型长度为近似值，单价等取自 cost-rules.json。仅估算直接费用，不含管理费、利润、规费、税金，以合同与核定工程量为准。</p>
 
           <div class="cost-action">
             <button class="page-action" id="cost-export" type="button">导出这一页 PDF</button>
@@ -921,7 +918,6 @@
 
           <p class="confirm-error" id="confirm-error" hidden></p>
           <button class="confirm-save" id="confirm-save" type="button">保存记录</button>
-          <p class="confirm-note" id="confirm-note-hint">保存后状态会变成已交底。</p>
         </div>
       </section>
     </div>
@@ -954,7 +950,7 @@
 
           <p class="confirm-error" id="void-error" hidden></p>
           <button class="confirm-save" id="void-save" type="button">确认作废</button>
-          <p class="confirm-note">作废后原记录还会留着，标成「已作废」，这根管线的状态会退回。</p>
+          <p class="confirm-note">原记录保留为「已作废」，构件状态回退。</p>
         </div>
       </section>
     </div>
@@ -1058,7 +1054,6 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro">使用步骤和项目说明都在介绍网站里。</p>
           <div class="settings-menu">
             <a class="settings-row" href="https://github.com/houli562-art/bimxrayapp" target="_blank" rel="noopener">
               <span class="settings-row-icon" data-icon="globe" aria-hidden="true"></span>
@@ -1085,7 +1080,7 @@
 
           <section class="about-section" aria-labelledby="ar-detect-title">
             <h3 class="about-section-title" id="ar-detect-title">本机能不能用</h3>
-            <p class="health-note" id="ar-detect-summary">先点「开始检测」，看看这台手机能不能开相机、读方向、跑网页 AR。</p>
+            <p class="health-note" id="ar-detect-summary">尚未检测</p>
             <dl class="ar-check-list">
               <div class="ar-check-row">
                 <dt>网页 AR（WebXR）</dt>
@@ -1106,7 +1101,7 @@
 
           <section class="about-section" aria-labelledby="ar-anchor-title">
             <h3 class="about-section-title" id="ar-anchor-title">定位点与贴码</h3>
-            <p class="health-note" id="ar-anchor-intro">定位点是贴在墙上的二维码，用来把模型和现实对齐。先在模型里点墙面生成说明卡，打印贴好后，用「扫码」扫一下就能回到这个定位点。位置要量准，贴歪了 AR 会整体偏。</p>
+            <p class="health-note" id="ar-anchor-intro">选择墙面并保存定位点，再打印贴码。贴码位置需现场测量。</p>
             <div class="ar-anchor-list" id="ar-anchor-list"></div>
             <button class="glass-reset ar-detect-button" id="ar-anchor-pick" type="button">在模型里点一个墙面</button>
             <p class="health-note" id="ar-anchor-status" role="status"></p>
@@ -1128,14 +1123,13 @@
 
           <section class="about-section" aria-labelledby="ar-mode-title">
             <h3 class="about-section-title" id="ar-mode-title">怎么看叠加</h3>
-            <p class="health-note">「透视相机」所有手机都能试：打开后置相机，站定，用方向传感器或滑杆转视角。iPhone 只能这样用；安卓支持网页 AR 时，还会多一个实验入口。</p>
             <button class="glass-reset ar-detect-button" id="ar-camera-open" type="button">打开透视相机</button>
             <label class="ar-field" id="ar-xr-anchor-field" hidden>
               <span>AR 实验模式用哪个定位点</span>
               <select id="ar-xr-anchor"></select>
             </label>
             <button class="glass-reset ar-detect-button" id="ar-xr-open" type="button" hidden>进入 AR 实验模式</button>
-            <p class="health-note" id="ar-xr-note" hidden>实验功能，没在真机上实测过。网页 AR 读不出二维码在房间里的位置，所以模型要在地面上点一下放置，再用按钮对齐；二维码只用来确认站在哪个房间、朝哪边。</p>
+            <p class="health-note" id="ar-xr-note" hidden>实验功能，未经真机验证；需手动放置和对齐。</p>
             <p class="health-note" id="ar-mode-status" role="status"></p>
           </section>
         </div>
@@ -1153,7 +1147,6 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro">问题列表存在本机，离线也能看，不联网、不调用 AI。内容在 public/data/pet-faq.json，可以自己增删。</p>
           <div class="faq-list" id="faq-list"></div>
           <p class="health-note" id="faq-status" role="status"></p>
         </div>
@@ -1171,7 +1164,7 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro" id="health-intro">教学样板，不是真实项目。只查命名、低净高、缺失属性和疑似碰撞，结果要人工复核；不生成管径、标高。</p>
+          <p class="about-intro" id="health-intro">教学样板 · 结果需人工复核</p>
 
           <dl class="health-summary">
             <div class="health-stat">
@@ -1192,7 +1185,7 @@
             </div>
           </dl>
 
-          <p class="health-threshold">低净高报警线 <b id="health-threshold">2.20 m</b>，可在设置 → 检查设置里改。</p>
+          <p class="health-threshold">低净高报警线 <b id="health-threshold">2.20 m</b></p>
 
           <section class="about-section" aria-labelledby="health-collision-title">
             <h3 class="about-section-title" id="health-collision-title">疑似碰撞</h3>
@@ -1239,7 +1232,7 @@
         </header>
 
         <div class="page-body">
-          <p class="about-intro" id="issues-intro">教学样板，不是真实项目。只列低净高、疑似碰撞和缺失属性，点条目回模型定位；结果要人工复核。</p>
+          <p class="about-intro" id="issues-intro">教学样板 · 点条目定位，结果需人工复核</p>
 
           <dl class="health-summary issues-summary">
             <div class="health-stat">
@@ -1256,7 +1249,7 @@
             </div>
           </dl>
 
-          <p class="health-threshold">低净高报警线 <b id="issues-threshold">2.20 m</b>，可在设置 → 检查设置里改。</p>
+          <p class="health-threshold">低净高报警线 <b id="issues-threshold">2.20 m</b></p>
 
           <section class="about-section" aria-labelledby="issues-low-title">
             <h3 class="about-section-title" id="issues-low-title">低净高</h3>
@@ -1276,7 +1269,6 @@
             <ul class="about-list health-list" id="issues-missing-list"></ul>
           </section>
 
-          <p class="health-note issues-disclaimer">只检查这三类，全部要人工复核；不生成管径、标高，也不是安全鉴定。</p>
 
           <div class="about-export">
             <button class="page-action" id="issues-export" type="button">
@@ -1340,7 +1332,7 @@
             <h3 class="about-section-title" id="import-ai-title">AI 分析</h3>
             <p class="import-ai-status" id="import-ai-status" role="status"></p>
             <p class="import-ai-result" id="import-ai-result" hidden></p>
-            <p class="import-note">只把模型属性和体检摘要发给你配置的 AI 接口，不发照片、签字和交底记录。AI 分析仅供参考，不能代替图纸、规范和现场核对；资料里没有的不会编。</p>
+            <p class="import-note">仅向已配置的 AI 接口发送模型属性和体检摘要，结果需人工复核。</p>
           </section>
 
           <section class="import-locate" aria-labelledby="import-locate-title">
@@ -1350,7 +1342,7 @@
               <span>位置自动适配</span>
             </button>
             <p class="import-note" id="import-locate-status" role="status" hidden></p>
-            <p class="import-note">位置匹配仅作示意，有误差，不能当施工放线依据。需要先允许浏览器定位，并在设置 → AI 助手 → MCP 配置 填好高德 MCP 地址。</p>
+            <p class="import-note">需允许定位并配置高德 MCP。位置仅供参考，不作施工依据。</p>
           </section>
 
           <section class="about-section" aria-labelledby="import-library-title">
@@ -1386,7 +1378,7 @@
         <button class="camera-pipe-close" id="camera-pipe-close" type="button">关闭</button>
       </div>
       <dl class="camera-pipe-facts" id="camera-pipe-facts"></dl>
-      <p class="camera-pipe-note">数值按模型几何量得，只作参考；资料里没有的不补。</p>
+      <p class="camera-pipe-note">模型测量值，仅供参考。</p>
     </div>
 
     <div class="camera-panel glass" id="camera-panel">
@@ -1408,7 +1400,7 @@
         <button class="camera-action" id="camera-scan-anchor" type="button">扫墙上定位点</button>
         <button class="camera-action" id="camera-gyro-toggle" type="button" aria-pressed="true" hidden>陀螺仪 开</button>
       </div>
-      <p class="camera-hint" id="camera-hint">站定再转身看，不要边走边看。画面转得不准，先点「校准朝向」，或关掉陀螺仪用滑杆。</p>
+      <p class="camera-hint" id="camera-hint">请站定查看；偏移时校准朝向或使用滑杆。</p>
     </div>
   </div>
 
@@ -1439,7 +1431,7 @@
   </div>
 
   <div class="update-banner" id="update-banner" role="status" hidden>
-    <p>有新版本，刷新后使用。没网也能打开已缓存的内容。</p>
+    <p>发现新版本</p>
     <div class="update-banner-actions">
       <button class="update-reload" id="update-reload" type="button">刷新</button>
       <button class="update-later" id="update-later" type="button">稍后</button>
