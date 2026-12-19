@@ -6058,61 +6058,6 @@ body.is-roaming {
   }
 }
 
-/* ---------- 电脑端:铺满窗口,方便演示和录屏 ---------- */
-
-@media (min-width: 900px) {
-  body {
-    padding: 0;
-    display: block;
-  }
-
-  .app {
-    width: 100vw;
-    height: 100dvh;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .top {
-    padding-right: 32px;
-    padding-left: 32px;
-  }
-
-  .side-menu {
-    width: 340px;
-  }
-
-  .page-head {
-    padding-right: 32px;
-    padding-left: 32px;
-  }
-
-  .page-body {
-    padding-right: max(32px, calc((100% - 720px) / 2));
-    padding-left: max(32px, calc((100% - 720px) / 2));
-  }
-
-  .start-inner {
-    width: 100%;
-    max-width: 520px;
-    margin: 0 auto;
-  }
-
-  .pipe-card {
-    right: max(12px, calc(50% - 240px));
-    left: max(12px, calc(50% - 240px));
-  }
-
-  .viewer canvas {
-    cursor: grab;
-  }
-
-  .viewer canvas:active {
-    cursor: grabbing;
-  }
-}
-
 /* ---------- 手机上铺满屏幕 ---------- */
 
 @media (max-width: 480px) {
